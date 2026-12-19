@@ -7,7 +7,7 @@ Every dependency has a row here that says why it is needed.
 | Dependency | Kind | Why |
 |---|---|---|
 | *(none)* | runtime | The parser has no runtime dependencies, on purpose |
-| *(none yet)* | dev | |
+| `flate2` | dev | Unpacks the compressed test volumes. Never part of the tool |
 
 Check the runtime list with `cargo tree -p whatfilled-ntfs -e normal`.
 

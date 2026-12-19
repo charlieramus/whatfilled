@@ -84,7 +84,7 @@ with cargo tree -e normal.
 
 A temporary function using `panic!`, indexing, `unwrap` and `expect` was rejected by clippy on all four, while the same calls in a unit test were accepted. It was then removed. The ignore rules were checked with sample names inside and outside the fixtures folder.
 
-**CI:** runs on the push of this stage, so its result is added here with Stage 2.
+**CI (commit `c86db25`, result added with Stage 2):** format, clippy, test on Windows, test on Linux, wasm and deny all passed.
 
 ---
 
@@ -121,7 +121,46 @@ piece), say so and cover it with hand-built bytes in Stage 4.
 
 ## Stage 2 Report
 
-_Pending._
+**Scripts and tests by Claude. Charlie ran the script as administrator.** It finished without warnings. Afterwards only the PC's own drive was attached and the temporary folder was gone.
+
+**What was made**
+- `scripts/make-fixtures.ps1` creates, formats and detaches the virtual disk. `scripts/fixture-files.ps1` makes the files and the manifest. `scripts/fixture-tools.cs` holds the Windows calls.
+- `crates/ntfs/tests/fixtures/basic.ntfs.gz` (351,060 bytes; 32,440,320 unpacked) and `basic.tsv` (the manifest).
+- `crates/ntfs/tests/common/mod.rs` loads both. `crates/ntfs/tests/fixtures.rs` checks that every case is really there.
+
+**Safety:** diskpart picks the disk by file name, never by number. Before each step that writes to the disk, the script checks the disk's file, type and size, that Windows does not run from it, and that it was not there before. The virtual disk is filled with zeros before use. The image is not saved if it contains the user name, PC name or account number; a separate search afterwards also found none, and no PC-specific account IDs.
+
+**Where the answers come from:** Windows calls, made after the disk was attached again as read-only, so nothing could change between the answers and the image. Size on disk is the number of clusters Windows reports as allocated.
+
+| Case | Path in the manifest | What shows it |
+|---|---|---|
+| Empty | `sizes\empty.txt` | 0 bytes, 0 pieces |
+| Inside its record | `sizes\tiny.txt` | 100 bytes, 0 pieces |
+| Normal | `sizes\normal.bin` | 100,000 bytes, 102,400 on disk |
+| Fragmented | `sizes\fragmented.bin` | 6 pieces, not sparse |
+| Sparse | `sizes\sparse.bin` | 8,388,608 bytes, 65,536 on disk |
+| Compressed | `sizes\compressed.bin` | 262,144 bytes, 147,456 on disk |
+| Alternate data stream | `names\with-stream.txt:extra` | 20,000 bytes of its own |
+| Two names | `names\first-name.txt`, `names\second-name.txt` | Same record, 2 names |
+| Names overflow one record | `names\many\link-01…` to `link-30…` | Same record, 30 names; fsutil shows an attribute list |
+| Deep folders | `deep\level-01\…\level-30\bottom.txt` | 31 folders |
+| Other scripts | Japanese, Arabic and Czech names in `names` | 3 rows |
+| Emoji | `names\📁 🎉.txt` | Two UTF-16 units per emoji |
+| Deleted | `history\deleted.bin` | Marked `gone` |
+| Renamed | `history\before-rename.txt` → `after-rename.txt` | Old path `gone`, new path present |
+| Set back to 2019 | `history\set-back-to-2019.txt` | `created` is in 2019, `first_created` is not |
+| Long and short name (extra, for Stage 4) | `names\A long name that needs a short one.txt` | `ALONGN~1.TXT` |
+
+**Windows produced every case.** Files that grow in turns stayed in one piece in a trial, so the fragmented file is written in blocks out of order instead.
+
+**Things to know**
+- `first_created` is the creation date read right after each file was made. It is what `$FILE_NAME` should hold, but Windows has no call that reads that date directly, so it is inferred.
+- The manifest does not list NTFS's own files, such as `$MFT`, because Windows does not list them. The Stage 5 comparison has to leave them out by name or record number.
+- The fixture's MFT was not deliberately split into pieces. Stage 5 needs hand-built bytes for that.
+
+**Added beyond the spec:** `.gitattributes`, so git does not change line endings in fixtures. One dev-dependency, `flate2`, is listed in `DEPENDENCIES.md`; runtime dependencies are still zero.
+
+**Verify (local):** `cargo test` passes with 5 tests. Format, clippy, the wasm32 build and `cargo deny check` pass. The CI result for this stage is added with Stage 3.
 
 ---
 

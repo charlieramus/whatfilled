@@ -10,3 +10,6 @@ publish.workspace = true
 
 # Runtime dependencies: none, on purpose. See DEPENDENCIES.md.
 [dependencies]
+
+[dev-dependencies]
+flate2 = "1"

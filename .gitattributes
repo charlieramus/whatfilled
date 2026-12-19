@@ -1,0 +1,2 @@
+# Fixtures are compared byte for byte, so git must not change their line endings.
+/crates/ntfs/tests/fixtures/** -text
