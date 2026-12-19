@@ -505,7 +505,7 @@ Verify: the full check set; CI green; the published zip passes the checksum and
 
 ## Stage 7 Report
 
-**Done by Claude, except publishing, which waits for Charlie's word.** The result of the release is added below when it is out.
+**Done by Claude. `v0.1.0` was published on 2026-12-19, after Charlie said so.** The result is in part 6.
 
 **1. Fresh clone** from GitHub: format, clippy, the wasm32 build, `cargo deny check` and all 123 tests pass.
 
@@ -535,9 +535,16 @@ The `probe` example, which is not in the release, also opens the volume for read
 
 **5. `NOW.md`** describes the command, lists what is open, and points to V3.
 
+**6. The release.** The branch was merged into `main` first, so that the release links to the right README. Then [`v0.1.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.1.0), built from `a6e401c`, was published. The zip was downloaded again from its public address, without signing in:
+- It is 488,166 bytes, the same bytes as the draft, and the checksum passes (`d904aa7a…a3148a0b`).
+- `gh attestation verify` passes, for this repo's release workflow, the tag `v0.1.0` and the commit `a6e401c`. Verifying another file with it fails.
+- `whatfilled.exe --help` runs from that copy. The full run on C: was done with the draft, not repeated.
+
 **Skipped:** a try by somebody who is not Charlie (`PLAN.md` plans it for V3), and a full run on a second computer.
 
 **The CI result of Stage 6** (`37ce0f4`): CI and fuzzing were green.
+
+**The CI result of Stage 7** (`a6e401c`) and of the merge into `main` (`2cd648b`): CI and fuzzing were green.
 
 ---
 
