@@ -22,4 +22,4 @@ Nothing yet. There is no code in this repo.
 - Staying small is the point. New features go on the "Won't do" list unless they help answer "what filled this drive, and when?"
 
 ## Open
-- Rust and the Microsoft C++ Build Tools are not installed yet.
+- Nothing is blocking Stage 1. Rust and the C++ Build Tools are installed.
