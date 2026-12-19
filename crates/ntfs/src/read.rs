@@ -18,3 +18,9 @@ impl ReadAt for [u8] {
         Ok(())
     }
 }
+
+impl<R: ReadAt + ?Sized> ReadAt for &R {
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<()> {
+        (**self).read_at(offset, buf)
+    }
+}

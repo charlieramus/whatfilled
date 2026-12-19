@@ -112,6 +112,97 @@ not, the record is torn. Then copy the saved bytes back.
 - A record of 1024 bytes has 2 blocks, so the array has 3 entries.
 - The array's place and length come from the disk. Check both before using them.
 
+## 4. Attributes
+
+After the header, a record is a list of attributes. Each starts with its kind and its length, so
+the next one starts at this one plus its length. `FF FF FF FF` ends the list.
+
+| Kind | Name | What we take from it |
+|---|---|---|
+| `10` | `$STANDARD_INFORMATION` | Created and modified dates, and the sparse and compressed flags |
+| `20` | `$ATTRIBUTE_LIST` | Where the rest is, if the file needs more records (section 6) |
+| `30` | `$FILE_NAME` | One name, the folder it is in, and a second created date |
+| `80` | `$DATA` | Contents. With a name, it is an alternate data stream |
+
+The first 16 bytes are the same for all of them:
+
+| Offset | Bytes | Value |
+|---|---|---|
+| 0 | 4 | Kind |
+| 4 | 4 | Length of the whole attribute. 0 would loop for ever, so it is refused |
+| 8 | 1 | 0 = the value is in the record (*resident*), 1 = it is elsewhere |
+| 9, 10 | 1, 2 | Length of the name in UTF-16 units, and where it is |
+| 14 | 2 | Id, unique in this record |
+
+**Resident:** the length of the value is at 16 (4 bytes), and its place is at 20 (2 bytes). The
+100 bytes of `tiny.txt` are stored like this, so it takes no clusters.
+
+**Not resident:** the first and last cluster of the file that this part covers are at 16 and 24,
+the place of the run list is at 32, and the logical size is at 48.
+
+### Dates
+Dates count 100 ns units since 1601-01-01 UTC. The two created dates are the reason this tool can
+work: programs can set the one in `$STANDARD_INFORMATION`, but not the one in `$FILE_NAME`. In
+the fixture, `set-back-to-2019.txt` says 2019 in the first and the real date in the second. A
+rename or move copies the first over the second.
+
+### Names
+A file has one `$FILE_NAME` for each hard link. Byte 65 of the value says what kind of name it is:
+0 case-sensitive, 1 long, 2 short, 3 both in one. A long name and its short name are one link, so
+the short one is dropped.
+
+`$FILE_NAME` also has sizes in it. They are often out of date, so we do not use them.
+
+## 5. Run lists
+
+A run list says where the clusters are. This is `sizes\fragmented.bin`, 96 clusters in 6 pieces:
+
+```
+21 10 E2 03 │ 11 10 D0 │ 11 10 20 │ 11 10 20 │ 11 10 B0 │ 11 10 20 │ 00
+```
+
+The first byte of each run gives the size of the two numbers after it. In `21`, the **low** digit
+says the length takes 1 byte, and the **high** digit says the distance takes 2.
+
+| Bytes | Length | Distance from the previous run | Starts at cluster |
+|---|---|---|---|
+| `21 10 E2 03` | 16 | +994 | 994 |
+| `11 10 D0` | 16 | −48 | 946 |
+| `11 10 20` | 16 | +32 | 978 |
+| `11 10 20` | 16 | +32 | 1010 |
+| `11 10 B0` | 16 | −80 | 930 |
+| `11 10 20` | 16 | +32 | 962 |
+
+- **The distance is signed.** `D0` is −48, not 208.
+- **It counts from the start of the previous run**, not from its end.
+- **A high digit of 0 means there is no distance: the run is a gap.** It takes no space. The next
+  distance counts from the last real run.
+
+**Size on disk is the sum of the real runs.** This works for sparse files, which have large gaps,
+and for compressed files, where each 16-cluster block that shrank ends in a gap.
+
+## 6. Attribute lists
+
+A file with many names or many pieces does not fit in one record. Its base record then gets an
+`$ATTRIBUTE_LIST`, and the other records name the base record in their header (offset 32).
+
+Each line of the list is at least 26 bytes:
+
+| Offset | Bytes | Value |
+|---|---|---|
+| 0 | 4 | Kind of attribute |
+| 4 | 2 | Length of this line |
+| 8 | 8 | First cluster that this part covers |
+| 16 | 8 | Record that holds it |
+| 24 | 2 | Its id in that record |
+
+The list can itself be stored outside the record. In the fixture it is: `names\many` needs 1056
+bytes of list, more than a whole record.
+
+**How we avoid loops.** A list could point at a record whose list points back. So another record
+is only accepted if it names this file as its base, and it may not have a list of its own. Nothing
+is then followed for more than one step.
+
 ## Useful Rust
 
 Clippy refuses `bytes[a..b]` in the library, because it panics when the range is outside.
@@ -124,7 +215,10 @@ into numbers. `checked_mul`, `checked_add` and `checked_shl` return `None` on a 
 - Linux-NTFS documentation:
   [boot sector](https://flatcap.github.io/linux-ntfs/ntfs/files/boot.html),
   [file record](https://flatcap.github.io/linux-ntfs/ntfs/concepts/file_record.html),
-  [fixup](https://flatcap.github.io/linux-ntfs/ntfs/concepts/fixup.html)
+  [fixup](https://flatcap.github.io/linux-ntfs/ntfs/concepts/fixup.html),
+  [data runs](https://flatcap.github.io/linux-ntfs/ntfs/concepts/data_runs.html),
+  [attribute list](https://flatcap.github.io/linux-ntfs/ntfs/attributes/attribute_list.html),
+  [file name](https://flatcap.github.io/linux-ntfs/ntfs/attributes/file_name.html)
 - Microsoft:
   [file record header](https://learn.microsoft.com/en-us/windows/win32/devnotes/file-record-segment-header),
   [multi-sector header](https://learn.microsoft.com/en-us/windows/win32/devnotes/multi-sector-header),

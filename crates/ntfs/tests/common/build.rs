@@ -53,3 +53,130 @@ pub fn apply_fixups(record: &mut [u8], number: u16) {
         put(record, end, &number.to_le_bytes());
     }
 }
+
+// ---- Attributes ---------------------------------------------------------------------------
+
+pub const STANDARD_INFORMATION: u32 = 0x10;
+pub const ATTRIBUTE_LIST: u32 = 0x20;
+pub const FILE_NAME: u32 = 0x30;
+pub const DATA: u32 = 0x80;
+
+fn utf16(text: &str) -> Vec<u8> {
+    text.encode_utf16().flat_map(u16::to_le_bytes).collect()
+}
+
+/// Starts an attribute: a header of `header` bytes, the name, then `rest`.
+fn attribute(kind: u32, id: u16, name: &str, header: usize, rest: &[u8]) -> (Vec<u8>, usize) {
+    let name_bytes = utf16(name);
+    let rest_at = (header + name_bytes.len()).next_multiple_of(8);
+    let mut a = vec![0; (rest_at + rest.len()).next_multiple_of(8)];
+    let length = a.len() as u32;
+    put(&mut a, 0, &kind.to_le_bytes());
+    put(&mut a, 4, &length.to_le_bytes());
+    a[9] = (name_bytes.len() / 2) as u8;
+    put(&mut a, 10, &(header as u16).to_le_bytes());
+    put(&mut a, 14, &id.to_le_bytes());
+    put(&mut a, header, &name_bytes);
+    put(&mut a, rest_at, rest);
+    (a, rest_at)
+}
+
+/// An attribute whose value is stored in the record.
+pub fn resident(kind: u32, id: u16, name: &str, value: &[u8]) -> Vec<u8> {
+    let (mut a, value_at) = attribute(kind, id, name, 24, value);
+    put(&mut a, 16, &(value.len() as u32).to_le_bytes());
+    put(&mut a, 20, &(value_at as u16).to_le_bytes());
+    a
+}
+
+/// An attribute stored elsewhere. `clusters` is the range of the file that `runs` covers.
+pub fn non_resident(
+    kind: u32,
+    id: u16,
+    name: &str,
+    clusters: std::ops::Range<u64>,
+    runs: &[u8],
+    size: u64,
+) -> Vec<u8> {
+    let (mut a, runs_at) = attribute(kind, id, name, 64, runs);
+    a[8] = 1;
+    put(&mut a, 16, &clusters.start.to_le_bytes());
+    put(&mut a, 24, &clusters.end.wrapping_sub(1).to_le_bytes());
+    put(&mut a, 32, &(runs_at as u16).to_le_bytes());
+    put(&mut a, 48, &size.to_le_bytes());
+    a
+}
+
+/// `$STANDARD_INFORMATION` with these two dates.
+pub fn dates(created: u64, modified: u64) -> Vec<u8> {
+    let mut v = vec![0; 72];
+    put(&mut v, 0, &created.to_le_bytes());
+    put(&mut v, 8, &modified.to_le_bytes());
+    put(&mut v, 32, &0x20u32.to_le_bytes());
+    resident(STANDARD_INFORMATION, 0, "", &v)
+}
+
+/// A file reference as stored: 48 bits of record number, 16 bits of sequence.
+pub fn reference(record: u64, sequence: u16) -> u64 {
+    record | u64::from(sequence) << 48
+}
+
+/// `$FILE_NAME`. `space` is 0 case-sensitive, 1 long, 2 short, 3 both.
+pub fn file_name(id: u16, parent: u64, created: u64, name: &str, space: u8) -> Vec<u8> {
+    let name = utf16(name);
+    let mut v = vec![0; 66 + name.len()];
+    put(&mut v, 0, &parent.to_le_bytes());
+    put(&mut v, 8, &created.to_le_bytes());
+    v[64] = (name.len() / 2) as u8;
+    v[65] = space;
+    put(&mut v, 66, &name);
+    resident(FILE_NAME, id, "", &v)
+}
+
+/// One line of an attribute list.
+pub fn list_entry(kind: u32, id: u16, first_cluster: u64, holder: u64) -> Vec<u8> {
+    let mut e = vec![0; 32];
+    put(&mut e, 0, &kind.to_le_bytes());
+    put(&mut e, 4, &32u16.to_le_bytes());
+    e[7] = 26;
+    put(&mut e, 8, &first_cluster.to_le_bytes());
+    put(&mut e, 16, &holder.to_le_bytes());
+    put(&mut e, 24, &id.to_le_bytes());
+    e
+}
+
+/// A record in use that holds these attributes. Its sequence is 5. `base` is 0 or the
+/// reference of the record that this one continues.
+pub fn record_with(attributes: &[Vec<u8>], flags: u16, base: u64) -> Vec<u8> {
+    let mut r = file_record();
+    let mut at = FIRST_ATTRIBUTE;
+    for a in attributes {
+        put(&mut r, at, a);
+        at += a.len();
+    }
+    put(&mut r, at, &[0xFF; 4]);
+    put(&mut r, 22, &flags.to_le_bytes());
+    put(&mut r, 24, &(at as u32 + 8).to_le_bytes());
+    put(&mut r, 32, &base.to_le_bytes());
+    r
+}
+
+/// Where `image` puts the MFT, and how many clusters the whole volume has.
+pub const MFT_CLUSTER: u64 = 4;
+pub const VOLUME_CLUSTERS: u64 = 256;
+
+/// A 1 MB volume with these records at these numbers. Other records were never used.
+pub fn image(records: &[(u64, Vec<u8>)]) -> Vec<u8> {
+    let mut v = vec![0; VOLUME_CLUSTERS as usize * 4096];
+    let mut boot = boot_sector();
+    put(&mut boot, 40, &(VOLUME_CLUSTERS * 8).to_le_bytes());
+    put(&mut boot, 48, &MFT_CLUSTER.to_le_bytes());
+    put(&mut v, 0, &boot);
+    for (number, record) in records {
+        let mut record = record.clone();
+        apply_fixups(&mut record, 0x0207);
+        let at = MFT_CLUSTER as usize * 4096 + *number as usize * RECORD_SIZE;
+        put(&mut v, at, &record);
+    }
+    v
+}

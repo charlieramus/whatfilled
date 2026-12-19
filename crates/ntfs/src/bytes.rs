@@ -29,3 +29,20 @@ pub(crate) fn u32_at(bytes: &[u8], at: usize) -> Result<u32, Error> {
 pub(crate) fn u64_at(bytes: &[u8], at: usize) -> Result<u64, Error> {
     array_at(bytes, at).map(u64::from_le_bytes)
 }
+
+/// Reads `length` UTF-16 units. Parts that are not valid Unicode become U+FFFD.
+pub(crate) fn utf16_at(bytes: &[u8], at: usize, length: usize) -> Result<String, Error> {
+    let needed = at.saturating_add(length.saturating_mul(2));
+    let (units, _) = bytes
+        .get(at..needed)
+        .ok_or(Error::Truncated {
+            needed,
+            got: bytes.len(),
+        })?
+        .as_chunks::<2>();
+    Ok(
+        char::decode_utf16(units.iter().map(|unit| u16::from_le_bytes(*unit)))
+            .map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER))
+            .collect(),
+    )
+}

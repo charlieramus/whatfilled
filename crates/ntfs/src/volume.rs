@@ -1,0 +1,303 @@
+use std::collections::HashMap;
+
+use crate::attribute::{Attribute, Content, Extent};
+use crate::values::{ListEntry, parse_attribute_list};
+use crate::{BootSector, Error, FileName, FileRecord, FileReference, ReadAt, Run, StandardInfo};
+
+/// NTFS never makes an attribute list longer than this.
+const MAX_ATTRIBUTE_LIST: u64 = 256 * 1024;
+
+/// An NTFS volume.
+pub struct Volume<R> {
+    reader: R,
+    boot: BootSector,
+}
+
+/// Everything the records say about one file or folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct File {
+    pub reference: FileReference,
+    pub is_directory: bool,
+    pub info: StandardInfo,
+    /// One for each hard link. A short name is left out, unless there is nothing else.
+    pub names: Vec<FileName>,
+    /// The data, in the order found. The file's own contents are the stream with no name.
+    /// Folders usually have none.
+    pub streams: Vec<Stream>,
+}
+
+/// The contents of a file, or one of its alternate data streams.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stream {
+    pub name: String,
+    /// Logical size in bytes.
+    pub size: u64,
+    /// Bytes in allocated clusters. 0 if the contents are stored in the record.
+    pub on_disk: u64,
+    /// Where the contents are. Empty if they are stored in the record.
+    pub runs: Vec<Run>,
+}
+
+impl<R: ReadAt> Volume<R> {
+    /// Reads the boot sector.
+    ///
+    /// # Errors
+    /// If the volume cannot be read or is not NTFS.
+    pub fn open(reader: R) -> Result<Volume<R>, Error> {
+        let mut sector = [0; 512];
+        reader.read_at(0, &mut sector)?;
+        let boot = BootSector::parse(&sector)?;
+        Ok(Volume { reader, boot })
+    }
+
+    pub fn boot(&self) -> &BootSector {
+        &self.boot
+    }
+
+    /// Reads one record of the Master File Table.
+    ///
+    /// # Errors
+    /// If it cannot be read or is not a valid record.
+    pub fn record(&self, number: u64) -> Result<FileRecord, Error> {
+        let record_size = self.boot.record_size;
+        let offset = number
+            .checked_mul(u64::from(record_size))
+            .and_then(|offset| offset.checked_add(self.boot.mft_offset().ok()?))
+            .ok_or(Error::BadRecord("record number"))?;
+        let mut raw = vec![0; usize::try_from(record_size).unwrap_or(0)];
+        self.reader.read_at(offset, &mut raw)?;
+        FileRecord::parse(&raw)
+    }
+
+    /// Reads everything about one file, including what continues in other records.
+    ///
+    /// # Errors
+    /// If the record is not in use, only continues another one, or makes no sense.
+    pub fn file(&self, number: u64) -> Result<File, Error> {
+        let record = self.record(number)?;
+        self.file_from(number, &record)
+    }
+
+    fn file_from(&self, number: u64, record: &FileRecord) -> Result<File, Error> {
+        if !record.in_use {
+            return Err(Error::BadRecord("not in use"));
+        }
+        if record.base.is_some() {
+            return Err(Error::BadRecord("continues another record"));
+        }
+        let reference = FileReference {
+            record: number,
+            sequence: record.sequence,
+        };
+        let mut parts = Parts::default();
+        let own = record.attributes().collect::<Result<Vec<_>, _>>()?;
+        match own.iter().find(|a| a.kind == Attribute::ATTRIBUTE_LIST) {
+            None => own.into_iter().try_for_each(|a| parts.add(a))?,
+            Some(list) => {
+                let list = parse_attribute_list(&self.contents(list)?)?;
+                self.add_listed(reference, record, &list, &mut parts)?;
+            }
+        }
+        parts.finish(reference, record.is_directory, &self.boot)
+    }
+
+    /// Adds every attribute that the list names, from whichever record holds it.
+    ///
+    /// This cannot loop. Other records must name this file as their base and may not have a
+    /// list of their own, so nothing is ever followed more than one step.
+    fn add_listed(
+        &self,
+        file: FileReference,
+        record: &FileRecord,
+        list: &[ListEntry],
+        parts: &mut Parts,
+    ) -> Result<(), Error> {
+        let mut others = HashMap::new();
+        for entry in list {
+            if entry.record != file && !others.contains_key(&entry.record.record) {
+                let other = self.record(entry.record.record)?;
+                if !other.in_use || other.base != Some(file) {
+                    return Err(Error::BadRecord(
+                        "attribute list names another file's record",
+                    ));
+                }
+                others.insert(entry.record.record, other);
+            }
+        }
+        for entry in list {
+            let holder = if entry.record == file {
+                record
+            } else {
+                others
+                    .get(&entry.record.record)
+                    .filter(|other| other.sequence == entry.record.sequence)
+                    .ok_or(Error::BadRecord("attribute list is out of date"))?
+            };
+            if entry.kind == Attribute::ATTRIBUTE_LIST {
+                return Err(Error::BadRecord("attribute list names itself"));
+            }
+            let mut found = None;
+            for attribute in holder.attributes() {
+                let attribute = attribute?;
+                if attribute.kind == Attribute::ATTRIBUTE_LIST && entry.record != file {
+                    return Err(Error::BadRecord("attribute list inside another"));
+                }
+                if attribute.kind == entry.kind && attribute.id == entry.id {
+                    found = Some(attribute);
+                }
+            }
+            parts.add(found.ok_or(Error::BadRecord("listed attribute is missing"))?)?;
+        }
+        Ok(())
+    }
+
+    /// The bytes of an attribute list, wherever they are.
+    fn contents(&self, attribute: &Attribute<'_>) -> Result<Vec<u8>, Error> {
+        let extent = match &attribute.content {
+            Content::Resident(value) => return Ok(value.to_vec()),
+            Content::NonResident(extent) => extent,
+        };
+        let cluster_size = u64::from(self.boot.cluster_size);
+        let size = Some(extent.size)
+            .filter(|&size| size <= MAX_ATTRIBUTE_LIST)
+            .and_then(|size| usize::try_from(size).ok())
+            .ok_or(Error::BadRecord("attribute list size"))?;
+        let mut bytes = vec![0; size];
+        let mut rest = bytes.as_mut_slice();
+        for run in &extent.runs {
+            let start = run
+                .start
+                .and_then(|start| start.checked_mul(cluster_size))
+                .ok_or(Error::BadRecord("attribute list position"))?;
+            let length = run.clusters.saturating_mul(cluster_size);
+            let length = usize::try_from(length)
+                .unwrap_or(usize::MAX)
+                .min(rest.len());
+            let (part, after) = rest
+                .split_at_mut_checked(length)
+                .ok_or(Error::BadRecord("attribute list size"))?;
+            self.reader.read_at(start, part)?;
+            rest = after;
+        }
+        if !rest.is_empty() {
+            return Err(Error::BadRecord("attribute list size"));
+        }
+        Ok(bytes)
+    }
+}
+
+/// The attributes of one file, gathered from one or more records.
+#[derive(Default)]
+struct Parts {
+    info: Option<StandardInfo>,
+    names: Vec<FileName>,
+    /// Contents that are stored in a record: the stream's name and size.
+    small: Vec<(String, u64)>,
+    /// Parts of contents that are stored elsewhere, with the stream's name.
+    extents: Vec<(String, Extent)>,
+}
+
+impl Parts {
+    fn add(&mut self, attribute: Attribute<'_>) -> Result<(), Error> {
+        match (attribute.kind, attribute.content) {
+            (Attribute::STANDARD_INFORMATION, Content::Resident(value)) => {
+                self.info = Some(StandardInfo::parse(value)?);
+            }
+            (Attribute::FILE_NAME, Content::Resident(value)) => {
+                self.names.push(FileName::parse(value)?);
+            }
+            (Attribute::DATA, Content::Resident(value)) => {
+                let size = u64::try_from(value.len()).unwrap_or(u64::MAX);
+                self.small.push((attribute.name, size));
+            }
+            (Attribute::DATA, Content::NonResident(extent)) => {
+                self.extents.push((attribute.name, extent));
+            }
+            (Attribute::STANDARD_INFORMATION | Attribute::FILE_NAME, Content::NonResident(_)) => {
+                return Err(Error::BadRecord("dates or name stored outside the record"));
+            }
+            _ => {} // Folder indexes, permissions and other things we do not use.
+        }
+        Ok(())
+    }
+
+    fn finish(
+        mut self,
+        reference: FileReference,
+        is_directory: bool,
+        boot: &BootSector,
+    ) -> Result<File, Error> {
+        let info = self.info.ok_or(Error::BadRecord("no dates"))?;
+        if self.names.iter().any(|name| !name.is_short) {
+            self.names.retain(|name| !name.is_short);
+        }
+
+        let mut streams: Vec<Stream> = Vec::new();
+        for (name, size) in self.small {
+            streams.push(Stream {
+                name,
+                size,
+                on_disk: 0,
+                runs: Vec::new(),
+            });
+        }
+        // The parts of one stream end up next to each other, in order.
+        self.extents
+            .sort_by(|(a, x), (b, y)| (a, x.first_cluster).cmp(&(b, y.first_cluster)));
+        for parts in self.extents.chunk_by(|(a, _), (b, _)| a == b) {
+            streams.push(join_extents(parts, boot)?);
+        }
+        Ok(File {
+            reference,
+            is_directory,
+            info,
+            names: self.names,
+            streams,
+        })
+    }
+}
+
+/// Joins the parts of one stream, and checks that they fit together and on the volume.
+fn join_extents(parts: &[(String, Extent)], boot: &BootSector) -> Result<Stream, Error> {
+    let (name, first) = parts.first().ok_or(Error::BadRecord("empty stream"))?;
+    let cluster_size = u64::from(boot.cluster_size);
+    let volume_clusters = boot.total_sectors / u64::from(boot.cluster_size / boot.sector_size);
+
+    let mut length = 0u64;
+    let mut allocated = 0u64;
+    let mut runs = Vec::new();
+    for (_, part) in parts {
+        if part.first_cluster != length {
+            return Err(Error::BadRecord("part of the run list is missing"));
+        }
+        for run in &part.runs {
+            length = length
+                .checked_add(run.clusters)
+                .ok_or(Error::BadRecord("run length"))?;
+            if let Some(start) = run.start {
+                if start
+                    .checked_add(run.clusters)
+                    .is_none_or(|end| end > volume_clusters)
+                {
+                    return Err(Error::BadRecord("run outside the volume"));
+                }
+                allocated = allocated
+                    .checked_add(run.clusters)
+                    .ok_or(Error::BadRecord("run length"))?;
+            }
+            runs.push(*run);
+        }
+    }
+    // Compared in clusters, because a gap can be too long to count in bytes.
+    if first.size.div_ceil(cluster_size) > length {
+        return Err(Error::BadRecord("stream is larger than its run list"));
+    }
+    Ok(Stream {
+        name: name.clone(),
+        size: first.size,
+        on_disk: allocated
+            .checked_mul(cluster_size)
+            .ok_or(Error::BadRecord("run length"))?,
+        runs,
+    })
+}

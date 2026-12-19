@@ -238,7 +238,32 @@ match the manifest for the sparse, compressed and fragmented files.
 
 ## Stage 4 Report
 
-_Pending._
+**All of it was written by Claude** (see Decisions). The code and tests were written together, so these tests were not seen failing first.
+
+| File | What it holds |
+|---|---|
+| `src/attribute.rs` | Goes through the attributes of a record, in the record or outside it |
+| `src/runs.rs` | `parse_runs`: run lists, with negative distances and gaps |
+| `src/values.rs` | Dates, file names and the lines of an attribute list |
+| `src/volume.rs` | `Volume::file`: everything about one file, also when it continues in other records |
+| `tests/runs.rs`, `tests/file.rs` | 6 and 15 tests |
+| `tests/common/build.rs` | Now also builds attributes and whole small volumes |
+| `docs/ntfs-notes.md` | Attributes, run lists and attribute lists, with bytes from the fixture |
+
+**Graded against Windows:** every manifest row with a record number was compared. Both sizes, the created and modified dates, the number of names, the flags and the number of pieces all match exactly, and so does the second created date wherever the manifest has one. This includes the sparse, compressed and fragmented files, and the file with 30 names.
+
+**Real cases, not only hand-built ones:** Windows gave the fragmented file negative distances, and stored the attribute list of the 30-name file outside its record.
+
+**Attribute lists cannot loop.** Another record is only accepted if it names this file as its base and has no list of its own. A list that names itself, and two records that point at each other, both end in an error.
+
+**The reason for every refusal was printed and checked by eye**, so the bad cases fail for what they are meant to test.
+
+**Choices to know about**
+- A name with invalid Unicode, which Windows allows, gets U+FFFD in place of the bad part.
+- A short name is dropped if the file also has a long one, and kept if it has nothing else.
+- For now a record is found by counting from the start of the MFT. Stage 5 handles an MFT in several pieces.
+
+**Verify (local):** `cargo test` passes with 47 tests. Format, clippy, the wasm32 build and `cargo deny check` pass.
 
 ---
 
