@@ -1,0 +1,15 @@
+[package]
+name = "whatfilled-ntfs"
+description = "Read-only NTFS parser: bytes of a volume in, a list of files out."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Runtime dependencies: none, on purpose. See DEPENDENCIES.md.
+[dependencies]
+
+[dev-dependencies]
+flate2 = "1"

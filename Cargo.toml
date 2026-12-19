@@ -1,0 +1,11 @@
+[workspace]
+resolver = "3"
+members = ["crates/ntfs"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+repository = "https://github.com/charlieramus/whatfilled"
+publish = false

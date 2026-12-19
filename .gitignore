@@ -1,0 +1,26 @@
+# Build output
+/target/
+
+# Disk images and raw volume data. Nothing read from a real drive is ever committed.
+*.img
+*.img.*
+*.vhd
+*.vhd.*
+*.vhdx
+*.vhdx.*
+*.vmdk
+*.vdi
+*.iso
+*.dd
+*.raw
+*.ntfs
+*.ntfs.*
+*.mft
+
+# Made-up test volumes are the only exception.
+!/crates/ntfs/tests/fixtures/**
+
+# What the fuzzer makes. Inputs that found a bug become tests instead.
+/crates/ntfs/fuzz/target/
+/crates/ntfs/fuzz/corpus/
+/crates/ntfs/fuzz/artifacts/
