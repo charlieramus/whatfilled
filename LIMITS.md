@@ -12,4 +12,6 @@ of the approach, not of a finished tool.
   overwrite that too.
 - **Growth can't be measured from one scan.** A file that grew, such as a virtual disk or a
   database, shows only as "may have grown", with no amount.
+- **Not all used space is counted.** The space that folders and NTFS's own bookkeeping inside
+  files take is left out, so the total is less than the used space that Windows shows.
 - **NTFS drives only.**

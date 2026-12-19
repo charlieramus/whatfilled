@@ -199,6 +199,8 @@ fn the_test_volume_cut_short_anywhere() {
     let fixture = Fixture::load("basic");
     let image = fixture.image.as_slice();
     let mft = mft_of(&fixture);
+    // The only file whose attribute list is outside its record.
+    let many_names = fixture.case("many-names")[0].record.unwrap();
     let full = Volume::open(image).unwrap().list();
     let full: HashMap<u64, &Entry> = full
         .entries
@@ -223,6 +225,7 @@ fn the_test_volume_cut_short_anywhere() {
         partial += 1;
         let listing = volume.list();
         assert_eq!(listing.entries.len() + listing.unreadable.len(), full.len());
+        assert!(listing.unreadable.iter().all(|(n, _)| *n == many_names));
         for entry in &listing.entries {
             // The position of the parent changes if a record before it is missing.
             let expected = full[&entry.reference.record];

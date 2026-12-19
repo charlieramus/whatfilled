@@ -1,19 +1,21 @@
 # Dependencies
 
-Every dependency has a row here that says why it is needed.
+Every dependency that we chose has a row here that says why it is needed. What those bring in
+themselves is in the `Cargo.lock` files.
 
 ## Parser (`crates/ntfs`)
 
 | Dependency | Kind | Why |
 |---|---|---|
 | *(none)* | runtime | The parser has no runtime dependencies, on purpose |
-| `flate2` | dev | Unpacks the compressed test volumes. Never part of the tool |
+| `flate2` | dev | Unpacks the compressed test volumes, for the tests and the `list` example. Never part of the tool |
 
 Check the runtime list with `cargo tree -p whatfilled-ntfs -e normal`.
 
 ## Fuzzing (`crates/ntfs/fuzz`)
 
-A separate package with its own `Cargo.lock`, so the parser's own build never sees these.
+A separate package with its own `Cargo.lock`, so the parser's own build never sees these. The
+licence and advisory check in CI does not cover it.
 
 | Dependency | Why |
 |---|---|

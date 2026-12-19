@@ -391,7 +391,7 @@ None of these is a crash. They are all about time, memory, or believing a false 
 - On Windows a failed fuzz check is reported, but its input is not saved. CI runs on Linux and keeps it.
 - GitHub runs the weekly job only from `main`, so it starts after this branch is merged.
 
-**Verify (local):** `cargo test` passes with 69 tests. Format, clippy, the wasm32 build and `cargo deny check` pass. The CI result is added with Stage 7.
+**Verify (local):** `cargo test` passes with 69 tests. Format, clippy, the wasm32 build and `cargo deny check` pass. CI (commit `5dafbc6`, result added with Stage 7): all six jobs and the three fuzz jobs passed. The fuzz jobs tried 10,708,410 records, 10,485,539 run lists and 108,896 volumes in a minute each.
 
 ---
 
@@ -416,7 +416,40 @@ build; cargo deny check; all CI jobs green. Report anything that was skipped and
 
 ## Stage 7 Report
 
-_Pending._
+**Done by Claude.** No parser code changed in this stage.
+
+**1. Fresh clone** (commit `5dafbc6`, cloned from GitHub into an empty folder): format, clippy, all 69 tests, the wasm32 build, `cargo deny check` and the `list` example pass. `cargo tree -e normal` shows only `whatfilled-ntfs`: zero runtime dependencies.
+
+**2. Documents against the code**
+
+| Document | Result |
+|---|---|
+| `docs/ntfs-notes.md` | The bytes shown for the boot sector, record 38 and the run list of `fragmented.bin`, and the size of the attribute list of `names\many`, were compared with the fixture. All match |
+| `docs/ntfs-notes.md` | It says that an image cut short after the MFT only loses files whose attribute list is in the missing part. No test proved that, so `the_test_volume_cut_short_anywhere` now does |
+| `README.md` | Now has the accuracy result and the command that repeats it: `cargo test --test list` |
+| `LIMITS.md` | Did not say that the space of folders and NTFS's own bookkeeping is left out of the total. Added |
+| `DEPENDENCIES.md` | Said that *every* dependency has a row, but only the ones we chose do. Also did not say that the `list` example uses `flate2`, or that the licence check leaves out the fuzz package. Corrected |
+
+**The accuracy result:** all 82 paths and one alternate data stream of the test volume (52 files and folders) match Windows exactly, with nothing missing and nothing invented.
+
+**3. As a stranger.** Everything in the README worked the first time. Three things were missing and are there now: Rust on Windows needs the C++ Build Tools, the first command downloads a fixed Rust version, and what the columns of the `list` example mean.
+
+**4. Speed and memory**, as a starting point for V2. **These are not drive-scan speeds:** the image was already in memory, so nothing was read from a disk. Release build, Windows, Core i7-1165G7, with a temporary test that is not in the repo.
+
+| Image | Files and folders | Time (median) | Most memory | Memory of the finished list |
+|---|---|---|---|---|
+| The fixture (the only one, so the largest) | 76, with NTFS's own | 0.19 ms over 2000 runs | 300 KB | 27 KB |
+| Hand-built | 24,978 | 70 ms over 15 runs | 18 MB | 8 MB |
+| Hand-built | 99,978 | 223 ms over 15 runs | 73 MB | 32 MB |
+| Hand-built | 399,978 | 1.5 s over 15 runs | 294 MB | 127 MB |
+
+Memory is without the image itself. The fixture is too small to say anything about a real drive, so the hand-built volumes were added. Times varied by up to a factor of two between runs. Memory grows evenly, at about 770 bytes per file at the peak. A million files would then need roughly 750 MB, which V2 should look at.
+
+**5. `NOW.md`** says that the parser works, lists what V2 has to deal with and what is not proven, and points to V2.
+
+**Skipped:** the fuzzer was not run again by hand, because the parser did not change. CI runs it on this commit.
+
+**Verify (local):** `cargo test` passes with 69 tests. Format, clippy, the wasm32 build and `cargo deny check` pass. The CI result of this commit is added with V2.
 
 ---
 
