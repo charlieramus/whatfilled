@@ -1,0 +1,364 @@
+//! The two answers, for made-up lists of files.
+
+use whatfilled_arrivals::*;
+use whatfilled_ntfs::{Entry, Error, FileReference, Listing, Name};
+
+const MB: u64 = 1024 * 1024;
+/// The period in most tests.
+const PERIOD: Period = Period {
+    from: 1000,
+    now: 2000,
+};
+
+/// A list with only the top folder, to which each test adds what it needs.
+struct Drive(Listing);
+
+impl Drive {
+    fn new() -> Drive {
+        let mut drive = Drive(Listing {
+            entries: Vec::new(),
+            unreadable: Vec::new(),
+        });
+        drive.add(5, true, ".", None, 0, 0);
+        drive
+    }
+
+    fn add(
+        &mut self,
+        record: u64,
+        is_directory: bool,
+        name: &str,
+        parent: Option<usize>,
+        date: u64,
+        on_disk: u64,
+    ) -> usize {
+        self.0.entries.push(Entry {
+            reference: FileReference {
+                record,
+                sequence: 1,
+            },
+            is_directory,
+            created: date,
+            modified: date,
+            names: [Name {
+                text: name.into(),
+                created: date,
+                parent,
+            }]
+            .into(),
+            size: on_disk,
+            on_disk,
+            alternate_streams: Box::default(),
+        });
+        self.0.entries.len() - 1
+    }
+
+    fn folder(&mut self, name: &str, parent: usize) -> usize {
+        let record = 100 + self.0.entries.len() as u64;
+        self.add(record, true, name, Some(parent), 0, 0)
+    }
+
+    fn file(&mut self, name: &str, parent: usize, date: u64, on_disk: u64) -> usize {
+        let record = 100 + self.0.entries.len() as u64;
+        self.add(record, false, name, Some(parent), date, on_disk)
+    }
+
+    fn arrived(&self) -> Arrived {
+        let result = arrived(&self.0, PERIOD);
+        // These are always true.
+        let places = result.places.iter();
+        let bytes = places.fold(0, |sum: u64, place| sum.saturating_add(place.sum.bytes));
+        assert_eq!(bytes, result.total.bytes);
+        let files: u64 = result.places.iter().map(|place| place.sum.files).sum();
+        assert_eq!(files, result.total.files);
+        assert_eq!(files, result.files.len() as u64);
+        result
+    }
+
+    /// Each place and its size.
+    fn places(&self) -> Vec<(Where, u64)> {
+        let places = self.arrived().places.into_iter();
+        places
+            .map(|place| (place.location, place.sum.bytes))
+            .collect()
+    }
+}
+
+fn inside(path: &str) -> Where {
+    Where::In(path.into())
+}
+
+fn elsewhere(path: &str) -> Where {
+    Where::ElsewhereIn(path.into())
+}
+
+#[test]
+fn the_edges_of_the_period_belong_to_it() {
+    for (date, is_in) in [
+        (0, false),
+        (999, false),
+        (1000, true),
+        (1500, true),
+        (2000, true),
+        (2001, false),
+        (u64::MAX, false),
+    ] {
+        let mut drive = Drive::new();
+        drive.file("a", 0, date, 10);
+        let result = drive.arrived();
+        assert_eq!(result.files.len(), usize::from(is_in), "{date}");
+        let future = Sum {
+            files: u64::from(date > 2000),
+            bytes: if date > 2000 { 10 } else { 0 },
+        };
+        assert_eq!(result.in_future, future, "{date}");
+    }
+}
+
+#[test]
+fn the_latest_of_all_created_dates_counts() {
+    // (the file's own, its names', when it arrived). Measured: see the Stage 4 Report.
+    let cases = [
+        ("an ordinary file", 1500, vec![1500], 1500),
+        (
+            "unzipped, with the date from the archive",
+            7,
+            vec![1500],
+            1500,
+        ),
+        ("a program gave it a later date", 1500, vec![7], 1500),
+        ("with a second name", 500, vec![500, 500], 500),
+        ("unzipped, then a second name", 7, vec![1500, 7], 1500),
+        ("the same, names in another order", 7, vec![7, 1500], 1500),
+        ("without any name", 1500, vec![], 1500),
+    ];
+    for (case, own, names, expected) in cases {
+        let mut drive = Drive::new();
+        let file = drive.file("a", 0, own, 10);
+        let names = names.into_iter().map(|created| Name {
+            text: "a".into(),
+            created,
+            parent: Some(0),
+        });
+        drive.0.entries[file].names = names.collect();
+        assert_eq!(arrived_on(&drive.0.entries[file]), expected, "{case}");
+    }
+}
+
+#[test]
+fn a_file_with_several_names_counts_once() {
+    let mut drive = Drive::new();
+    let one = drive.folder("one", 0);
+    let two = drive.folder("two", 0);
+    let file = drive.file("first", one, 1500, 10);
+    drive.0.entries[file].names = [("first", one), ("second", two)]
+        .map(|(text, parent)| Name {
+            text: text.into(),
+            created: 1500,
+            parent: Some(parent),
+        })
+        .into();
+    assert_eq!(
+        drive.arrived().total,
+        Sum {
+            files: 1,
+            bytes: 10
+        }
+    );
+    // It is shown under its first name only.
+    assert_eq!(drive.places(), [(inside(r"one\first"), 10)]);
+}
+
+#[test]
+fn nothing_arrived() {
+    let empty = Listing {
+        entries: Vec::new(),
+        unreadable: vec![(70, Error::BadRecord("damaged"))],
+    };
+    let result = arrived(&empty, PERIOD);
+    assert_eq!(result.total, Sum::default());
+    assert!(result.files.is_empty() && result.places.is_empty());
+    assert_eq!(result.unreadable, 1);
+    assert!(may_have_grown(&empty, PERIOD).files.is_empty());
+
+    let mut drive = Drive::new();
+    drive.file("old", 0, 10, 10);
+    drive.add(200, true, "new folder", Some(0), 1500, 10);
+    assert_eq!(drive.arrived().total, Sum::default());
+}
+
+#[test]
+fn empty_files_arrive_too() {
+    let mut drive = Drive::new();
+    let folder = drive.folder("folder", 0);
+    drive.file("a", folder, 1500, 0);
+    drive.file("b", folder, 1500, 0);
+    let result = drive.arrived();
+    assert_eq!(result.total, Sum { files: 2, bytes: 0 });
+    assert_eq!(drive.places(), [(inside("folder"), 0)]);
+}
+
+#[test]
+fn sizes_near_the_maximum() {
+    let mut drive = Drive::new();
+    let folder = drive.folder("folder", 0);
+    for name in ["a", "b", "c"] {
+        drive.file(name, folder, 1500, u64::MAX);
+    }
+    assert_eq!(drive.arrived().total.bytes, u64::MAX);
+    for file in &mut drive.0.entries[2..] {
+        (file.created, file.names[0].created) = (1, 1);
+    }
+    assert_eq!(may_have_grown(&drive.0, PERIOD).files, [2, 3, 4]);
+}
+
+#[test]
+fn goes_down_while_one_thing_holds_most() {
+    let mut drive = Drive::new();
+    let users = drive.folder("Users", 0);
+    let me = drive.folder("me", users);
+    let downloads = drive.folder("Downloads", me);
+    let game = drive.folder("game", downloads);
+    for part in ["1", "2", "3"] {
+        drive.file(part, game, 1500, 30); // No single one holds most of the game.
+    }
+    drive.file("small", downloads, 1500, 5);
+    drive.file("old", downloads, 5, 1000);
+    drive.file("tiny", me, 1500, 1);
+    drive.file("note", 0, 1500, 2);
+    let expected = [
+        (inside(r"Users\me\Downloads\game"), 90),
+        (elsewhere(r"Users\me\Downloads"), 5),
+        (inside("note"), 2),
+        (elsewhere(r"Users\me"), 1),
+    ];
+    assert_eq!(drive.places(), expected);
+
+    // One file that holds most of its folder is the answer itself.
+    drive.file("film", downloads, 1500, 2000);
+    let expected = [
+        (inside(r"Users\me\Downloads\film"), 2000),
+        (elsewhere(r"Users\me\Downloads"), 95),
+        (inside("note"), 2),
+        (elsewhere(r"Users\me"), 1),
+    ];
+    assert_eq!(drive.places(), expected);
+}
+
+#[test]
+fn several_large_folders_next_to_each_other() {
+    let mut drive = Drive::new();
+    let games = drive.folder("games", 0);
+    for (name, bytes) in [("a", 30), ("b", 28), ("c", 26), ("d", 9), ("e", 7)] {
+        let game = drive.folder(name, games);
+        // Two equal halves, so that it never goes down further.
+        drive.file("1", game, 1500, bytes);
+        drive.file("2", game, 1500, bytes);
+    }
+    let expected = [
+        (inside(r"games\a"), 60),
+        (inside(r"games\b"), 56),
+        (inside(r"games\c"), 52),
+        (elsewhere("games"), 32), // d and e hold less than a tenth.
+    ];
+    assert_eq!(drive.places(), expected);
+}
+
+#[test]
+fn does_not_go_down_in_something_small() {
+    let mut drive = Drive::new();
+    let a = drive.folder("a", 0);
+    for name in ["1", "2", "3"] {
+        drive.file(name, a, 1500, 30);
+    }
+    // 4 of the 94 bytes in `a`, all in one file. Not worth a place.
+    let small = drive.folder("small", a);
+    drive.file("only", small, 1500, 4);
+    assert_eq!(drive.places(), [(inside("a"), 94)]);
+}
+
+#[test]
+fn what_ntfs_keeps_and_what_has_no_folder() {
+    let mut drive = Drive::new();
+    drive.add(0, false, "$MFT", Some(0), 1500, 50);
+    let extend = drive.add(11, true, "$Extend", Some(0), 1, 0);
+    drive.file("$UsnJrnl", extend, 1500, 20);
+    let lost = drive.add(300, true, "lost", None, 1, 0);
+    drive.file("in a lost folder", lost, 1500, 7);
+    drive.add(301, false, "lost file", None, 1500, 6);
+    drive.file("normal", 0, 1500, 3);
+    let expected = [
+        (Where::NtfsOwn, 70),
+        (Where::Unknown, 13),
+        (inside("normal"), 3),
+    ];
+    assert_eq!(drive.places(), expected);
+}
+
+#[test]
+fn when_most_of_it_arrived() {
+    let mut drive = Drive::new();
+    let folder = drive.folder("folder", 0);
+    let mostly = |drive: &Drive| drive.arrived().places[0].mostly;
+    drive.file("a", folder, 1700, 40);
+    assert_eq!(drive.arrived().places[0].mostly, (1700, 1700));
+    drive.file("b", folder, 1800, 40);
+    drive.file("early and small", folder, 1001, 1);
+    drive.file("late and small", folder, 1999, 1);
+    assert_eq!(mostly(&drive), (1700, 1800));
+    // Without any bytes, it is the date of the first file.
+    for file in &mut drive.0.entries {
+        file.on_disk = 0;
+    }
+    assert_eq!(mostly(&drive), (1001, 1001));
+}
+
+#[test]
+fn files_are_listed_largest_first() {
+    let mut drive = Drive::new();
+    let small = drive.file("small", 0, 1500, 1);
+    let large = drive.file("large", 0, 1500, 9);
+    let other = drive.file("other", 0, 1500, 1);
+    assert_eq!(drive.arrived().files, [large, small, other]);
+}
+
+#[test]
+fn what_may_have_grown() {
+    // (case, arrived, modified, size, is it in the list)
+    let cases = [
+        ("large, old and changed", 999, 1500, LARGE, true),
+        ("just too small", 999, 1500, LARGE - 1, false),
+        ("changed at the start", 1, 1000, LARGE, true),
+        ("changed just before", 1, 999, LARGE, false),
+        ("changed at the end", 1, 2000, LARGE, true),
+        ("arrived at the start", 1000, 1500, LARGE, false),
+        ("arrived in the future", 3000, 1500, LARGE, false),
+    ];
+    for (case, date, modified, size, is_in) in cases {
+        let mut drive = Drive::new();
+        let file = drive.file("a", 0, date, size);
+        drive.0.entries[file].modified = modified;
+        let result = may_have_grown(&drive.0, PERIOD);
+        assert_eq!(result.files.len(), usize::from(is_in), "{case}");
+        assert_eq!(result.in_future, 0, "{case}");
+        // Never in both answers.
+        if is_in {
+            assert_eq!(drive.arrived().total.files, 0, "{case}");
+        }
+    }
+    assert_eq!(LARGE, 100 * MB);
+
+    let mut drive = Drive::new();
+    let one = drive.file("one", 0, 1, LARGE);
+    let two = drive.file("two", 0, 1, 2 * LARGE);
+    let later = drive.file("later than now", 0, 1, LARGE);
+    for (at, modified) in [(one, 1500), (two, 1500), (later, 2001)] {
+        drive.0.entries[at].modified = modified;
+    }
+    let result = may_have_grown(&drive.0, PERIOD);
+    assert_eq!(result.files, [two, one]);
+    assert_eq!(result.in_future, 1);
+    // Large folders do not exist, but a damaged drive can say so.
+    drive.0.entries[two].is_directory = true;
+    assert_eq!(may_have_grown(&drive.0, PERIOD).files, [one]);
+}

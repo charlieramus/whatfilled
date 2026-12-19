@@ -1,0 +1,6 @@
+# For both programs, and above all for the helper, which runs as admin:
+# - The C runtime is built in, so no extra files have to be installed.
+# - Windows looks for DLLs in its own System32 folder only. Otherwise a DLL that somebody put in the
+#   download folder could run as admin.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-Ctarget-feature=+crt-static", "-Clink-arg=/DEPENDENTLOADFLAG:0x800"]

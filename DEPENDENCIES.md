@@ -12,6 +12,27 @@ themselves is in the `Cargo.lock` files.
 
 Check the runtime list with `cargo tree -p whatfilled-ntfs -e normal`.
 
+## Helper (`crates/helper`)
+
+| Dependency | Kind | Why |
+|---|---|---|
+| `windows-sys` | runtime | Microsoft's own list of Windows calls, without code of its own. For what Rust's standard library lacks: the admin prompt, the pipe, local time, and a look at what kind of drive it is |
+
+Only the library uses it, for the program that asks. The helper program itself, which runs as
+admin, uses the standard library and our parser.
+
+## The two answers (`crates/arrivals`)
+
+| Dependency | Kind | Why |
+|---|---|---|
+| *(none but our parser)* | runtime | It only counts and compares |
+
+## The command (`crates/cli`)
+
+| Dependency | Kind | Why |
+|---|---|---|
+| *(none but our own crates)* | runtime | Arguments are read by hand, and the report is plain text |
+
 ## Fuzzing (`crates/ntfs/fuzz`)
 
 A separate package with its own `Cargo.lock`, so the parser's own build never sees these. The
@@ -29,4 +50,5 @@ licence and advisory check in CI does not cover it.
 |---|---|
 | `actions/checkout` | Gets the code onto the CI machine |
 | `EmbarkStudios/cargo-deny-action` | Checks dependency licences and security advisories |
-| `actions/upload-artifact` | Keeps the input that made the fuzzer fail |
+| `actions/upload-artifact`, `actions/download-artifact` | Keep the input that made the fuzzer fail, and hand a release from one job to the next |
+| `actions/attest` | Signs a statement that this repo's workflow built the zip |

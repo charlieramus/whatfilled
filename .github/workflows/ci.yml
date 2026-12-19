@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
+    branches: ["**"]
   pull_request:
+  workflow_call: # For release.yml.
 
 permissions:
   contents: read
@@ -12,6 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 # The Rust version, components and wasm target come from rust-toolchain.toml.
+# The helper and the command only build for Windows, so Linux leaves them out.
 jobs:
   format:
     runs-on: ubuntu-latest
@@ -22,7 +25,7 @@ jobs:
       - run: cargo fmt --check
 
   clippy:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,13 +36,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        include:
+          - os: windows-latest
+            packages: --workspace
+          - os: ubuntu-latest
+            packages: --workspace --exclude whatfilled-helper --exclude whatfilled-cli
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: cargo test --locked
+      - run: cargo test --locked ${{ matrix.packages }}
 
   wasm:
     runs-on: ubuntu-latest
@@ -47,7 +54,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: cargo build --locked -p whatfilled-ntfs --target wasm32-unknown-unknown
+      - run: cargo build --locked -p whatfilled-ntfs -p whatfilled-arrivals --target wasm32-unknown-unknown
 
   deny:
     runs-on: ubuntu-latest

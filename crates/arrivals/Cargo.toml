@@ -1,0 +1,13 @@
+[package]
+name = "whatfilled-arrivals"
+description = "Turns a list of files and a period into what arrived and what may have grown."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Only our own parser, on purpose. See DEPENDENCIES.md.
+[dependencies]
+whatfilled-ntfs = { path = "../ntfs", version = "0.1.0" }

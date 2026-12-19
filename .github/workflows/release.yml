@@ -1,0 +1,92 @@
+name: Release
+
+# Makes a draft that only people with write access can see. Publishing it is done by hand.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./scripts/package.ps1 -Tag $env:TAG
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: target/package/
+          if-no-files-found: error
+
+  # A plain Windows, without Rust and without the Visual C++ runtime.
+  start:
+    needs: build
+    runs-on: windows-2025
+    env:
+      IMAGE: mcr.microsoft.com/windows/servercore:ltsc2025
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - run: |
+          Expand-Archive release\*.zip app
+          docker run --rm -v "${PWD}\app:C:\app" $env:IMAGE C:\app\whatfilled.exe --version
+          if ($LASTEXITCODE -ne 0) { throw "whatfilled.exe: $LASTEXITCODE" }
+          docker run --rm -v "${PWD}\app:C:\app" $env:IMAGE C:\app\whatfilled-helper.exe
+          if ($LASTEXITCODE -ne 2) { throw "whatfilled-helper.exe: $LASTEXITCODE" }
+          exit 0
+
+  attest:
+    needs: start
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release/*.zip
+
+  draft:
+    needs: attest
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum --check SHA256SUMS.txt
+          zip=$(echo whatfilled-*-windows-x64.zip)
+          tag=${zip#whatfilled-}
+          tag=${tag%-windows-x64.zip}
+          trial=
+          case "$tag" in *-*) trial=--prerelease ;; esac
+          # Only for a tag that does not exist yet. With one that does, GitHub can refuse this.
+          target=
+          if [ "$GITHUB_REF_TYPE" != tag ]; then target="--target $GITHUB_SHA"; fi
+          gh release create "$tag" --draft $trial $target --title "WhatFilled $tag" \
+            --notes "How to check and run this: https://github.com/$GH_REPO#download" \
+            "$zip" SHA256SUMS.txt
