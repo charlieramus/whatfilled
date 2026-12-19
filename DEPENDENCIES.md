@@ -50,4 +50,5 @@ licence and advisory check in CI does not cover it.
 |---|---|
 | `actions/checkout` | Gets the code onto the CI machine |
 | `EmbarkStudios/cargo-deny-action` | Checks dependency licences and security advisories |
-| `actions/upload-artifact` | Keeps the input that made the fuzzer fail |
+| `actions/upload-artifact`, `actions/download-artifact` | Keep the input that made the fuzzer fail, and hand a release from one job to the next |
+| `actions/attest` | Signs a statement that this repo's workflow built the zip |

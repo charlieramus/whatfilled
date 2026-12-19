@@ -1,7 +1,6 @@
 # Limits
 
-The known ways WhatFilled's answer can be wrong. Nothing is released yet, so these are limits
-of the approach, not of a finished tool.
+The known ways WhatFilled's answer can be wrong.
 
 - **"Arrived" is not "the drive grew by this much".** If an app update replaces 5 GB with
   5 GB, then 5 GB arrived and the drive did not grow.

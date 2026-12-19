@@ -442,7 +442,44 @@ the size of the zip and anything that Windows or its antivirus says about it.
 
 ## Stage 6 Report
 
-_Pending._
+**Done by Claude. Charlie made the repo public.** The trial `v0.1.0-rc.2` is a draft that only Charlie can see. Nothing is published.
+
+**1. The workflow** is `.github/workflows/release.yml`. It runs on a tag that starts with `v`, or by hand once it is on `main`.
+
+| Job | What it does | Rights | Trial |
+|---|---|---|---|
+| check | The same checks as CI | read | passed |
+| build | `scripts/package.ps1`: builds both programs and makes the zip and its checksum | read | 44 s |
+| start | Starts both programs in a plain Windows Server 2025 container | none of its own | 4 min 47 s, nearly all for downloading Windows |
+| attest | Signs where the zip came from | attestations | 8 s |
+| draft | Checks the checksum, then makes the draft | write releases | 4 s |
+
+- No job that runs our code can write anything. All actions are pinned to commit hashes.
+- The tag must match the version in `Cargo.toml`. The script also runs on any PC, so the zip can be made without GitHub.
+- The zip has both programs, `LICENSE.txt`, `LIMITS.md`, and the licences of `windows-sys`, `windows-link` and Rust's own library. The script stops if a dependency has no licence file that it knows.
+
+**2. The trial zip** is 488,166 bytes. It was downloaded from the draft and then checked:
+- The checksum and `gh attestation verify` pass. Verifying another file with it fails.
+- `whatfilled.exe` is 396,800 bytes and `whatfilled-helper.exe` 326,656.
+
+**3. Without Rust.** This PC has Windows Home, which has no Windows Sandbox. The "start" job does it instead: that Windows has neither Rust nor the Visual C++ runtime. `whatfilled --version` and the helper's refusal to run by hand both work there. A full run on another PC was not tried.
+
+**4. What Windows says:**
+- Defender (signatures 1.467.78.0) finds nothing in the zip or in the programs.
+- A copy with the mark that browsers put on downloads: the command itself starts without a warning. Before the admin prompt, a blue window says "Windows protected your PC". After "More info" and "Run anyway", it works. That was one run, on Charlie's PC. The README explains it, and how to avoid it with "Unblock".
+- The admin prompt says "Unknown publisher".
+
+**5. The search of the whole history** (19 commits, every file ever added, and the one pull request), by patterns and with no special tool:
+- No keys, passwords, tokens or account numbers. No personal paths, and no computer name.
+- The test volume holds no names of people or of this PC, and no account numbers.
+- Nothing read from a real drive except counts, sizes, times and the kinds of files, in these reports.
+- Visible to everybody now: Charlie's name and email address on every commit, "Co-Authored-By: Claude" lines, and one link to a Claude session. Charlie was told this before making the repo public.
+
+**What went wrong first:** `v0.1.0-rc.1` built and signed, but GitHub refused to make the draft (error 403). The step named a commit for a tag that already existed, and leaving that out fixed it. That tag is deleted. Its signature can't be taken back, but there is no download that goes with it.
+
+**The CI result of Stage 5** (`9ad76ca`): CI and fuzzing were green.
+
+**Verify (local):** format, clippy, the wasm32 build, `cargo deny check` and all 123 tests pass. The CI result of this commit is added with Stage 7.
 
 ---
 
