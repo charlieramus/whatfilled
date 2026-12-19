@@ -1,0 +1,322 @@
+charlie
+
+# WhatFilled — v1 3/3: Window, Live Demo and Launch
+# Work on one stage at a time. Do NOT combine stages.
+
+---
+
+## Context
+Read `NOW.md` first, then `PLAN.md`. V2 shipped `v0.1.0`: `whatfilled C: --since 7d` gets the whole list through `read_drive` in `crates/helper`, and `crates/arrivals` turns it into the two answers. **It is only a command**: nobody can look around in the answer, a double click on `whatfilled.exe` opens a window that closes at once, and the WebAssembly builds compile but nothing has ever run them. This log is 3 of the v1 set (V1 parser → V2 command line and first release → V3 window, live demo and launch).
+
+**The window = a treemap of the whole drive with a time slider. Dragging the slider lights up what arrived in that period. The demo = the same page in a browser, where the real parser reads a made-up disk.**
+
+This log builds only that page, the two ways to run it, release `v0.2.0` and the winget package. It does **not** build saved scans, the USN journal, a search, an export, settings, code signing or anything that changes files. Those are under "Later, maybe" and "Won't do" in `PLAN.md`.
+
+## Decisions
+Proposed by Claude, approved by Charlie on 2026-12-19.
+
+- **Riskiest first:** Stage 1 tries Tauri with the real helper before anything is built on it. If it fails there, the demo still goes ahead and the window is discussed again.
+- **The demo comes before the window.** Both use the same page, and the page is quicker to build in a browser without an admin prompt. If time runs out, the demo can stand on its own. `PLAN.md` says what to cut: winget first, then the window.
+- **A second workspace, `ui/`,** with its own `Cargo.lock` and `deny.toml`, as fuzzing has its own lock file. Stable Tauri 2.13.1 puts 202 crates into the program, where we have 2 from outside today. Some have licences other than MIT (five are MPL-2.0), and five names come in two versions. Our rules allow neither. This way the command, the helper and the parser keep the strict rules, and nothing from Tauri can get into the program that runs as admin.
+- **Tauri 2, not 3.** Version 3 is an alpha.
+- **All thinking in Rust, only drawing in the page.** `crates/view` in the main workspace works out the timeline and the treemap, without dependencies, and is tested like the rest. The page asks and draws. It never gets the whole list, which has 1.85 million files and folders on Charlie's drive.
+- **Plain HTML, CSS and JavaScript:** no framework, no npm packages, no build step for the page. Nothing is loaded from another site.
+- **The period has two ends.** The command only knows "since". The slider can also show a week in the past, so `Period` in `crates/arrivals` gets an end. NTFS keeps only the **last** change of a file, so for a period in the past, "may have grown" misses files that changed again later. The page and `LIMITS.md` have to say so.
+- **The two answers stay apart:** different colours, a pattern as well so that colour is not needed to tell them apart, separate lists, and never one number.
+- **Look:** quiet and flat, follows light and dark mode, no gradients, no animation that is only decoration. There is no `DESIGN.md` here, so Stage 4 proposes the look and Charlie decides.
+- **What the page may do in the window:** ask for a drive to be read, ask for a view, and show a file in Explorer. It names a file by its position in the list, never by a path, so text from the drive can't become a command. Names are put on the page as text only, never as HTML.
+- **Show in Explorer selects the file. It never opens or runs it.**
+- **Promises that the window endangers:** WebView2 keeps a folder of its own on the disk, and may connect to Microsoft. "It never changes the drive it looks at" in the README is then not true as written. Stage 1 measures both, and the README says what is true. No claim of "offline" without a traffic capture.
+- **Names in the download:** `whatfilled-window.exe`, next to `whatfilled.exe` and `whatfilled-helper.exe`. Windows ignores capitals in names, so `WhatFilled.exe` can't be in the same folder as the command.
+- **The demo is at GitHub Pages** of this repo, so that the portfolio can link to it or embed it. No tracking of ours.
+- **Privacy:** as in V2. Nothing read from a real drive is committed or pasted into a report, and that includes screenshots. Pictures show the made-up disk only. Charlie looks at the window on the real drive, and Claude gets numbers.
+- Large system: eight stages.
+
+---
+
+## Before Stage 1 (Charlie, once)
+- Review the decisions above. The ones that are hardest to change later are the second workspace, GitHub Pages, and the two ends of the period.
+- Create `updatelog/v3` from `main`.
+- Ask somebody who has never seen WhatFilled whether they will try it on their own PC in Stage 8. `PLAN.md` has this as the check for V3, and it can't be arranged on the last day.
+
+Stages 1, 6, 7 and 8 need Charlie for an admin prompt. Stage 5 needs GitHub Pages to be switched on. Publishing in Stages 5 and 8, and the winget request, wait for Charlie's word.
+
+---
+
+# Stage 1 — Try Tauri With the Real Helper
+
+```
+Find out whether Tauri fits before building on it. The result is a window with one button and
+one number, and a list of measurements.
+
+1. Create the workspace ui/ with its own Cargo.lock, deny.toml and lint settings, and ui/app
+   (program whatfilled-window) with stable Tauri 2. Turn off every default feature that is not
+   needed. The main workspace and its deny.toml stay as they are.
+2. ui/deny.toml: allow only the licences that really occur, each with its reason, and list the
+   duplicate versions one by one. Add the direct dependencies to DEPENDENCIES.md. Say in there how
+   many crates come along, and what MPL-2.0 asks of us when we ship a program.
+3. The button calls whatfilled_helper::read_drive for C: on a thread of its own, so that the
+   window keeps responding. The page shows the number of files and the total, nothing else.
+4. .cargo/config.toml applies here too: the C runtime is built in, and DLLs load from System32
+   only. Check that WebView2 still starts with that. Do not weaken it for the helper.
+5. Lock the page down from the start: a content security policy that allows only our own files,
+   and Tauri permissions for our own commands only.
+6. Measure on Charlie's PC, with a release build:
+   - time from double click to a usable window, and the size of the program
+   - most memory of the window, of all its WebView2 processes and of the helper, together
+   - every file and folder that appears on the disk, and whether it can go to a temporary folder
+     that is removed when the window closes
+   - every connection that the window and its WebView2 processes make, from start to 10 minutes
+     after it, and which of them can be switched off in a supported way
+7. Start it on a Windows without WebView2, and find out what the user sees. It must be a clear
+   message and not silence.
+
+Stop and talk to Charlie if WebView2 does not work with the System32 rule, if everything together
+needs more than 1.2 GB, or if it makes connections that can't be explained.
+
+Verify: the full check set for the main workspace (cargo fmt --check; cargo clippy --all-targets --
+-D warnings; cargo test; the wasm32 build; cargo deny check) and the same for ui/, also in CI; the
+main Cargo.lock has no new package. Report every measurement, and the list of connections and files.
+```
+
+## Stage 1 Report
+
+_Pending._
+
+---
+
+# Stage 2 — The Timeline and the Treemap, as Pure Logic
+
+```
+Work out everything that the page will draw, without any page.
+
+1. crates/arrivals: give Period an end that is separate from "now". The command keeps its answers:
+   its tests must pass unchanged, except for how they build a Period. For "may have grown" with an
+   end in the past, document that only the last change of a file is known.
+2. Create crates/view: no dependencies but our own crates, no unsafe code, the same lints against
+   panics, and it builds for wasm32. It takes a Listing once, prepares what it needs, and then
+   answers:
+   - Timeline: bytes and files that arrived per day, by the user's own days. The caller passes in
+     where each day starts, because this crate can't ask Windows or the browser.
+   - Treemap: for a folder, a period and a size in pixels, the rectangles to draw. Each has its
+     position in the list, its size on disk, how much of it arrived in the period, and whether it
+     holds files that may have grown. Files too small to see are put together in one block per
+     folder that says how many they are.
+   - Details of one block: path, size, dates, number of files.
+   - The two answers for a period, from crates/arrivals and not worked out a second time.
+3. Sizes add up: the blocks in a folder make up the folder, and the lit parts make up the total of
+   "arrived". Files with several names count once, where crates/arrivals puts them. NTFS's own files
+   and files in an unknown location have blocks too.
+4. Speed: on a list as large as Charlie's C:, a new period must take under 50 ms, so that the map
+   can follow the slider. `arrived` takes up to 0.4 s today. Prepare once, and don't go through all
+   files for each step. Measure it with a made-up list of 2 million entries, and the memory too.
+5. Untrusted input: folders inside each other thousands deep, sizes that overflow, dates of zero
+   and in the future, a window of 0 by 0 pixels. No panic and no endless loop.
+
+Verify: the full check set; tests that the sums agree with crates/arrivals for many periods; the
+wasm32 build. Report the time per step, the time to prepare and the extra memory.
+```
+
+## Stage 2 Report
+
+_Pending._
+
+---
+
+# Stage 3 — The Made-Up Disk, in a Browser
+
+```
+Run the real parser in a browser for the first time.
+
+1. Make a crate that builds an NTFS volume in memory: boot sector, MFT and nothing else, because
+   the list never reads contents. It can say that it is a 500 GB disk and still be a few
+   megabytes. Start from the builders in crates/ntfs/tests/common/build.rs, and share them instead
+   of copying them.
+2. What is on it: a few thousand files of a person who does not exist, with a story that the
+   demo can tell. For example: a game that was installed, videos copied from a phone, an
+   app that updates itself, a virtual disk that may have grown, and an unzipped folder whose
+   created dates are old. No names of real people, and no names of real products that could look
+   like an accusation.
+3. Dates count back from the moment the page opens, so "the last 7 days" always shows something.
+4. Create ui/bridge: the questions and answers between the page and crates/view, as JSON, in one
+   place for both the browser and the window. Every question is checked, because the page counts as
+   untrusted.
+5. Create ui/demo: the parser, crates/view and the made-up disk as WebAssembly, with wasm-bindgen.
+   Its command line tool must have the same version as the crate, and is pinned in CI.
+6. A test page without any design that shows the total and the two answers as text.
+
+Verify: the full check set for both workspaces; a test that the made-up disk has no unreadable
+record and gives the expected two answers; the same answers from the WebAssembly, run with
+`node --test`, in CI. Report the size of the download and the time until the answer is there.
+```
+
+## Stage 3 Report
+
+_Pending._
+
+---
+
+# Stage 4 — The Page
+
+```
+Build the page on the made-up disk. This is what people will judge WhatFilled by.
+
+1. Before building: show Charlie two different looks as simple pictures or pages with the
+   made-up disk, in light and dark, and let Charlie choose. Then write the choice down in
+   docs/design.md, short.
+2. Parts of the page:
+   - The answer in one line, such as "48.6 GB arrived in the last 7 days".
+   - The treemap. What arrived is lit, the rest is quiet. A block of which a part arrived shows
+     how much. Large files that may have grown have their own mark, not the colour of arrived.
+   - The time slider with the bytes per day behind it, two handles, and buttons for 24 hours, 7 days
+     and 30 days. It says that deleted files are missing, so old days look smaller than they were.
+   - The two answers as lists, with the same sentences as the command: arrived is not growth, and
+     growth can't be measured.
+   - Details of the chosen block: path, size, dates. Going into a folder and back out.
+3. Everything works with the keyboard and a screen reader. The treemap is a picture, so the lists
+   have to carry the same answer. Respect the settings for less motion and high contrast.
+4. Names from the drive go in as text only. Test with names that contain HTML, marks that turn the
+   text direction, line breaks and 255 characters.
+5. It works from 360 pixels wide, for the demo on a phone, and at 200% zoom.
+6. Use the words of the command. If both need the same text or number format, they must agree, and a
+   test checks it.
+
+Verify: the full check set; `node --test` for the page's own logic; walk through it in a browser
+with mouse, keyboard only, dark mode, 360 pixels and 200% zoom; nothing in the console. Report
+the time from moving the slider to the new picture, and what Charlie chose.
+```
+
+## Stage 4 Report
+
+_Pending._
+
+---
+
+# Stage 5 — The Live Demo
+
+```
+Put the demo where a stranger can open it.
+
+1. Say at the top of the demo that the disk is made up, that this is the real parser running in the
+   browser, and that nothing leaves the page. Link to the download and the source.
+2. .github/workflows/pages.yml: builds and publishes from main only, with actions pinned to commit
+   hashes, the least permissions for each job, and only after CI passes.
+3. It also works inside another page, for the portfolio, and with the repo's name in the address.
+   Say in docs/ how to embed it.
+4. If WebAssembly or JavaScript is missing or fails, show a sentence and a picture, not an empty
+   page.
+5. When Charlie says so, and not before: switch GitHub Pages on, publish, and set the address as
+   the repo's homepage.
+
+Verify: the full check set; the published page in Chrome, Edge and Firefox, and on a phone; its
+network tab shows no other site. Report the size, the time until the first picture and
+anything that was not tried.
+```
+
+## Stage 5 Report
+
+_Pending._
+
+---
+
+# Stage 6 — The Window on a Real Drive
+
+```
+Join the page from Stage 4 and the window from Stage 1.
+
+1. Start screen: the drives that can be read, with C: first. Drives that can't be read say why.
+   Before the admin prompt, say that it comes, why, and that the name is "Unknown publisher".
+2. Progress: the helper sends how far it is while it reads, with a new version of the message
+   (crates/helper/src/message.rs). The window shows it, and the command shows it too when its
+   output is a terminal. If the window is closed or the user cancels, the helper notices at the
+   next message and stops. The helper program stays short enough to read in one sitting.
+3. Every error of HelperError gets a sentence and something to do next, in the window. Declining
+   the prompt goes back to the start screen.
+4. "Show in Explorer" for the chosen block, through the Windows call that selects a file and not
+   through a command line. If the file is gone by now, say so.
+5. A new scan replaces the old one, and frees its memory first.
+6. Apply what Stage 1 found about files on the disk and connections.
+7. Real size: on Charlie's C:, the map follows the slider, and going into folders feels immediate.
+8. Charlie uses it on C: and says whether it answers the question, and what is confusing. Fix that.
+
+Verify: the full check set; every error shown once on purpose; no helper left running after
+closing the window halfway; the two answers are the same as the command gives for the same period.
+Report times and most memory, beside those of Stage 1. No names and no screenshots of the real drive.
+```
+
+## Stage 6 Report
+
+_Pending._
+
+---
+
+# Stage 7 — Release Build and winget Package
+
+```
+Put the window in the release, and prepare the package. Do not publish anything yet.
+
+1. scripts/package.ps1 and .github/workflows/release.yml: add whatfilled-window.exe. The licences
+   folder covers every crate that ends up in it, with what MPL-2.0 asks for. The script only knows
+   MIT today. Version 0.2.0.
+2. The helper in the release is still built from the main workspace alone.
+3. The start test in the workflow also starts the window, on a Windows that has WebView2, and
+   checks the message on one that does not.
+4. winget: first try the public v0.1.0 zip with a manifest on this PC. winget can start programs
+   through links in a folder of its own, and read_drive looks for the helper beside the program
+   that was started. Find out whether it finds the helper there. If not, try
+   ArchiveBinariesDependOnPath in the manifest first, and change the code only if that fails. The
+   folder that the helper is started from must not be one where another program can put files.
+5. Write the manifest for 0.2.0, and check it with `winget validate`. Read the rules of
+   microsoft/winget-pkgs for programs that are not signed.
+6. A trial release v0.2.0-rc.1 as a draft. Download it and check the checksum, the attestation,
+   Defender, the blue window of Windows, and a full run.
+
+Verify: the full check set; the draft passes the checksum and `gh attestation verify`; install, run
+and uninstall with winget leave nothing behind but what is reported. Report the size of the zip and
+of each program.
+```
+
+## Stage 7 Report
+
+_Pending._
+
+---
+
+# Stage 8 — Coherence + Verify
+
+```
+Check that the programs, the demo, the documents and the claims agree, then launch.
+
+1. Run the full check set for both workspaces from a fresh clone.
+2. Somebody who is not Charlie finds out what filled their own drive, without help. Charlie
+   watches and only takes notes. Fix what stopped them. This is also the first second computer, so
+   write down the size of the drive, the time and whether the total looks right, but no names.
+3. Check every promise in README.md and PLAN.md against the code again: read-only, offline, small,
+   little code with admin rights. Correct the ones that the window changed.
+4. README: the window first, then the command. Pictures of the made-up disk, a link to the demo, and
+   the steps for the download. Use the safe claim from PLAN.md, and never "first" or "only".
+   LIMITS.md: periods in the past, and what else was found.
+5. Update NOW.md: move the window and the demo into the working list, record open problems, and say
+   that v1 is complete.
+6. When Charlie says so, and not before: merge, tag v0.2.0, publish the draft, and check the
+   published zip.
+7. After that, and again only when Charlie says so: send the manifest to microsoft/winget-pkgs. The
+   request is public, under Charlie's account, and Microsoft asks for a contributor agreement that
+   only Charlie can accept.
+
+Verify: the full check set; CI green; the published zip passes the checksum and
+`gh attestation verify`; the demo works and links to the release. Report anything that was skipped
+and why.
+```
+
+## Stage 8 Report
+
+_Pending._
+
+---
+
+# After These Stages
+- **v1 is complete:** anyone with an NTFS drive can open a window, drag a slider, and see what arrived and when, on the first run. Anyone without one can try it in the browser.
+- The portfolio has a live demo that runs the real parser and not a mock-up.
+- Still deferred on purpose (see `PLAN.md`): saved scans, the USN journal, the backup checker, and any feature that changes files.
+- **Next:** no new features until people have used it. Apply to SignPath Foundation for free signing, which asks for an existing release and some reputation, and fix what the first users report.
