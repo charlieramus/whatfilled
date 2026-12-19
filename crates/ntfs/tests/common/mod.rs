@@ -5,6 +5,8 @@
 // Each test file uses a different part of this module.
 #![allow(dead_code)]
 
+pub mod build;
+
 use flate2::read::GzDecoder;
 use std::fs::{self, File};
 use std::io::Read;

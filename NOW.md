@@ -16,7 +16,7 @@ Nothing yet. There is no code in this repo.
 
 ## Direction (settled, don't reopen)
 - Read-only. It never deletes, moves or uploads anything.
-- Charlie writes the parser by hand. Claude writes its tests, reviews it, and builds the rest.
+- Claude writes the parser as well as its tests. Charlie changed this on 2026-12-18; the first plan was for Charlie to write it by hand.
 - "Arrived" and "may have grown" are separate answers and are never merged into one number.
 - The USN journal is out of v1.
 - Staying small is the point. New features go on the "Won't do" list unless they help answer "what filled this drive, and when?"

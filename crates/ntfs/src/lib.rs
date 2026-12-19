@@ -1,7 +1,8 @@
 //! Read-only NTFS parser for WhatFilled.
 //!
 //! Bytes of an NTFS volume in; a list of files with sizes, paths and dates out.
-//! Nothing is implemented yet.
+//! So far it covers the boot sector and single file records. `docs/ntfs-notes.md` explains
+//! the format.
 
 #![forbid(unsafe_code)]
 // Disk contents are untrusted input, so library code must return errors, not panic.
@@ -15,3 +16,14 @@
     clippy::unimplemented,
     clippy::unreachable
 )]
+
+mod boot;
+mod bytes;
+mod error;
+mod read;
+mod record;
+
+pub use boot::BootSector;
+pub use error::Error;
+pub use read::ReadAt;
+pub use record::{FileRecord, FileReference};

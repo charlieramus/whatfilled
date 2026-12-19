@@ -15,6 +15,7 @@ This log builds only that library and the proof that it is right. It does **not*
 ## Decisions
 - **Own parser:** no NTFS crate, and no code taken from DiskRoot or TreeMap-Disk-Visualizer. Work from public NTFS documentation and our own test volumes. An existing crate may be used later as a cross-check, never as a dependency.
 - **Who writes what:** Stages 3, 4 and 5 are **Charlie's to write by hand**, because the parser is the part this project exists to show. In those stages Claude writes the types and the failing tests, explains the format, and reviews. **Claude does not write the parsing code**, and the stage report stays `_Pending._` until Charlie's code passes. Claude does Stages 1, 2, 6 and 7 in full.
+  **Changed by Charlie on 2026-12-18, before any parsing code existed:** Claude writes the parsing code in Stages 3, 4 and 5 as well. The stage headings and prompts below are kept as first written; each report says who wrote what.
 - **Shape:** one crate, `crates/ntfs` (package `whatfilled-ntfs`). It reads through a small "give me these bytes at this offset" trait, so a test image, a live drive and a browser demo can all feed it.
 - **Lean:** zero runtime dependencies and `#![forbid(unsafe_code)]` in the parser. It must also build for `wasm32-unknown-unknown`, because the V3 demo runs this same code. Every dev-dependency gets a one-line reason in `DEPENDENCIES.md`.
 - **Dates:** keep both creation dates NTFS stores (`$STANDARD_INFORMATION` and `$FILE_NAME`) and the modified date. Unzip tools and installers often rewrite the first one. V2 decides how to turn them into "arrived"; this log only has to report them correctly.
@@ -160,7 +161,7 @@ piece), say so and cover it with hand-built bytes in Stage 4.
 
 **Added beyond the spec:** `.gitattributes`, so git does not change line endings in fixtures. One dev-dependency, `flate2`, is listed in `DEPENDENCIES.md`; runtime dependencies are still zero.
 
-**Verify (local):** `cargo test` passes with 5 tests. Format, clippy, the wasm32 build and `cargo deny check` pass. The CI result for this stage is added with Stage 3.
+**Verify (local):** `cargo test` passes with 5 tests. Format, clippy, the wasm32 build and `cargo deny check` pass. CI (commit `ed9fd61`, result added with Stage 3): all six jobs passed.
 
 ---
 
@@ -190,7 +191,26 @@ case returns an error and does not panic. Report who wrote which files.
 
 ## Stage 3 Report
 
-_Pending._
+**All of it was written by Claude: types, tests, notes and parsing code.** The plan was for Charlie to write the parsing code. Charlie read the notes and then asked Claude to write it (see Decisions). There was no separate reviewer, so the tests and Windows' own answers are the check.
+
+| File | What it holds |
+|---|---|
+| `src/boot.rs` | `BootSector`: sector, cluster and record size, and where the MFT is |
+| `src/record.rs` | `FileRecord` and `FileReference`: one record's header, with its fixups undone |
+| `src/bytes.rs` | Reads little-endian numbers without going out of range |
+| `src/read.rs` | `ReadAt`, the "give me these bytes" trait, and its version for an image in memory |
+| `src/error.rs` | `Error` |
+| `tests/boot.rs`, `tests/record.rs`, `tests/read.rs` | 10, 10 and 1 tests |
+| `tests/common/build.rs` | Builds boot sectors and records by hand |
+| `docs/ntfs-notes.md` | Boot sector, records and fixups, with bytes from the fixture |
+
+**Graded against Windows:** all 82 file and folder rows of the manifest were looked up by record number. Each record is in use, and is a folder exactly when Windows says so.
+
+**Lint exception:** it was on the three unfinished functions only, and went away with their `todo!()`, so Stage 5 has nothing left to remove.
+
+**Not covered:** the fixture has 1024-byte records on 512-byte sectors. Other sizes are tested with hand-built bytes only.
+
+**Verify (local):** `cargo test` passes with 26 tests (the 20 new boot and record tests failed before the code was written). Format, clippy, the wasm32 build and `cargo deny check` pass. Every error case returns an error; no test panics.
 
 ---
 
