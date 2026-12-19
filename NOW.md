@@ -2,13 +2,13 @@
 
 Where WhatFilled stands. Read this first, then `PLAN.md`.
 
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-19
 
 ## Build state
 | Log | What | State |
 |---|---|---|
 | `UPDATELOGV1.md` | v1 1/3: the NTFS parser | Done, all 7 stages |
-| V2 (not written) | v1 2/3: command line, admin helper, "arrived" and "may have grown", first release | **Next** |
+| `UPDATELOGV2.md` | v1 2/3: command line, admin helper, "arrived" and "may have grown", first release | **Next**: written, not started |
 | V3 (not written) | v1 3/3: window, live demo, launch | Planned |
 
 ## Working

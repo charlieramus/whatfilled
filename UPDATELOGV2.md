@@ -1,0 +1,262 @@
+charlie
+
+# WhatFilled — v1 2/3: Command Line and First Release
+# Work on one stage at a time. Do NOT combine stages.
+
+---
+
+## Context
+Read `NOW.md` first, then `PLAN.md`. V1 built `crates/ntfs`: bytes of an NTFS volume in, a `Listing` of files with sizes, paths and dates out. It matches Windows exactly on one small test volume, but **it has never read a real drive**, and nobody can use it yet. This log is 2 of the v1 set (V1 parser → V2 command line and first release → V3 window, live demo and launch).
+
+**Arrived = files that appeared on the drive in the period. May have grown = large files that were there before and changed in the period.**
+
+This log builds only the `whatfilled` command, the helper that reads the drive as admin, and the first release. It does **not** build a window, a treemap, a time slider, the browser demo or a winget package, which are V3.
+
+## Decisions
+Proposed by Claude, approved by Charlie on 2026-12-19.
+
+- **Riskiest first:** Stages 1 and 2 read a real drive and grade the result before anything is built on top. If the parser is wrong or too heavy there, fix that first.
+- **Two programs, one download:** `whatfilled.exe` runs as a normal user. `whatfilled-helper.exe` asks for admin, reads, answers and exits. Two files make it easy to see exactly what runs as admin.
+- **What the helper sends:** names, sizes and dates, **never file contents or raw bytes of the drive**. The MFT holds the contents of very small files, including other people's, so passing on raw bytes would let a normal user read files they are not allowed to open. The cost is that the parser runs as admin. That is acceptable because it has no unsafe code, no dependencies, and is fuzzed.
+- **How it sends them:** through a named pipe, because a program started with the admin prompt can't hand back its output directly. No temporary files, no network.
+- **"Arrived" date:** the later of the two creation dates NTFS stores. Unzip tools and installers usually set the first one back, while the second keeps the real date. Stage 4 checks this rule against real files before it is settled.
+- **Hard links:** a file with several names counts once, with the date of its earliest name. A later link adds no data.
+- **Sizes:** the report uses size on disk, because the question is what filled the drive.
+- **"May have grown":** at least 100 MB on disk, arrived before the period, modified in it. Shown as a list of files with their full size and **no total**, because a total would look like an amount of growth.
+- **Small command:** a drive and `--since`, plus `--help` and `--version`. No config file, no colours, no JSON, no `--until`.
+- **Dependencies:** `windows-sys` for the few Windows calls that Rust's standard library lacks (the admin prompt, the pipe, local time). Arguments are read by hand. The parser stays at zero.
+- **Unsafe code:** only in the code that makes those Windows calls. The helper program and the report logic forbid it, as the parser does.
+- **Privacy:** nothing read from a real drive is committed or pasted into a report. That includes file and folder names. Reports hold counts, sizes and times only.
+- **Release:** unsigned, 64-bit Intel/AMD Windows only, with checksums and build attestations.
+- Between a medium feature and a large one: seven stages.
+
+---
+
+## Before Stage 1 (Charlie, once)
+- Done on 2026-12-19: the decisions above are reviewed, V1 is merged, and `updatelog/v2` is created from `main`.
+- Install WinDirStat, for the comparison in Stage 2: `winget install WinDirStat.WinDirStat`
+- **Before Stage 6, decide whether the repo can be public.** It is private now. GitHub only offers build attestations for private repos on its Enterprise Cloud plan, and nobody else can download a release from a private repo. Making it public also shows the whole history, including the name and email address on every commit.
+
+Stages 1, 2, 3, 4 and 7 need Charlie to accept an admin prompt or run a command in an admin terminal.
+
+---
+
+# Stage 1 — Read a Real Drive
+
+```
+Find out what happens when the parser meets a real drive. Nothing else in this log is safe to
+build until this works.
+
+1. Create crates/helper (package whatfilled-helper) with a reader that implements
+   whatfilled_ntfs::ReadAt for a live volume such as \\.\C:, opened for reading only.
+   - Windows only reads whole sectors from a raw volume, and the parser asks for any range.
+     Round each read out to the drive's sector size and hand back only the part asked for.
+   - A read past the end must return UnexpectedEof. Volume::open depends on it. Find out what
+     Windows really returns there, and do not guess.
+   - Try the standard library first. Add a dependency only if it cannot do this.
+2. Test the rounding without admin, against a fake volume that refuses unaligned reads: reads
+   inside one sector, across sectors, at the very end and past it, with 512 and 4096 bytes.
+3. Add an example, `probe <drive>`, that prints numbers only and never a name: sector, cluster
+   and record size; pieces of the MFT; files and folders; unreadable records grouped by
+   reason; total on disk; time; and most memory used.
+4. Charlie runs the probe on C: in an admin terminal, three times.
+5. Fix what it uncovers. Each parser fix gets a test with made-up bytes, never a copy of data
+   from the drive.
+6. Add the CI result of commit f1b569e to the Stage 7 Report in UPDATELOGV1.md.
+
+Verify: cargo fmt --check; cargo clippy --all-targets -- -D warnings; cargo test; the wasm32
+build of the parser; cargo deny check; CI green. Report the probe's numbers, every unreadable
+record by reason, and what was fixed.
+```
+
+## Stage 1 Report
+
+_Pending._
+
+---
+
+# Stage 2 — Right and Light on a Real Drive
+
+```
+The list now comes from a real drive. Show that it is right, and that it fits in memory.
+
+1. Extend the probe with a comparison against Windows itself: walk the folders that an admin
+   can open, and compare path, size and both normal dates with the listing. Print counts
+   only: matched, only in the listing, only in Windows, different by field. Files change
+   while this runs, so separate "changed during the scan" from a real difference.
+2. Compare the total on disk with WinDirStat (run as admin) and with the used space Windows
+   reports. The target from PLAN.md is within 1% of WinDirStat. Explain any larger
+   difference by its cause, such as hard links, alternate data streams, compressed system
+   files, or folders. Do not adjust numbers to make them fit.
+3. Use the memory measured in Stage 1. If the peak is above 500 MB on Charlie's drive, reduce
+   it, starting with whatever takes the most. If it is below, change nothing and record it.
+4. Try a volume with 4096-byte sectors, on a virtual disk. If Windows Home cannot make one,
+   say in LIMITS.md that it is not tested.
+
+Verify: the full check set; the V1 accuracy test still matches exactly; the comparison with
+Windows has no unexplained difference; the WinDirStat numbers are in the report. Report
+memory and time before and after any change.
+```
+
+## Stage 2 Report
+
+_Pending._
+
+---
+
+# Stage 3 — The Admin Helper
+
+```
+Let a normal program get the list with one admin prompt. This is the only code that runs as
+admin, so it must be short enough to read in one sitting.
+
+1. In crates/helper, add the program whatfilled-helper: takes a drive letter and a pipe name,
+   opens the volume for reading only, lists it, sends the listing and exits.
+   - Refuse anything but one drive letter and a pipe name of our own form. Otherwise someone
+     could have it write to a file as admin.
+   - Open the pipe so that the other side cannot act with the helper's admin rights.
+   - Forbid unsafe code in the program itself.
+2. In the same crate's library, add the other side: create the pipe, start the helper with the
+   Windows admin prompt, read the listing, return it. V3's window will use this too.
+   - Random pipe name, one client, this computer only, and only this user and administrators
+     may connect. Check that the program that connects is the one that was started.
+   - It must work when a different admin account answers the prompt.
+3. Keep the message format simple, with a version number. The reader does not trust it: limit
+   every count before reserving memory, and turn anything malformed into an error.
+4. Make each failure a clear error: prompt declined, helper missing, wrong version, not NTFS,
+   no such drive, helper stopped halfway. None of them may hang.
+
+Verify: the full check set; tests for the message format (round trip, cut short, oversized
+counts) and for refused arguments; Charlie accepts the prompt once and declines it once.
+Report the helper program's line count, and every Windows call it makes directly.
+```
+
+## Stage 3 Report
+
+_Pending._
+
+---
+
+# Stage 4 — Arrived and May Have Grown
+
+```
+Turn a listing and a period into the two answers. Pure logic, with no Windows code, because
+the V3 window and browser demo use it too.
+
+1. Check the "arrived" rule first. Extend the probe to count, on a real drive, how often the
+   two creation dates agree, which one is later, and by roughly how much. Then try the known
+   cases with made-up files: copy, download, unzip with Explorer and with tar, move within
+   the drive, move from another drive, rename, and a program that saves by replacing the
+   file. Write down which date is right in each. If the rule in Decisions loses, change it,
+   and say so there.
+2. Create crates/arrivals (package whatfilled-arrivals): no dependencies except the parser,
+   no unsafe code, and the same lints against panics. It must build for wasm32.
+3. Return two separate results and never one number for both:
+   - Arrived: the total, the files, and the folders that explain most of it. Go down into a
+     folder while one thing inside it holds most of what arrived, so the answer is a useful
+     folder and not "Users".
+   - May have grown: the files, largest first, with full size and modified date.
+4. Count each file once. Keep NTFS's own files and files in an unknown location in the
+   totals, and label them. Report dates in the future and records that could not be read.
+5. Update LIMITS.md with each case from step 1 where the date is wrong.
+
+Verify: the full check set; tests for each rule, the edges of the period, hard links, empty
+results and sizes near the maximum. Report the table of cases and the counts.
+```
+
+## Stage 4 Report
+
+_Pending._
+
+---
+
+# Stage 5 — The Command
+
+```
+Put it together: `whatfilled C: --since 7d`.
+
+1. Create crates/cli, which builds whatfilled.exe. It accepts a drive (C or C:) and --since as
+   days (7d), hours (24h) or a date (2026-12-01, from midnight local time). Without --since
+   it uses 7d. Also --help and --version. A mistake gets one line that says what to type.
+2. Before the admin prompt appears, say in one line why it is needed and that nothing will
+   be changed.
+3. Print a report that fits on one screen:
+   - What arrived: total, then the main folders with size and date.
+   - What may have grown: a separate section that says the growth can't be measured.
+   - One line that says arrived is not the same as "the drive grew by this much".
+   - Anything that makes the answer incomplete, such as records that could not be read.
+4. File names come from the drive and can contain anything. Replace control characters, so
+   that a name cannot change what the terminal shows.
+5. Keep the wording plain. Errors say what happened and what to do next. Exit codes: 0 when it
+   worked, 1 when it failed, 2 for a wrong command.
+
+Verify: the full check set; tests for the arguments, the dates (including a change to or from
+daylight saving time) and the report text; Charlie runs it on C: with 7d, 24h and a date, and
+says whether the answer was useful. Report the time from accepting the prompt to the answer.
+```
+
+## Stage 5 Report
+
+_Pending._
+
+---
+
+# Stage 6 — Release Build
+
+```
+Make a release that a stranger can check. Do not publish it yet.
+
+1. Add a GitHub Actions workflow that runs on a version tag and can also be started by hand. It
+   runs the full check set, builds both programs for x86_64-pc-windows-msvc so that they need
+   no extra runtime, and makes one zip with both programs, LICENSE, LIMITS.md and the
+   licences of our dependencies.
+2. Add a SHA-256 checksum and a build attestation. Pin actions to commit hashes, and give each
+   job only the permissions it needs.
+3. The workflow makes a draft. Only Charlie publishes.
+4. Before the repo goes public, search the whole history for secrets, personal paths, and
+   anything read from a real drive. Report what is found, and that commits show Charlie's
+   name and email address. Charlie decides, and is the one who makes the repo public.
+5. Update the README: how to download, run and check it. Say plainly that it is not signed, so
+   Windows will warn that the publisher is unknown, and what to compare before accepting.
+
+Verify: the full check set; a trial run makes a draft; its zip passes the checksum and
+`gh attestation verify`; both programs start on a PC or Windows Sandbox without Rust. Report
+the size of the zip and anything that Windows or its antivirus says about it.
+```
+
+## Stage 6 Report
+
+_Pending._
+
+---
+
+# Stage 7 — Coherence + Verify
+
+```
+Check that the programs, the documents and the claims agree, then release.
+
+1. Run the full check set from a fresh clone.
+2. Check every promise in PLAN.md against the code. For "read-only", list every place where a
+   volume is opened and with what rights. Do not claim "offline" beyond "no network code".
+3. Read README, LIMITS and DEPENDENCIES against the code. Remove any claim that is not proven.
+   State accuracy as what was measured, on how many drives.
+4. Walk through it as a stranger: download the draft, check it, run it, read the answer. Note
+   anything confusing, and fix it.
+5. Update NOW.md: move the command into the working list, record open problems, and point to
+   V3 (window, live demo, launch).
+6. When Charlie says so, and not before: tag v0.1.0 and publish the draft.
+
+Verify: the full check set; CI green; the published zip passes the checksum and
+`gh attestation verify`. Report anything that was skipped and why.
+```
+
+## Stage 7 Report
+
+_Pending._
+
+---
+
+# After These Stages
+- Anyone with an NTFS drive can download WhatFilled, run one command, and see what arrived and what may have grown, on the first run.
+- **V3 — window, demo and launch:** a Tauri treemap with a time slider, built on the same helper and the same `crates/arrivals`; the parser compiled to WebAssembly for the portfolio demo; and a winget submission.
+- Still deferred on purpose (see `PLAN.md`): the USN journal, saved scans, the backup checker, code signing, and any feature that changes files.
