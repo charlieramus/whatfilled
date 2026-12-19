@@ -224,7 +224,42 @@ Report the helper program's line count, and every Windows call it makes directly
 
 ## Stage 3 Report
 
-_Pending._
+**Done by Claude. Charlie accepted and declined the admin prompts.** A normal program now gets the whole list of C: with one prompt.
+
+**1. The helper program** (`crates/helper/src/main.rs`) has 61 lines without its tests, and forbids unsafe code. What it uses as admin is 101 lines for reading the drive, the writing half of the message format, and the parser.
+- It takes one drive letter and the 32 random digits of a pipe name. It adds the rest of the name itself, so no argument can point it at a file.
+- It makes no Windows call directly. Through Rust's standard library it opens two things: the drive, for reading only, and the pipe, for writing only. It opens the pipe as "anonymous", so the other side can't act with its rights.
+- It opens the pipe before the drive. If nobody is listening, it never touches the drive.
+
+**2. The other side** is `read_drive` in the same crate's library. All unsafe code is in `windows.rs`.
+- The pipe has a random name, takes one program, refuses other computers, and only lets this user and administrators write to it. Creating it fails if the name is already taken.
+- The process that connects must be the one that Windows started for us. Any other is refused.
+- "No such drive", "network drive" and "not NTFS" are noticed before the prompt where Windows says so to a normal user.
+
+**3. The message** starts with a version number, and `message.rs` describes every byte. The reader limits every count and text, and reserves memory only as data arrives. It also checks that no folder is inside itself, because a path would then never end. The reason for a damaged record is left out, since it can hold 4 bytes from the drive.
+
+**4. Failures.** Each has its own error: prompt declined, helper missing, wrong version, not NTFS, no such drive, network drive, stopped halfway, no answer, a damaged message, and another program in place of the helper. Waiting has limits: 60 seconds for the helper to connect, and 20 minutes without any data. A very slow disk could need more than that.
+
+**Added to the spec:** `.cargo/config.toml` builds the C runtime in, and makes Windows load DLLs from System32 only. Otherwise, a DLL left in the download folder could run as admin. The built helper has both: it imports 4 Windows DLLs, and the System32 flag is set.
+
+**Tests:** 18 new ones with a purpose of their own, and one that only plays the misbehaving helper. They cover the round trip, a message cut short at every byte, every byte changed, oversized counts, refused arguments, and real pipes with helpers that stop, go silent, never connect or are from another version.
+
+**On C:** (release build)
+
+| | |
+|---|---|
+| Files and folders | 1,852,708 |
+| Unreadable records | 0 |
+| From the helper's start to the finished list | 30.1 s |
+| Most memory of the helper | 385 MB |
+| Windows of its own that appeared | 0 |
+| Prompt declined | "the admin prompt was not accepted" |
+
+**Not tested:** a prompt answered by a different admin account, because this account is an admin itself. The pipe allows all administrators for that reason. The memory of the receiving side was not measured, and is added with Stage 5.
+
+**The CI result of Stage 2** (`8805db4`): CI and fuzzing were green.
+
+**Verify (local):** format, clippy, the wasm32 build, `cargo deny check` and all tests pass. The CI result of this commit is added with Stage 4.
 
 ---
 

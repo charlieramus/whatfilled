@@ -16,7 +16,10 @@ Check the runtime list with `cargo tree -p whatfilled-ntfs -e normal`.
 
 | Dependency | Kind | Why |
 |---|---|---|
-| *(none but our parser)* | runtime | Rust's standard library can open a live volume and read it from any position |
+| `windows-sys` | runtime | Microsoft's own list of Windows calls, without code of its own. For what Rust's standard library lacks: the admin prompt, the pipe, and a look at what kind of drive it is |
+
+Only the library uses it, for the program that asks. The helper program itself, which runs as
+admin, uses the standard library and our parser.
 
 ## Fuzzing (`crates/ntfs/fuzz`)
 
