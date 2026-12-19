@@ -1,0 +1,21 @@
+# Build output
+/target/
+
+# Disk images and raw volume data. Nothing read from a real drive is ever committed.
+*.img
+*.img.*
+*.vhd
+*.vhd.*
+*.vhdx
+*.vhdx.*
+*.vmdk
+*.vdi
+*.iso
+*.dd
+*.raw
+*.ntfs
+*.ntfs.*
+*.mft
+
+# Made-up test volumes are the only exception.
+!/crates/ntfs/tests/fixtures/**

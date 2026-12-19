@@ -1,0 +1,15 @@
+[advisories]
+version = 2
+
+[licenses]
+version = 2
+# Add a licence here only when a dependency that needs it is added to DEPENDENCIES.md.
+allow = ["MIT"]
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

@@ -62,7 +62,29 @@ with cargo tree -e normal.
 
 ## Stage 1 Report
 
-_Pending._
+**Done by Claude.** The repo is a Cargo workspace with one empty library crate. No parsing code exists yet.
+
+- **Crate:** `crates/ntfs` (package `whatfilled-ntfs`, edition 2024, `publish = false`). `src/lib.rs` forbids unsafe code and denies `unwrap`, `expect`, `panic!` and unchecked indexing. It also denies `todo!`, `unimplemented!` and `unreachable!`, because Stage 3 needs a lint to make an exception to. `clippy.toml` exempts unit tests. `Cargo.lock` is committed.
+- **Documents:** `LICENSE` (MIT), `README.md` (nothing released, promises, "Won't do"), `LIMITS.md` and `DEPENDENCIES.md`.
+- **CI:** `.github/workflows/ci.yml` runs five independent jobs in parallel: format, clippy, test (Windows and Linux), wasm and deny. Permissions are read-only and both actions are pinned to commit hashes.
+- **Ignore rules:** `.gitignore` blocks build output and disk images, except under `crates/ntfs/tests/fixtures`.
+
+**Added beyond the spec:** `rust-toolchain.toml` pins Rust 1.100.1, so a new clippy release cannot break CI by itself. `deny.toml` allows only the MIT licence until a dependency needs another.
+
+**Verify (local, Windows):**
+
+| Check | Result |
+|---|---|
+| `cargo fmt --check` | Pass |
+| `cargo clippy --all-targets -- -D warnings` | Pass |
+| `cargo test` | Pass, but there are 0 tests so far |
+| wasm32 build | Pass |
+| `cargo deny check` (0.22.3) | Advisories, bans, licences and sources ok |
+| `cargo tree -e normal` | Only `whatfilled-ntfs`: zero runtime dependencies |
+
+A temporary function using `panic!`, indexing, `unwrap` and `expect` was rejected by clippy on all four, while the same calls in a unit test were accepted. It was then removed. The ignore rules were checked with sample names inside and outside the fixtures folder.
+
+**CI:** runs on the push of this stage, so its result is added here with Stage 2.
 
 ---
 

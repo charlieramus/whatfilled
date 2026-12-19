@@ -1,0 +1,6 @@
+# Pinned so a new compiler or clippy release cannot break the build by itself.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown"]
