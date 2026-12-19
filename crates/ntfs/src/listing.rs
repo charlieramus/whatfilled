@@ -12,6 +12,11 @@ const FIRST_NORMAL_RECORD: u64 = 24;
 /// The longest path that Windows can use, in UTF-16 units. Without a limit, a small image with
 /// folders inside each other could give every file a path of many megabytes.
 const MAX_PATH: usize = 32_767;
+/// A folder that cannot exist, because record numbers on disk have 48 bits.
+const NOWHERE: FileReference = FileReference {
+    record: u64::MAX,
+    sequence: 0,
+};
 /// How much of the Master File Table to read at a time.
 const CHUNK_SIZE: u64 = 1024 * 1024;
 
@@ -25,7 +30,8 @@ pub struct Listing {
     pub unreadable: Vec<(u64, Error)>,
 }
 
-/// A file or folder.
+/// A file or folder. Drives can have millions, so this is kept small: a `Box` has no unused
+/// room, as a `Vec` or a `String` can have.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
     pub reference: FileReference,
@@ -34,19 +40,19 @@ pub struct Entry {
     pub created: u64,
     pub modified: u64,
     /// One for each hard link.
-    pub names: Vec<Name>,
+    pub names: Box<[Name]>,
     /// Logical size of the contents, without alternate data streams.
     pub size: u64,
     /// Allocated bytes, including alternate data streams. 0 for a folder: the space that
     /// its index takes is not counted.
     pub on_disk: u64,
-    pub alternate_streams: Vec<AlternateStream>,
+    pub alternate_streams: Box<[AlternateStream]>,
 }
 
 /// One name of a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Name {
-    pub text: String,
+    pub text: Box<str>,
     /// The created date stored with this name. See [`FileName::created`](crate::FileName).
     pub created: u64,
     /// Position in [`Listing::entries`] of the folder it is in. `None` if that is unknown, or
@@ -77,7 +83,7 @@ impl Listing {
             if entry.reference.record == ROOT {
                 return String::new();
             }
-            let mut parts = vec![name.text.as_str()];
+            let mut parts = vec![&*name.text];
             let mut parent = name.parent;
             // `cut_endless_paths` made sure that this ends.
             loop {
@@ -105,7 +111,13 @@ impl<R: ReadAt> Volume<R> {
     ///
     /// A record that cannot be read does not stop it: see [`Listing::unreadable`].
     pub fn list(&self) -> Listing {
-        let mut files = Vec::new();
+        // Drives can have millions of files, so each one is turned into its final, small form
+        // at once. If there is no room for all of them, the list grows as it goes.
+        let mut entries = Vec::new();
+        let count = usize::try_from(self.record_count).unwrap_or(0);
+        let _ = entries.try_reserve_exact(count);
+        // The folder that each name is in, for the names of all entries in order.
+        let mut folders = Vec::new();
         let mut unreadable = Vec::new();
         self.each_record(CHUNK_SIZE, |number, record| {
             let file = match record {
@@ -118,94 +130,96 @@ impl<R: ReadAt> Volume<R> {
             };
             match file {
                 Ok(file) if file.names.is_empty() && number < FIRST_NORMAL_RECORD => {}
-                Ok(mut file) => {
-                    // Not needed for the list, and it can take more memory than all the rest.
-                    for stream in &mut file.streams {
-                        stream.runs = Vec::new();
-                    }
-                    files.push(file);
+                Ok(file) => {
+                    entries.push(make_entry(file, &mut folders));
                 }
                 Err(e) => unreadable.push((number, e)),
             }
         });
+        connect(&mut entries, &folders);
         Listing {
-            entries: connect(files),
+            entries,
             unreadable,
         }
     }
 }
 
-/// Turns files into entries, and finds the folder that each name is in.
+/// Finds the entry of the folder that each name is in. `folders` has one for every name, in the
+/// order of the entries.
 ///
 /// Afterwards, going from any entry to its parent again and again always ends.
-fn connect(files: Vec<File>) -> Vec<Entry> {
-    // Record number, sequence and whether it is a folder. Sorted, because the records were
-    // read in order.
-    let known: Vec<(FileReference, bool)> = files
+fn connect(entries: &mut [Entry], folders: &[FileReference]) {
+    // Sorted by record number, because the records were read in order.
+    let known: Vec<(FileReference, usize)> = entries
         .iter()
-        .map(|file| (file.reference, file.is_directory))
+        .enumerate()
+        .filter(|(_, entry)| entry.is_directory)
+        .map(|(at, entry)| (entry.reference, at))
         .collect();
     let find_folder = |parent: FileReference| {
         let at = known
             .binary_search_by_key(&parent.record, |(reference, _)| reference.record)
             .ok()?;
         // With another sequence, the folder is gone and something else has its record.
-        (known.get(at) == Some(&(parent, true))).then_some(at)
+        known
+            .get(at)
+            .filter(|(reference, _)| *reference == parent)
+            .map(|&(_, at)| at)
     };
-    let mut entries: Vec<Entry> = files
-        .into_iter()
-        .map(|file| make_entry(file, find_folder))
-        .collect();
-    cut_endless_paths(&mut entries);
-    entries
+    let mut folders = folders.iter();
+    for name in entries.iter_mut().flat_map(|entry| &mut entry.names) {
+        name.parent = folders.next().and_then(|&folder| find_folder(folder));
+    }
+    cut_endless_paths(entries);
 }
 
-fn make_entry(file: File, find_folder: impl Fn(FileReference) -> Option<usize>) -> Entry {
-    let is_root = file.reference.record == ROOT;
-    let mut names: Vec<Name> = file
-        .names
-        .into_iter()
-        .map(|name| Name {
-            text: name.name,
-            created: name.created,
-            // The top folder says that it is in itself.
-            parent: if is_root {
-                None
-            } else {
-                find_folder(name.parent)
-            },
-        })
-        .collect();
-    if names.is_empty() {
+/// Turns a file into an entry, and adds the folder of each of its names to `folders`.
+fn make_entry(file: File, folders: &mut Vec<FileReference>) -> Entry {
+    // Most files have one name, so room for more would waste a lot of memory.
+    let mut names = Vec::with_capacity(file.names.len().max(1));
+    for name in file.names {
+        // The top folder says that it is in itself.
+        let is_root = file.reference.record == ROOT;
+        folders.push(if is_root { NOWHERE } else { name.parent });
         names.push(Name {
-            text: format!("<record {} has no name>", file.reference.record),
+            text: name.name.into(),
+            created: name.created,
+            parent: None, // See `connect`.
+        });
+    }
+    if names.is_empty() {
+        folders.push(NOWHERE);
+        names.push(Name {
+            text: format!("<record {} has no name>", file.reference.record).into(),
             created: file.info.created,
             parent: None,
         });
     }
 
+    let mut alternate_streams = Vec::new();
     let mut entry = Entry {
         reference: file.reference,
         is_directory: file.is_directory,
         created: file.info.created,
         modified: file.info.modified,
-        names,
+        names: names.into(),
         size: 0,
         on_disk: 0,
-        alternate_streams: Vec::new(),
+        alternate_streams: Box::default(),
     };
     for stream in file.streams {
         entry.on_disk = entry.on_disk.saturating_add(stream.on_disk);
         if stream.name.is_empty() {
             entry.size = stream.size;
         } else {
-            entry.alternate_streams.push(AlternateStream {
+            alternate_streams.push(AlternateStream {
                 name: stream.name,
                 size: stream.size,
                 on_disk: stream.on_disk,
             });
         }
     }
+    entry.alternate_streams = alternate_streams.into();
     entry
 }
 

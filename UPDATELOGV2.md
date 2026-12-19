@@ -141,7 +141,57 @@ memory and time before and after any change.
 
 ## Stage 2 Report
 
-_Pending._
+**Done by Claude. Charlie accepted the admin prompts.** The list is right and fits in memory. One thing is observed but not fully understood: why Windows writes the dates of some open files so late (part 1).
+
+**1. Compared with Windows itself.** `probe C: compare` walks the drive and compares path, size and both normal dates. Then it makes Windows write its cache to the disk, lists the drive again, and looks up everything that differed. The last of three full runs:
+
+| | Names |
+|---|---|
+| The same | 1,998,295 |
+| The same once the file itself is opened | 13 |
+| The same once Windows wrote its cache | 3 |
+| Changed during the scan | 80 |
+| Windows has a newer date, and a program has the file open | 38 |
+| Windows has a newer date and another size, and refuses to say whether the file is open | 1 |
+| Only in the listing, or only in Windows | 0 |
+
+- **The 38:** in the run before, 22 files of this kind could be looked up, and nearly all were logs, databases and trace files of programs. The disk still has the older date after Windows wrote its cache, so the listing shows what is on the disk.
+- **The 1** is almost certainly a protected database of a running program. It was found by its size and by being alone in its folder, because Windows does not let even an admin open it. Its size matched in a later run, and its date kept moving.
+- **Not understood:** five files of our own, kept open and written in different ways, had their new date on the disk by the time they were listed. So a file being open is not the whole cause. The delay was not reproduced.
+- The 13 differ only from the copy of sizes and dates that a folder keeps, which Windows updates late.
+
+For "arrived" this should not matter: in the first run, which listed the fields of all 39 differences, no created date differed. "May have grown" can miss the latest change to a file that is open.
+
+Not compared: 8 folders that even an admin can't open (281 names, 6.87 GB), and NTFS's own files.
+
+**2. The total.**
+
+| | Bytes |
+|---|---|
+| WinDirStat 2.9.3, as admin | 457,824,501,144 |
+| WinDirStat, each file counted once | 428,532,244,352 |
+| Ours, just after it | 428,853,993,472 |
+
+WinDirStat counts every hard link as a file of its own, which adds 29.29 GB. With its own export reduced to one row per file, the difference is 0.08%. As shown on its screen the difference is 6.3%, so the 1% target is only met for the same way of counting.
+
+Windows reported 429,697,826,816 bytes in use just before the first comparison, when ours was 428,607,967,232: 0.25% less. 881,561,600 bytes of that are the folders' own indexes, which are left out on purpose. The other 0.05% was not looked into.
+
+**3. Memory.** Each file is now turned into its final, small form as soon as it is read, and the list has no unused room.
+
+| | Stage 1 | Now |
+|---|---|---|
+| Most memory | 1290 MB | 365.5 MB |
+| Memory of the finished list | 609 MB | 303.9 MB |
+| Most memory per file or folder | 697 bytes | 197 bytes |
+| Time to list | 23.1 to 26.0 s | 23.1 to 26.3 s |
+
+A new test fails if a normal file adds more than 250 bytes.
+
+**4. 4096-byte sectors.** Windows Home can make such a virtual disk through its own API. The parser refused 1024-byte records on it, because it expected a record to be at least one sector. That is fixed and has tests. Two 1 GB volumes, with 1024 and 4096-byte records and 3,079 files and folders each, have no differences from Windows.
+
+**The CI result of Stage 1** (`4590349`): CI and fuzzing were green.
+
+**Verify (local):** format, clippy, the wasm32 build, `cargo deny check` and all 75 tests pass, including the V1 accuracy test. The CI result of this commit is added with Stage 3.
 
 ---
 

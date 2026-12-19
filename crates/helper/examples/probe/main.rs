@@ -4,7 +4,12 @@
 //!     target\release\examples\probe.exe C:
 //!
 //! The second command needs an admin terminal. Instead of a drive, it also takes a file with the
-//! image of a volume, which needs no admin.
+//! image of a volume, which needs no admin. After a drive, `compare` adds a comparison with what
+//! Windows says about every file, and where the total comes from. That can take over ten minutes on a
+//! full drive. Folders after `compare`, such as `Windows\System32`, limit it to what is in them, and
+//! `record:123` to the folder that this record is in.
+
+mod compare;
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
@@ -13,7 +18,7 @@ use std::error::Error;
 use std::fs::File;
 use std::io::{self, Seek, SeekFrom};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use whatfilled_helper::{SectorReader, Source};
 use whatfilled_ntfs::{BootSector, ReadAt, Volume};
 
@@ -53,9 +58,12 @@ impl<R: ReadAt> ReadAt for Timed<'_, R> {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let target = std::env::args().nth(1).ok_or("usage: probe <drive>")?;
+    let compare_too = std::env::args()
+        .nth(2)
+        .is_some_and(|word| word == "compare");
     let path = match target.trim_end_matches(':') {
         letter if letter.len() == 1 => format!(r"\\.\{letter}:"),
-        _ => target,
+        _ => target.clone(),
     };
     let mut file = File::open(&path)?;
 
@@ -81,6 +89,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         table.size / u64::from(boot.record_size)
     );
 
+    // Seconds from 1601, where Windows starts counting, to 1970.
+    let since_1970 = SystemTime::now().duration_since(UNIX_EPOCH)?;
+    let windows_now = (since_1970 + Duration::from_secs(11_644_473_600)).as_nanos() / 100;
     let before = NOW.load(Relaxed);
     MOST.store(before, Relaxed);
     reading.set(Duration::ZERO);
@@ -130,7 +141,25 @@ fn main() -> Result<(), Box<dyn Error>> {
         println!("  {count:>8}  {reason}");
     }
 
-    past_the_end(&mut file, &boot);
+    if compare_too {
+        let only: Vec<String> = std::env::args().skip(3).collect();
+        if only.is_empty() {
+            compare::totals(&volume, &listing);
+        }
+        let started = Instant::now();
+        let drive = target.trim_end_matches(':');
+        let later = compare::compare(&volume, &listing, drive, windows_now as u64, &only);
+        println!(
+            "  time to compare             {:.0} s",
+            started.elapsed().as_secs_f64()
+        );
+        if only.is_empty() {
+            println!("at the end");
+            compare::totals(&volume, &later);
+        }
+    } else {
+        past_the_end(&mut file, &boot);
+    }
     Ok(())
 }
 

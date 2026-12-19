@@ -3,6 +3,8 @@ use crate::bytes::{u8_at, u16_at, u64_at};
 
 const BOOT_SECTOR_SIZE: usize = 512;
 const MAX_CLUSTER_SIZE: u32 = 2 * 1024 * 1024;
+/// A record is made of 512-byte blocks, whatever the sector size is.
+const MIN_RECORD_SIZE: u32 = 512;
 const MAX_RECORD_SIZE: u32 = 64 * 1024;
 
 /// What the boot sector says about the volume. Everything else is found from here.
@@ -30,7 +32,8 @@ impl BootSector {
     /// - [`Error::BadBootSector`] if
     ///   - the sector size is not 512, 1024, 2048 or 4096,
     ///   - the cluster size is zero, not a power of two, or above 2 MB, or
-    ///   - the record size is not a power of two from one sector to 64 KB.
+    ///   - the record size is not a power of two from 512 bytes to 64 KB. It can be smaller
+    ///     than a sector.
     pub fn parse(bytes: &[u8]) -> Result<BootSector, Error> {
         let bytes = bytes.get(..BOOT_SECTOR_SIZE).ok_or(Error::Truncated {
             needed: BOOT_SECTOR_SIZE,
@@ -62,7 +65,7 @@ impl BootSector {
             count @ 0.. => u32::from(count.unsigned_abs()).checked_mul(cluster_size),
             power => power_of_two(power),
         }
-        .filter(|size| size.is_power_of_two() && (sector_size..=MAX_RECORD_SIZE).contains(size))
+        .filter(|size| size.is_power_of_two() && (MIN_RECORD_SIZE..=MAX_RECORD_SIZE).contains(size))
         .ok_or(Error::BadBootSector("record size"))?;
 
         Ok(BootSector {

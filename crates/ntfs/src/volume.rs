@@ -16,7 +16,7 @@ pub struct Volume<R> {
     mft: Vec<Run>,
     /// Where each of those pieces starts in the table, in bytes.
     mft_starts: Vec<u64>,
-    record_count: u64,
+    pub(crate) record_count: u64,
 }
 
 /// Everything the records say about one file or folder.

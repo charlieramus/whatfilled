@@ -47,6 +47,16 @@ fn record_size_in_clusters() {
 }
 
 #[test]
+fn records_can_be_smaller_than_a_sector() {
+    // Windows makes volumes with 4096-byte sectors and 1024-byte records.
+    let mut b = boot_sector();
+    put(&mut b, 11, &4096u16.to_le_bytes());
+    b[13] = 1;
+    let boot = BootSector::parse(&b).unwrap();
+    assert_eq!((boot.sector_size, boot.record_size), (4096, 1024));
+}
+
+#[test]
 fn record_size_must_make_sense() {
     // Zero; 2^1, 2^63 and 2^128 bytes; 3 clusters (not a power of two); 127 clusters.
     for value in [0, -1, -63, -128, 3, 127i8] {

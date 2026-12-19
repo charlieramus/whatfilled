@@ -8,11 +8,11 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | Log | What | State |
 |---|---|---|
 | `UPDATELOGV1.md` | v1 1/3: the NTFS parser | Done, all 7 stages |
-| `UPDATELOGV2.md` | v1 2/3: command line, admin helper, "arrived" and "may have grown", first release | **Next**: written, not started |
+| `UPDATELOGV2.md` | v1 2/3: command line, admin helper, "arrived" and "may have grown", first release | **In progress**: Stages 1 and 2 done, Stage 3 is next |
 | V3 (not written) | v1 3/3: window, live demo, launch | Planned |
 
 ## Working
-The parser lists every file in an NTFS image, and matches Windows exactly on the test volume. Damaged and malicious images end in an error or a partial list, with limits on time and memory, and CI fuzzes the parser on every push. It has not been tried on a real drive.
+The parser lists every file in an NTFS image, and matches Windows exactly on the test volume. Damaged and malicious images end in an error or a partial list, with limits on time and memory, and CI fuzzes the parser on every push. On Charlie's C: drive (1.85 million files and folders) it reads every record in about 25 seconds, with at most 366 MB of memory, and the total is within 0.1% of WinDirStat's once hard links are counted the same way.
 
 ## Direction (settled, don't reopen)
 - Read-only. It never deletes, moves or uploads anything.
@@ -23,9 +23,8 @@ The parser lists every file in an NTFS image, and matches Windows exactly on the
 
 ## Open
 For V2 to deal with:
-- **Reading a live drive.** The code that does this must report a read past the end as `UnexpectedEof`, or the check on the size of the MFT does not work. Windows also only reads whole sectors from a raw drive, and the parser does not ask for that.
-- **Memory.** On hand-built volumes the list takes about 770 bytes per file at its peak, and 330 afterwards. A drive with a million files would need roughly 750 MB, if that holds. Measure it on a real drive before making it smaller.
+- **Modified dates of open files can be late.** For 39 of 2 million names on C:, Windows had a newer modified date than the disk. 38 were open in a program, and Windows would not say for the other one. In the run that listed the fields, no created date differed. "May have grown" in Stage 4 has to allow for this.
 
 Not proven yet:
-- Only one volume made by Windows has been tested, with 52 files and folders. An MFT in several pieces is only tested with hand-built bytes, and disks with 4096-byte sectors are not tested at all.
+- Only one real drive has been tried. Disks with 4096-byte sectors were tested on a virtual disk, not on real hardware.
 - The WebAssembly build compiles in CI, but nothing has run it.

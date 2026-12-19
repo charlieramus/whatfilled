@@ -1,4 +1,4 @@
-//! Stage 6: how much memory a malicious volume can make the parser use.
+//! How much memory the list takes, also for a malicious volume.
 //!
 //! This file has a single test, because the memory of the whole process is counted.
 
@@ -59,7 +59,30 @@ fn with_list(list: &[Vec<u8>], others: &[Vec<u8>], claimed_size: Option<u64>) ->
     image
 }
 
+/// A volume with this many normal files in one folder.
+fn normal(files: u64) -> Vec<u8> {
+    let name = |text: &str, flags| {
+        let name = file_name(1, reference(5, 5), 1, text, 3);
+        let data = non_resident(DATA, 2, "", 0..1, &[0x11, 1, 1, 0], 4000);
+        record_with(&[dates(1, 2), name, data], flags, 0)
+    };
+    let mut records = vec![(5, name(".", 3))];
+    records.extend((24..24 + files).map(|n| (n, name(&format!("a normal name {n:06}.txt"), 1))));
+    large_image((24 + files).next_multiple_of(4), &records)
+}
+
 #[test]
+fn memory_stays_low() {
+    malicious_volumes_cannot_use_much_memory();
+
+    // Compared with each other, so that only what each file adds is counted.
+    let (few, many) = (10_000, 30_000);
+    let more = memory_to_list(&normal(many)) - memory_to_list(&normal(few));
+    let per_file = more / (many - few) as usize;
+    println!("each normal file: {per_file} bytes");
+    assert!(per_file <= 250, "each file takes {per_file} bytes");
+}
+
 fn malicious_volumes_cannot_use_much_memory() {
     let this = reference(40, 5);
 

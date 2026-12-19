@@ -112,19 +112,29 @@ fn the_list_is_the_same_as_without_sectors() {
         let name = file_name(1, reference(5, 5), 3, name, 3);
         record_with(&[dates(1, 2), name, resident(DATA, 2, "", b"abc")], 1, 0)
     };
-    let image = image(&[(30, file("one")), (31, file("two")), (63, file("last"))]);
+    let mut image = image(&[(30, file("one")), (31, file("two")), (63, file("last"))]);
     let expected = Volume::open(image.as_slice()).unwrap().list();
-    let fake = FakeVolume {
-        bytes: image,
-        sector: 512,
-        at_once: usize::MAX,
-    };
-    let found = Volume::open(SectorReader::new(fake).unwrap())
-        .unwrap()
-        .list();
-    assert!(found.unreadable.is_empty());
-    assert_eq!(found.entries.len(), 4); // with $MFT
-    assert_eq!(found.entries, expected.entries);
+    for sector in [512, 4096] {
+        // The same volume, described in larger sectors. Its records stay 1024 bytes.
+        put(&mut image, 11, &(sector as u16).to_le_bytes());
+        image[13] = (4096 / sector) as u8;
+        put(
+            &mut image,
+            40,
+            &(VOLUME_CLUSTERS * 4096 / sector as u64).to_le_bytes(),
+        );
+        let fake = FakeVolume {
+            bytes: image.clone(),
+            sector,
+            at_once: usize::MAX,
+        };
+        let found = Volume::open(SectorReader::new(fake).unwrap())
+            .unwrap()
+            .list();
+        assert!(found.unreadable.is_empty());
+        assert_eq!(found.entries.len(), 4); // with $MFT
+        assert_eq!(found.entries, expected.entries);
+    }
 }
 
 #[test]
