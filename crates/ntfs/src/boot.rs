@@ -83,6 +83,11 @@ impl BootSector {
             .checked_mul(u64::from(self.cluster_size))
             .ok_or(Error::BadBootSector("MFT cluster"))
     }
+
+    /// `record_size`, for making a buffer. `parse` keeps it at 64 KB or less.
+    pub(crate) fn record_size_in_memory(&self) -> usize {
+        usize::try_from(self.record_size).unwrap_or(0)
+    }
 }
 
 /// 2 to the power -`negative`, or `None` if that does not fit.

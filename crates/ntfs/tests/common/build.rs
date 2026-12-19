@@ -165,18 +165,45 @@ pub fn record_with(attributes: &[Vec<u8>], flags: u16, base: u64) -> Vec<u8> {
 pub const MFT_CLUSTER: u64 = 4;
 pub const VOLUME_CLUSTERS: u64 = 256;
 
-/// A 1 MB volume with these records at these numbers. Other records were never used.
+/// How many records the MFT in `image` has room for: 16 clusters.
+pub const RECORD_COUNT: u64 = 64;
+
+/// A 1 MB volume with these records at these numbers. Other records were never used, except
+/// record 0, which describes an MFT in one piece unless it is given.
 pub fn image(records: &[(u64, Vec<u8>)]) -> Vec<u8> {
+    let clusters = RECORD_COUNT / 4;
+    let runs = [0x11, clusters as u8, MFT_CLUSTER as u8, 0];
+    image_with_mft(records, &runs, |record| {
+        MFT_CLUSTER as usize * 4096 + record as usize * RECORD_SIZE
+    })
+}
+
+/// The same, with the MFT's run list, and where that puts each record.
+pub fn image_with_mft(
+    records: &[(u64, Vec<u8>)],
+    runs: &[u8],
+    place: impl Fn(u64) -> usize,
+) -> Vec<u8> {
     let mut v = vec![0; VOLUME_CLUSTERS as usize * 4096];
     let mut boot = boot_sector();
     put(&mut boot, 40, &(VOLUME_CLUSTERS * 8).to_le_bytes());
     put(&mut boot, 48, &MFT_CLUSTER.to_le_bytes());
     put(&mut v, 0, &boot);
-    for (number, record) in records {
+
+    let size = RECORD_COUNT * RECORD_SIZE as u64;
+    let table = record_with(
+        &[
+            dates(1, 1),
+            file_name(1, reference(5, 5), 1, "$MFT", 3),
+            non_resident(DATA, 2, "", 0..RECORD_COUNT / 4, runs, size),
+        ],
+        1,
+        0,
+    );
+    for (number, record) in [(0, table)].iter().chain(records) {
         let mut record = record.clone();
         apply_fixups(&mut record, 0x0207);
-        let at = MFT_CLUSTER as usize * 4096 + *number as usize * RECORD_SIZE;
-        put(&mut v, at, &record);
+        put(&mut v, place(*number), &record);
     }
     v
 }

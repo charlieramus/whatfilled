@@ -3,7 +3,8 @@
 WhatFilled will show what arrived on a Windows drive and when, on the first run, with no
 earlier scan. It will do this by reading the index of files that NTFS already keeps.
 
-**Nothing is released yet.** There is no app to download, and the NTFS parser is not written.
+**Nothing is released yet.** There is no app to download. What works is the parser: a library
+that lists the files in an image of an NTFS volume. It does not read a live drive yet.
 The plan is in [PLAN.md](PLAN.md), and the current state is in [NOW.md](NOW.md).
 
 ## Promises
@@ -30,7 +31,11 @@ With [Rust](https://rustup.rs) installed:
 
 ```
 cargo test
+cargo run --example list -- crates/ntfs/tests/fixtures/basic.ntfs.gz
 ```
+
+The first command compares the parser's list with what Windows reported about the same test
+volume. The second prints that list.
 
 ## Licence
 [MIT](LICENSE)

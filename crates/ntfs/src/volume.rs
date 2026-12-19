@@ -11,6 +11,9 @@ const MAX_ATTRIBUTE_LIST: u64 = 256 * 1024;
 pub struct Volume<R> {
     reader: R,
     boot: BootSector,
+    /// Where the Master File Table is. It is a file too, and can be in several pieces.
+    mft: Vec<Run>,
+    record_count: u64,
 }
 
 /// Everything the records say about one file or folder.
@@ -39,15 +42,39 @@ pub struct Stream {
 }
 
 impl<R: ReadAt> Volume<R> {
-    /// Reads the boot sector.
+    /// Reads the boot sector, and finds the whole Master File Table.
     ///
     /// # Errors
-    /// If the volume cannot be read or is not NTFS.
+    /// If the volume cannot be read, is not NTFS, or its first record is damaged. That record
+    /// describes the table itself, so nothing can be found without it.
     pub fn open(reader: R) -> Result<Volume<R>, Error> {
         let mut sector = [0; 512];
         reader.read_at(0, &mut sector)?;
         let boot = BootSector::parse(&sector)?;
-        Ok(Volume { reader, boot })
+
+        let mut raw = vec![0; boot.record_size_in_memory()];
+        reader.read_at(boot.mft_offset()?, &mut raw)?;
+        let first = FileRecord::parse(&raw)?;
+        let mut volume = Volume {
+            reader,
+            boot,
+            mft: first_runs_of_data(&first)?,
+            record_count: 0,
+        };
+        // If the table is in very many pieces, the rest of its run list is in other records.
+        // NTFS keeps those in the first piece, which can be read by now.
+        let table = volume
+            .file_from(0, &first)?
+            .streams
+            .into_iter()
+            .find(|stream| stream.name.is_empty())
+            .ok_or(Error::BadRecord("the MFT has no contents"))?;
+        if table.on_disk < table.size {
+            return Err(Error::BadRecord("the MFT has a gap"));
+        }
+        volume.record_count = table.size / u64::from(volume.boot.record_size);
+        volume.mft = table.runs;
+        Ok(volume)
     }
 
     pub fn boot(&self) -> &BootSector {
@@ -59,14 +86,44 @@ impl<R: ReadAt> Volume<R> {
     /// # Errors
     /// If it cannot be read or is not a valid record.
     pub fn record(&self, number: u64) -> Result<FileRecord, Error> {
-        let record_size = self.boot.record_size;
         let offset = number
-            .checked_mul(u64::from(record_size))
-            .and_then(|offset| offset.checked_add(self.boot.mft_offset().ok()?))
+            .checked_mul(u64::from(self.boot.record_size))
             .ok_or(Error::BadRecord("record number"))?;
-        let mut raw = vec![0; usize::try_from(record_size).unwrap_or(0)];
-        self.reader.read_at(offset, &mut raw)?;
+        let mut raw = vec![0; self.boot.record_size_in_memory()];
+        self.read_runs(&self.mft, offset, &mut raw)?;
         FileRecord::parse(&raw)
+    }
+
+    /// Calls `each` for every record in the table, in order. It reads about `chunk_size` bytes
+    /// at a time, because reading records one by one is slow on a real drive.
+    pub(crate) fn each_record(
+        &self,
+        chunk_size: u64,
+        mut each: impl FnMut(u64, Result<FileRecord, Error>),
+    ) {
+        let record_size = self.boot.record_size_in_memory();
+        let per_chunk = (chunk_size / u64::from(self.boot.record_size)).max(1);
+        let mut buffer = Vec::new();
+        let mut number = 0;
+        while number < self.record_count {
+            let count = per_chunk.min(self.record_count - number);
+            let size = usize::try_from(count)
+                .unwrap_or(1)
+                .saturating_mul(record_size);
+            buffer.resize(size, 0);
+            let offset = number.saturating_mul(u64::from(self.boot.record_size));
+            let whole = self.read_runs(&self.mft, offset, &mut buffer).is_ok();
+            for (raw, number) in buffer.chunks_exact(record_size).zip(number..) {
+                // If one bad spot made the chunk fail, the other records can still be read.
+                let record = if whole {
+                    FileRecord::parse(raw)
+                } else {
+                    self.record(number)
+                };
+                each(number, record);
+            }
+            number += count;
+        }
     }
 
     /// Reads everything about one file, including what continues in other records.
@@ -78,7 +135,7 @@ impl<R: ReadAt> Volume<R> {
         self.file_from(number, &record)
     }
 
-    fn file_from(&self, number: u64, record: &FileRecord) -> Result<File, Error> {
+    pub(crate) fn file_from(&self, number: u64, record: &FileRecord) -> Result<File, Error> {
         if !record.in_use {
             return Err(Error::BadRecord("not in use"));
         }
@@ -157,33 +214,62 @@ impl<R: ReadAt> Volume<R> {
             Content::Resident(value) => return Ok(value.to_vec()),
             Content::NonResident(extent) => extent,
         };
-        let cluster_size = u64::from(self.boot.cluster_size);
         let size = Some(extent.size)
             .filter(|&size| size <= MAX_ATTRIBUTE_LIST)
             .and_then(|size| usize::try_from(size).ok())
             .ok_or(Error::BadRecord("attribute list size"))?;
         let mut bytes = vec![0; size];
-        let mut rest = bytes.as_mut_slice();
-        for run in &extent.runs {
-            let start = run
-                .start
-                .and_then(|start| start.checked_mul(cluster_size))
-                .ok_or(Error::BadRecord("attribute list position"))?;
+        self.read_runs(&extent.runs, 0, &mut bytes)?;
+        Ok(bytes)
+    }
+
+    /// Fills `buf` from the contents that `runs` describe, starting `offset` bytes into them.
+    fn read_runs(&self, runs: &[Run], offset: u64, buf: &mut [u8]) -> Result<(), Error> {
+        let cluster_size = u64::from(self.boot.cluster_size);
+        let mut skip = offset;
+        let mut rest = buf;
+        for run in runs {
+            if rest.is_empty() {
+                break;
+            }
             let length = run.clusters.saturating_mul(cluster_size);
-            let length = usize::try_from(length)
+            if skip >= length {
+                skip -= length;
+                continue;
+            }
+            let from = run
+                .start
+                .and_then(|start| start.checked_mul(cluster_size)?.checked_add(skip))
+                .ok_or(Error::BadRecord("contents in a gap"))?;
+            let size = usize::try_from(length - skip)
                 .unwrap_or(usize::MAX)
                 .min(rest.len());
             let (part, after) = rest
-                .split_at_mut_checked(length)
-                .ok_or(Error::BadRecord("attribute list size"))?;
-            self.reader.read_at(start, part)?;
+                .split_at_mut_checked(size)
+                .ok_or(Error::BadRecord("contents end too early"))?;
+            self.reader.read_at(from, part)?;
             rest = after;
+            skip = 0;
         }
-        if !rest.is_empty() {
-            return Err(Error::BadRecord("attribute list size"));
+        if rest.is_empty() {
+            Ok(())
+        } else {
+            Err(Error::BadRecord("contents end too early"))
         }
-        Ok(bytes)
     }
+}
+
+/// The part of a record's contents that the record itself describes.
+fn first_runs_of_data(record: &FileRecord) -> Result<Vec<Run>, Error> {
+    for attribute in record.attributes() {
+        let attribute = attribute?;
+        if let (Attribute::DATA, "", Content::NonResident(extent)) =
+            (attribute.kind, attribute.name.as_str(), attribute.content)
+        {
+            return Ok(extent.runs);
+        }
+    }
+    Err(Error::BadRecord("the MFT has no run list"))
 }
 
 /// The attributes of one file, gathered from one or more records.
@@ -287,6 +373,9 @@ fn join_extents(parts: &[(String, Extent)], boot: &BootSector) -> Result<Stream,
             }
             runs.push(*run);
         }
+    }
+    if allocated > volume_clusters {
+        return Err(Error::BadRecord("stream is larger than the volume"));
     }
     // Compared in clusters, because a gap can be too long to count in bytes.
     if first.size.div_ceil(cluster_size) > length {

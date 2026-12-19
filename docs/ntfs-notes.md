@@ -203,6 +203,24 @@ bytes of list, more than a whole record.
 is only accepted if it names this file as its base, and it may not have a list of its own. Nothing
 is then followed for more than one step.
 
+## 7. From records to paths
+
+**The MFT is a file too.** Record 0 describes it, so its run list says where all the records are.
+The boot sector only gives the start. On a drive that has been used for years the table is usually
+in several pieces, and its run list can even continue in another record.
+
+**Which records are files?** Those that start with `FILE`, are in use, and have no base record.
+
+**Paths** come from following each name's parent folder up to record 5, the top folder. On a
+damaged volume that can go wrong in three ways:
+- The parent is gone, or is not a folder.
+- The parent's record was reused. The sequence in the reference then differs from the record's.
+- Folders contain each other, so going up never ends.
+
+In all three cases the file is kept, under `<unknown location>`.
+
+**A file with several names** is one entry with several paths, so its size counts once.
+
 ## Useful Rust
 
 Clippy refuses `bytes[a..b]` in the library, because it panics when the range is outside.

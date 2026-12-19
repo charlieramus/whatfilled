@@ -294,7 +294,34 @@ exception removed; the wasm32 build still passes.
 
 ## Stage 5 Report
 
-_Pending._
+**All of it was written by Claude** (see Decisions). The code and tests were written together, so these tests were not seen failing first. Deliberate bugs were used instead, see below.
+
+| File | What it holds |
+|---|---|
+| `src/listing.rs` | `Volume::list`, and full paths for every name of a file |
+| `src/volume.rs` | Now finds the MFT through its own record, so it can be in several pieces, and reads it 1 MB at a time |
+| `examples/list.rs` | Prints an image's files as tab-separated text |
+| `tests/list.rs` | 11 tests |
+
+**The result:** the list matches the manifest exactly, both ways. No path is missing, none is invented, and every record number, size, date and number of names is equal. Total size on disk matches too, with hard links counted once. No record of the fixture was unreadable.
+
+NTFS's own files (`$MFT`, `$LogFile` and so on) are in the list but not in the manifest, because Windows does not show them. The comparison leaves out paths that start with `$`, and the top folder.
+
+**How the awkward cases end**
+- **Missing, reused or deleted parent folder, or a parent that is a file:** kept under `<unknown location>`.
+- **Folders that form a loop:** each of them goes to `<unknown location>`, with its files still in it.
+- **A file with no name:** kept as `<record N has no name>`. NTFS's own reserved records are the exception and are left out.
+- **Unreadable records:** returned with their number and the reason. One bad sector costs one record, not the whole list.
+
+**Do the tests notice mistakes?** Four bugs were put into a scratch copy, one at a time. Reading distances as never negative failed 5 tests, keeping short names failed 5, and accepting out-of-date parents failed 2. Without the loop handling the tests never finished, so that one shows up as a hang.
+
+**Not covered by a real volume:** an MFT in several pieces, and all the damaged cases, use hand-built images.
+
+**Left for Stage 6:** the volume size in the boot sector is trusted. A malicious image could claim a huge MFT and make the listing run almost for ever.
+
+**Beyond the spec:** `README.md` and `NOW.md` said that there was no parser, so both were corrected now and not in Stage 7. `docs/ntfs-notes.md` has a new section on paths.
+
+**Verify (local):** `cargo test` passes with 58 tests. Format, clippy, the wasm32 build and `cargo deny check` pass. No `todo!()` and no lint exceptions are left in the library. CI passed for Stages 3 and 4.
 
 ---
 
