@@ -32,9 +32,9 @@ You need 64-bit Windows on an Intel or AMD processor, and a drive that uses NTFS
    ```
    Get-FileHash whatfilled-*-windows-x64.zip
    ```
-   The result must be the same as in `SHA256SUMS.txt`. That only shows that the download is
-   complete. With the [GitHub CLI](https://cli.github.com) you can also check that this repo's own
-   release workflow built it:
+   The result must be the same as in `SHA256SUMS.txt`, but capitals don't matter. That only shows that the download is
+   complete. With the [GitHub CLI](https://cli.github.com), and a GitHub account to sign in with, you
+   can also check that this repo's own release workflow built it:
    ```
    gh attestation verify whatfilled-v0.1.0-windows-x64.zip --repo charlieramus/whatfilled
    ```
@@ -42,14 +42,15 @@ You need 64-bit Windows on an Intel or AMD processor, and a drive that uses NTFS
    in the same folder. Without "Unblock", Windows first shows a blue window, "Windows protected your
    PC", which it does for every unsigned program from the internet. There, "More info" and "Run
    anyway" go on.
-4. Open a terminal in that folder and run:
+4. Right-click an empty spot in that folder, choose "Open in Terminal", and run:
    ```
    .\whatfilled C: --since 7d
    ```
 
 Windows then asks whether to run `whatfilled-helper.exe` as admin, and says **"Unknown publisher"**,
 because it is not signed. Before you accept, check that the name is right and that the file is in the
-folder where you put it ("Show more details"). A full drive takes about half a minute.
+folder where you put it ("Show more details"). A drive with 1.9 million files took about half a minute, and up to 800 MB of
+memory.
 
 `--since` also takes hours (`24h`) or a date (`2026-12-01`).
 
@@ -82,11 +83,11 @@ It is not always right. The known ways the answer can be wrong are in
 - **On a small test volume**, the list is exactly what Windows reported: all 82 paths and one alternate
   data stream, with the same sizes, sizes on disk, dates and number of names. To repeat that:
   `cargo test --test list`.
-- **On one real drive**, with 2 million names, every path, size and date was compared with Windows.
-  Nothing was missing or invented. 39 files, nearly all open in a program, had a newer modified date in
+- **On one real drive**, with 2 million names, paths, sizes and dates were compared with Windows, except
+  in 8 folders that even an admin can't open. Nothing was missing or invented. 39 files, nearly all open in a program, had a newer modified date in
   Windows than on the disk.
 - **The total on that drive** was within 0.1% of WinDirStat's, once files with several names are
-  counted once. WinDirStat counts every name, and showed 6% more.
+  counted once. WinDirStat counts every name, and showed 7% more.
 
 That is one drive in one computer. If it is wrong on yours, please
 [say so](https://github.com/charlieramus/whatfilled/issues).

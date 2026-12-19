@@ -469,7 +469,7 @@ the size of the zip and anything that Windows or its antivirus says about it.
 - A copy with the mark that browsers put on downloads: the command itself starts without a warning. Before the admin prompt, a blue window says "Windows protected your PC". After "More info" and "Run anyway", it works. That was one run, on Charlie's PC. The README explains it, and how to avoid it with "Unblock".
 - The admin prompt says "Unknown publisher".
 
-**5. The search of the whole history** (19 commits, every file ever added, and the one pull request), by patterns and with no special tool:
+**5. The search of the whole history** (17 commits, every file ever added, and the one pull request), by patterns and with no special tool:
 - No keys, passwords, tokens or account numbers. No personal paths, and no computer name.
 - The test volume holds no names of people or of this PC, and no account numbers.
 - Nothing read from a real drive except counts, sizes, times and the kinds of files, in these reports.
@@ -505,7 +505,39 @@ Verify: the full check set; CI green; the published zip passes the checksum and
 
 ## Stage 7 Report
 
-_Pending._
+**Done by Claude, except publishing, which waits for Charlie's word.** The result of the release is added below when it is out.
+
+**1. Fresh clone** from GitHub: format, clippy, the wasm32 build, `cargo deny check` and all 123 tests pass.
+
+**2. The promises in `PLAN.md`**
+
+| Promise | What the code does |
+|---|---|
+| Read-only | One place opens a volume: `SectorReader::open_drive` in `crates/helper/src/drive.rs`, with `File::open`, which asks for read access only. Before the prompt, `check_drive` asks Windows for the drive's type and file system, as a normal user. Neither program creates, writes, renames or deletes a file. The helper opens one other thing, the pipe |
+| Offline | No network code. Neither program uses a network library of Windows, and no dependency has one. Nothing more than that is claimed, and no traffic was captured |
+| Small | `windows-sys` is the only dependency from outside (with `windows-link`, which it needs). The parser and `crates/arrivals` have none |
+| Correct | Measured on one test volume and one real drive. The test volume is repeated with one command, and the real drive with `probe C: compare` |
+| Honest | `LIMITS.md` has every case that was found |
+| Little code with admin rights | The helper program is 63 lines. Unsafe code is in one file, which the helper program does not use |
+
+The `probe` example, which is not in the release, also opens the volume for reading only. With `compare` it starts two Windows tools, and one of them makes Windows write its cache to the disk.
+
+**3. Claims corrected in the README:**
+- The comparison with Windows left out 8 folders that even an admin can't open. It now says so.
+- WinDirStat shows 7% more than our total, not 6%. (The 6.3% in the Stage 2 Report is a part of WinDirStat's number.)
+- Accuracy is stated as measured on one drive, with a request to report others. The need for up to 800 MB of memory is in there too.
+
+**4. As a stranger,** with the draft `v0.1.0-rc.2` and only the README. Fixed along the way:
+- PowerShell prints the checksum in capitals and the file has small letters. The README says that this doesn't matter.
+- `gh attestation verify` needs a GitHub account to sign in with. The README says so.
+- "Open a terminal in that folder" did not say how.
+- Not fixed: a double click on `whatfilled.exe` opens a window that closes at once. V3's window is the answer to that.
+
+**5. `NOW.md`** describes the command, lists what is open, and points to V3.
+
+**Skipped:** a try by somebody who is not Charlie (`PLAN.md` plans it for V3), and a full run on a second computer.
+
+**The CI result of Stage 6** (`37ce0f4`): CI and fuzzing were green.
 
 ---
 
