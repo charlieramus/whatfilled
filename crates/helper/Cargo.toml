@@ -1,0 +1,12 @@
+[package]
+name = "whatfilled-helper"
+description = "Reads the file index of a live NTFS drive, for WhatFilled. Windows only."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+whatfilled-ntfs = { path = "../ntfs", version = "0.1.0" }

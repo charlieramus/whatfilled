@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/ntfs"]
+members = ["crates/helper", "crates/ntfs"]
 
 [workspace.package]
 version = "0.1.0"

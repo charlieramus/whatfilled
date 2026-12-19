@@ -71,7 +71,48 @@ record by reason, and what was fixed.
 
 ## Stage 1 Report
 
-_Pending._
+**Done by Claude. Charlie accepted the admin prompts.** The parser read Charlie's C: drive without a single unreadable record, so no parser code changed. It is too heavy, though: see Stage 2.
+
+**1. The reader** is `SectorReader` in the new `crates/helper` (package `whatfilled-helper`). It opens `\\.\C:` with `File::open`, which asks for read access only, takes the sector size from the boot sector, rounds every read out to whole sectors, and hands back only the part asked for. The standard library was enough, so the only dependency is our parser. There is no unsafe code, and the same lints against panics as in the parser.
+
+**2. What Windows really does** on a live volume:
+
+| Read | Windows answers | The reader answers |
+|---|---|---|
+| Start or length is not a whole sector | Error 87 | The right bytes |
+| The last sector of the last whole cluster | All of it | The right bytes |
+| Crosses the end | Only the part before the end, no error | `UnexpectedEof` |
+| Starts at or after the end, however far | 0 bytes, no error | `UnexpectedEof` |
+
+The end is not where the boot sector says. Windows stops at the last **whole cluster**: 7 sectors before the count in the boot sector. The first version of the probe assumed the boot sector was right, so its reads "across the end" were all past it. It now looks for the real end. This does not affect the parser, because the MFT is made of whole clusters.
+
+**3. Tests without admin:** 5, in `crates/helper/tests/sectors.rs`, against a fake volume that refuses what Windows refuses, with 512 and 4096-byte sectors. They cover reads inside a sector, across sectors, at the very end and past it, a source that returns less than asked for, and a hand-built volume whose list is the same with and without the reader.
+
+**4. The probe on C:** (release build, Core i7-1165G7). Charlie asked Claude to run it, so it ran through the admin prompt and not in a terminal. Three runs in a row, then one with the corrected probe, which also measures reading.
+
+| | Run 1 | Run 2 | Run 3 | Run 4 |
+|---|---|---|---|---|
+| Files | 1,480,055 | 1,480,056 | 1,480,049 | 1,480,063 |
+| Folders | 369,237 | 369,237 | 369,237 | 369,238 |
+| Total on disk (GB) | 429.336 | 429.336 | 429.337 | 429.336 |
+| Unreadable records | 0 | 0 | 0 | 0 |
+| In an unknown location | 0 | 0 | 0 | 0 |
+| Time to open | 779 ms | 59 ms | 77 ms | 114 ms |
+| Time to list | 25.6 s | 25.3 s | 26.0 s | 23.1 s, of which 18.4 s reading |
+| Most memory | 1290 MB | 1290 MB | 1290 MB | 1290 MB |
+| Memory of the finished list | 609 MB | 609 MB | 609 MB | 609 MB |
+
+Sectors are 512 bytes, clusters 4096 and records 1024. The MFT is 1.98 GB in 8 pieces, with 1,937,152 records. 89,506 files have several names. The numbers of files differ a little because the drive was in use.
+
+**5. What it uncovered:**
+- **Memory.** The peak is 697 bytes per file, close to the 770 that V1 predicted, but this drive has 1.85 million files and folders. 1290 MB is far above the 500 MB limit, so Stage 2 has to reduce it.
+- **Time.** Most of it is reading the MFT, not parsing it.
+
+**6. The CI result of `f1b569e`** is in the Stage 7 Report of `UPDATELOGV1.md`: every job was green.
+
+**Also changed:** CI runs clippy on Windows now, and the Ubuntu tests leave the helper out, because it only builds for Windows. `probe` also accepts an image file, so it can be tried without admin.
+
+**Verify (local):** format, clippy, the wasm32 build, `cargo deny check` and all 74 tests pass. The CI result of this commit is added with Stage 2.
 
 ---
 

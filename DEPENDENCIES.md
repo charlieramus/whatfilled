@@ -12,6 +12,12 @@ themselves is in the `Cargo.lock` files.
 
 Check the runtime list with `cargo tree -p whatfilled-ntfs -e normal`.
 
+## Helper (`crates/helper`)
+
+| Dependency | Kind | Why |
+|---|---|---|
+| *(none but our parser)* | runtime | Rust's standard library can open a live volume and read it from any position |
+
 ## Fuzzing (`crates/ntfs/fuzz`)
 
 A separate package with its own `Cargo.lock`, so the parser's own build never sees these. The

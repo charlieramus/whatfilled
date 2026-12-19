@@ -449,7 +449,7 @@ Memory is without the image itself. The fixture is too small to say anything abo
 
 **Skipped:** the fuzzer was not run again by hand, because the parser did not change. CI runs it on this commit.
 
-**Verify (local):** `cargo test` passes with 69 tests. Format, clippy, the wasm32 build and `cargo deny check` pass. The CI result of this commit is added with V2.
+**Verify (local):** `cargo test` passes with 69 tests. Format, clippy, the wasm32 build and `cargo deny check` pass. CI is green on this commit (`f1b569e`): format, clippy, the tests on Windows and Ubuntu, wasm32, deny, and all three fuzz targets.
 
 ---
 
