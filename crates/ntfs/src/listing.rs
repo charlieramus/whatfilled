@@ -9,8 +9,9 @@ pub const UNKNOWN_LOCATION: &str = "<unknown location>";
 const ROOT: u64 = 5;
 /// The first records are NTFS's own. Some are reserved, and are in use without a name.
 const FIRST_NORMAL_RECORD: u64 = 24;
-/// Windows cannot use a path of more than 32,767 characters, so no real file is deeper.
-const MAX_DEPTH: usize = 16_384;
+/// The longest path that Windows can use, in UTF-16 units. Without a limit, a small image with
+/// folders inside each other could give every file a path of many megabytes.
+const MAX_PATH: usize = 32_767;
 /// How much of the Master File Table to read at a time.
 const CHUNK_SIZE: u64 = 1024 * 1024;
 
@@ -117,7 +118,13 @@ impl<R: ReadAt> Volume<R> {
             };
             match file {
                 Ok(file) if file.names.is_empty() && number < FIRST_NORMAL_RECORD => {}
-                Ok(file) => files.push(file),
+                Ok(mut file) => {
+                    // Not needed for the list, and it can take more memory than all the rest.
+                    for stream in &mut file.streams {
+                        stream.runs = Vec::new();
+                    }
+                    files.push(file);
+                }
                 Err(e) => unreadable.push((number, e)),
             }
         });
@@ -203,16 +210,22 @@ fn make_entry(file: File, find_folder: impl Fn(FileReference) -> Option<usize>) 
 }
 
 /// On a damaged volume, folders can contain each other. Any folder that cannot be reached from
-/// a top one, or is deeper than Windows allows, loses its parent. It then shows up in the
+/// a top one, or has a longer path than Windows allows, loses its parent. It then shows up in the
 /// unknown location, with its files still in it.
 fn cut_endless_paths(entries: &mut [Entry]) {
-    let mut level = Vec::new();
+    // Length of a folder's first name, which is the one that paths use.
+    let name_length = |at: usize| {
+        let name = entries.get(at).and_then(|entry| entry.names.first());
+        name.map_or(0, |name| name.text.encode_utf16().count())
+    };
+    let mut level = Vec::new(); // (folder, length of its path)
     let mut inside = Vec::new(); // (folder, a folder directly in it)
     for (at, entry) in entries.iter().enumerate() {
         if entry.is_directory {
             match entry.names.first().and_then(|name| name.parent) {
                 Some(parent) => inside.push((parent, at)),
-                None => level.push(at),
+                None if entry.reference.record == ROOT => level.push((at, 0)),
+                None => level.push((at, UNKNOWN_LOCATION.len() + 1 + name_length(at))),
             }
         }
     }
@@ -220,9 +233,9 @@ fn cut_endless_paths(entries: &mut [Entry]) {
 
     // Go down one level at a time. Every folder is in one other, so none is seen twice.
     let mut reached = vec![false; entries.len()];
-    for _ in 0..MAX_DEPTH {
+    while !level.is_empty() {
         let mut next = Vec::new();
-        for folder in level {
+        for (folder, length) in level {
             if let Some(reached) = reached.get_mut(folder) {
                 *reached = true;
             }
@@ -231,11 +244,13 @@ fn cut_endless_paths(entries: &mut [Entry]) {
             next.extend(
                 children
                     .take_while(|&&(parent, _)| parent == folder)
-                    .map(|&(_, child)| child),
+                    .map(|&(_, child)| {
+                        // The top folder's own path is empty, so nothing comes after it.
+                        let before = if length == 0 { 0 } else { length + 1 };
+                        (child, before + name_length(child))
+                    })
+                    .filter(|&(_, length)| length <= MAX_PATH),
             );
-        }
-        if next.is_empty() {
-            break;
         }
         level = next;
     }

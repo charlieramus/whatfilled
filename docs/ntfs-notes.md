@@ -221,6 +221,25 @@ In all three cases the file is kept, under `<unknown location>`.
 
 **A file with several names** is one entry with several paths, so its size counts once.
 
+## 8. What is not believed
+
+An image can be damaged, or made to crash or stall the program that reads it. Each number from the
+disk that decides how much to read or to keep has a limit:
+
+| Claim on disk | Limit |
+|---|---|
+| Cluster size, record size | 2 MB, 64 KB |
+| Size of the MFT | It has no gaps, uses no cluster twice, and its end can be read. So it is never larger than the volume |
+| Size of an attribute list | 256 KB, the most that NTFS allows |
+| Lines in an attribute list | Each must name a different attribute that exists. It stops at the first that does not |
+| Clusters of a file | They are on the volume, and not more than it has |
+| Depth of folders | A path of at most 32,767 characters. Deeper folders go to `<unknown location>` |
+
+`total_sectors` in the boot sector is only a claim too, so it is not used to limit memory or time.
+
+An image that is cut short inside the MFT is refused. If it is cut short after that, everything is
+listed, except files whose attribute list is in the missing part.
+
 ## Useful Rust
 
 Clippy refuses `bytes[a..b]` in the library, because it panics when the range is outside.

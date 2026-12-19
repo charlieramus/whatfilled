@@ -184,26 +184,62 @@ pub fn image_with_mft(
     runs: &[u8],
     place: impl Fn(u64) -> usize,
 ) -> Vec<u8> {
-    let mut v = vec![0; VOLUME_CLUSTERS as usize * 4096];
+    volume(VOLUME_CLUSTERS, RECORD_COUNT, records, runs, place)
+}
+
+/// The same, with room for `record_count` records (a multiple of 4) in an MFT in one piece.
+pub fn large_image(record_count: u64, records: &[(u64, Vec<u8>)]) -> Vec<u8> {
+    let clusters = record_count / 4;
+    let runs = [run(clusters as u32, MFT_CLUSTER as i32), vec![0]].concat();
+    volume(
+        MFT_CLUSTER + clusters,
+        record_count,
+        records,
+        &runs,
+        |record| MFT_CLUSTER as usize * 4096 + record as usize * RECORD_SIZE,
+    )
+}
+
+/// One run of a run list, with both numbers stored in 4 bytes.
+pub fn run(clusters: u32, distance: i32) -> Vec<u8> {
+    let mut r = vec![0x44];
+    r.extend(clusters.to_le_bytes());
+    r.extend(distance.to_le_bytes());
+    r
+}
+
+fn volume(
+    clusters: u64,
+    record_count: u64,
+    records: &[(u64, Vec<u8>)],
+    runs: &[u8],
+    place: impl Fn(u64) -> usize,
+) -> Vec<u8> {
+    let mut v = vec![0; clusters as usize * 4096];
     let mut boot = boot_sector();
-    put(&mut boot, 40, &(VOLUME_CLUSTERS * 8).to_le_bytes());
+    put(&mut boot, 40, &(clusters * 8).to_le_bytes());
     put(&mut boot, 48, &MFT_CLUSTER.to_le_bytes());
     put(&mut v, 0, &boot);
 
-    let size = RECORD_COUNT * RECORD_SIZE as u64;
-    let table = record_with(
-        &[
-            dates(1, 1),
-            file_name(1, reference(5, 5), 1, "$MFT", 3),
-            non_resident(DATA, 2, "", 0..RECORD_COUNT / 4, runs, size),
-        ],
-        1,
-        0,
-    );
+    let size = record_count * RECORD_SIZE as u64;
+    let table = mft_record(record_count / 4, runs, size);
     for (number, record) in [(0, table)].iter().chain(records) {
         let mut record = record.clone();
         apply_fixups(&mut record, 0x0207);
         put(&mut v, place(*number), &record);
     }
     v
+}
+
+/// Record 0, which describes the MFT itself.
+pub fn mft_record(clusters: u64, runs: &[u8], size: u64) -> Vec<u8> {
+    record_with(
+        &[
+            dates(1, 1),
+            file_name(1, reference(5, 5), 1, "$MFT", 3),
+            non_resident(DATA, 2, "", 0..clusters, runs, size),
+        ],
+        1,
+        0,
+    )
 }

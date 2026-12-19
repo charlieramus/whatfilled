@@ -1,7 +1,8 @@
-use std::collections::HashMap;
+use std::collections::HashSet;
+use std::io::ErrorKind;
 
 use crate::attribute::{Attribute, Content, Extent};
-use crate::values::{ListEntry, parse_attribute_list};
+use crate::values::attribute_list;
 use crate::{BootSector, Error, FileName, FileRecord, FileReference, ReadAt, Run, StandardInfo};
 
 /// NTFS never makes an attribute list longer than this.
@@ -13,6 +14,8 @@ pub struct Volume<R> {
     boot: BootSector,
     /// Where the Master File Table is. It is a file too, and can be in several pieces.
     mft: Vec<Run>,
+    /// Where each of those pieces starts in the table, in bytes.
+    mft_starts: Vec<u64>,
     record_count: u64,
 }
 
@@ -46,7 +49,8 @@ impl<R: ReadAt> Volume<R> {
     ///
     /// # Errors
     /// If the volume cannot be read, is not NTFS, or its first record is damaged. That record
-    /// describes the table itself, so nothing can be found without it.
+    /// describes the table itself, so nothing can be found without it. Also if the table does
+    /// not fit on the volume, as in an image that was cut short.
     pub fn open(reader: R) -> Result<Volume<R>, Error> {
         let mut sector = [0; 512];
         reader.read_at(0, &mut sector)?;
@@ -58,9 +62,11 @@ impl<R: ReadAt> Volume<R> {
         let mut volume = Volume {
             reader,
             boot,
-            mft: first_runs_of_data(&first)?,
+            mft: Vec::new(),
+            mft_starts: Vec::new(),
             record_count: 0,
         };
+        volume.set_table(first_runs_of_data(&first)?);
         // If the table is in very many pieces, the rest of its run list is in other records.
         // NTFS keeps those in the first piece, which can be read by now.
         let table = volume
@@ -69,12 +75,56 @@ impl<R: ReadAt> Volume<R> {
             .into_iter()
             .find(|stream| stream.name.is_empty())
             .ok_or(Error::BadRecord("the MFT has no contents"))?;
-        if table.on_disk < table.size {
-            return Err(Error::BadRecord("the MFT has a gap"));
-        }
+        volume.check_table(&table.runs)?;
         volume.record_count = table.size / u64::from(volume.boot.record_size);
-        volume.mft = table.runs;
+        volume.set_table(table.runs);
         Ok(volume)
+    }
+
+    fn set_table(&mut self, runs: Vec<Run>) {
+        let cluster_size = u64::from(self.boot.cluster_size);
+        self.mft_starts = runs
+            .iter()
+            .scan(0u64, |next, run| {
+                let start = *next;
+                *next = next.saturating_add(run.clusters.saturating_mul(cluster_size));
+                Some(start)
+            })
+            .collect();
+        self.mft = runs;
+    }
+
+    /// Makes sure that the table really takes as much of the volume as it says. Every number
+    /// about its size comes from the disk, so without this a small image could claim billions
+    /// of records.
+    fn check_table(&self, runs: &[Run]) -> Result<(), Error> {
+        let mut pieces = runs
+            .iter()
+            .map(|run| Some((run.start?, run.clusters)))
+            .collect::<Option<Vec<_>>>()
+            .ok_or(Error::BadRecord("the MFT has a gap"))?;
+        pieces.sort_unstable();
+        let mut end = 0;
+        for (start, clusters) in pieces {
+            if start < end {
+                return Err(Error::BadRecord("the MFT uses a cluster twice"));
+            }
+            end = start.saturating_add(clusters);
+        }
+
+        // Nothing overlaps, so if the last piece is there, the volume has room for all of them.
+        let mut sector = [0; 512];
+        let last = end
+            .checked_mul(u64::from(self.boot.cluster_size))
+            .and_then(|end| end.checked_sub(512))
+            .ok_or(Error::BadRecord("the MFT's position"))?;
+        match self.reader.read_at(last, &mut sector) {
+            Err(e) if e.kind() == ErrorKind::UnexpectedEof => {
+                Err(Error::BadRecord("the MFT goes past the end of the volume"))
+            }
+            // A bad spot on the disk costs the records in it, not the whole list.
+            _ => Ok(()),
+        }
     }
 
     pub fn boot(&self) -> &BootSector {
@@ -90,7 +140,7 @@ impl<R: ReadAt> Volume<R> {
             .checked_mul(u64::from(self.boot.record_size))
             .ok_or(Error::BadRecord("record number"))?;
         let mut raw = vec![0; self.boot.record_size_in_memory()];
-        self.read_runs(&self.mft, offset, &mut raw)?;
+        self.read_table(offset, &mut raw)?;
         FileRecord::parse(&raw)
     }
 
@@ -112,7 +162,7 @@ impl<R: ReadAt> Volume<R> {
                 .saturating_mul(record_size);
             buffer.resize(size, 0);
             let offset = number.saturating_mul(u64::from(self.boot.record_size));
-            let whole = self.read_runs(&self.mft, offset, &mut buffer).is_ok();
+            let whole = self.read_table(offset, &mut buffer).is_ok();
             for (raw, number) in buffer.chunks_exact(record_size).zip(number..) {
                 // If one bad spot made the chunk fail, the other records can still be read.
                 let record = if whole {
@@ -151,7 +201,7 @@ impl<R: ReadAt> Volume<R> {
         match own.iter().find(|a| a.kind == Attribute::ATTRIBUTE_LIST) {
             None => own.into_iter().try_for_each(|a| parts.add(a))?,
             Some(list) => {
-                let list = parse_attribute_list(&self.contents(list)?)?;
+                let list = self.contents(list)?;
                 self.add_listed(reference, record, &list, &mut parts)?;
             }
         }
@@ -162,50 +212,77 @@ impl<R: ReadAt> Volume<R> {
     ///
     /// This cannot loop. Other records must name this file as their base and may not have a
     /// list of their own, so nothing is ever followed more than one step.
+    ///
+    /// It ends at the first line that is wrong. Every record of a malicious volume can share one
+    /// very long list, so going through all of it each time would take hours.
     fn add_listed(
         &self,
         file: FileReference,
         record: &FileRecord,
-        list: &[ListEntry],
+        list: &[u8],
         parts: &mut Parts,
     ) -> Result<(), Error> {
-        let mut others = HashMap::new();
-        for entry in list {
-            if entry.record != file && !others.contains_key(&entry.record.record) {
-                let other = self.record(entry.record.record)?;
-                if !other.in_use || other.base != Some(file) {
-                    return Err(Error::BadRecord(
-                        "attribute list names another file's record",
-                    ));
-                }
-                others.insert(entry.record.record, other);
-            }
-        }
-        for entry in list {
-            let holder = if entry.record == file {
-                record
-            } else {
-                others
-                    .get(&entry.record.record)
-                    .filter(|other| other.sequence == entry.record.sequence)
-                    .ok_or(Error::BadRecord("attribute list is out of date"))?
-            };
+        let mut others = Vec::new();
+        let mut opened = HashSet::new();
+        // Attributes that are in the records opened so far, and have not been listed yet.
+        let mut unlisted = HashSet::new();
+        let mut listed = HashSet::new();
+        for entry in attribute_list(list) {
+            let entry = entry?;
             if entry.kind == Attribute::ATTRIBUTE_LIST {
                 return Err(Error::BadRecord("attribute list names itself"));
             }
-            let mut found = None;
-            for attribute in holder.attributes() {
-                let attribute = attribute?;
-                if attribute.kind == Attribute::ATTRIBUTE_LIST && entry.record != file {
-                    return Err(Error::BadRecord("attribute list inside another"));
+            let holder = entry.record;
+            if opened.insert(holder) {
+                let other = (holder != file)
+                    .then(|| self.continuation(file, holder))
+                    .transpose()?;
+                for attribute in other.as_ref().unwrap_or(record).attributes() {
+                    let attribute = attribute?;
+                    if attribute.kind == Attribute::ATTRIBUTE_LIST && holder != file {
+                        return Err(Error::BadRecord("attribute list inside another"));
+                    }
+                    unlisted.insert((holder, attribute.kind, attribute.id));
                 }
-                if attribute.kind == entry.kind && attribute.id == entry.id {
-                    found = Some(attribute);
+                others.extend(other.map(|other| (holder, other)));
+            }
+            // This also refuses a line that is there twice. Otherwise one attribute could be
+            // counted, and kept in memory, thousands of times.
+            let key = (holder, entry.kind, entry.id);
+            if !unlisted.remove(&key) {
+                return Err(Error::BadRecord("listed attribute is missing"));
+            }
+            listed.insert(key);
+        }
+
+        let others = others.iter().map(|(holder, other)| (*holder, other));
+        for (holder, record) in std::iter::once((file, record)).chain(others) {
+            for attribute in record.attributes() {
+                let attribute = attribute?;
+                if listed.remove(&(holder, attribute.kind, attribute.id)) {
+                    parts.add(attribute)?;
                 }
             }
-            parts.add(found.ok_or(Error::BadRecord("listed attribute is missing"))?)?;
         }
         Ok(())
+    }
+
+    /// Reads a record that continues `file`.
+    fn continuation(
+        &self,
+        file: FileReference,
+        holder: FileReference,
+    ) -> Result<FileRecord, Error> {
+        let other = self.record(holder.record)?;
+        if !other.in_use || other.base != Some(file) {
+            return Err(Error::BadRecord(
+                "attribute list names another file's record",
+            ));
+        }
+        if other.sequence != holder.sequence {
+            return Err(Error::BadRecord("attribute list is out of date"));
+        }
+        Ok(other)
     }
 
     /// The bytes of an attribute list, wherever they are.
@@ -221,6 +298,16 @@ impl<R: ReadAt> Volume<R> {
         let mut bytes = vec![0; size];
         self.read_runs(&extent.runs, 0, &mut bytes)?;
         Ok(bytes)
+    }
+
+    /// Fills `buf` from the Master File Table, starting `offset` bytes into it.
+    fn read_table(&self, offset: u64, buf: &mut [u8]) -> Result<(), Error> {
+        // Going through all pieces for every record would be slow if there are very many.
+        let next = self.mft_starts.partition_point(|&start| start <= offset);
+        let piece = next.saturating_sub(1);
+        let start = self.mft_starts.get(piece).copied().unwrap_or(0);
+        let runs = self.mft.get(piece..).unwrap_or_default();
+        self.read_runs(runs, offset - start, buf)
     }
 
     /// Fills `buf` from the contents that `runs` describe, starting `offset` bytes into them.

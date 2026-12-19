@@ -7,12 +7,12 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 ## Build state
 | Log | What | State |
 |---|---|---|
-| `UPDATELOGV1.md` | v1 1/3: the NTFS parser | Stages 1 to 5 done. Next: Stage 6 (broken and hostile input), then Stage 7 |
+| `UPDATELOGV1.md` | v1 1/3: the NTFS parser | Stages 1 to 6 done. Next: Stage 7 (coherence and verify) |
 | V2 (not written) | v1 2/3: command line, admin helper, first release | Planned |
 | V3 (not written) | v1 3/3: window, live demo, launch | Planned |
 
 ## Working
-The parser lists every file in an NTFS image, and matches Windows exactly on the test volume. It has not been tried on a real drive, and is not yet hardened against damaged or malicious images (Stage 6).
+The parser lists every file in an NTFS image, and matches Windows exactly on the test volume. Damaged and malicious images end in an error or a partial list, with limits on time and memory, and CI fuzzes the parser on every push. It has not been tried on a real drive.
 
 ## Direction (settled, don't reopen)
 - Read-only. It never deletes, moves or uploads anything.
@@ -22,4 +22,4 @@ The parser lists every file in an NTFS image, and matches Windows exactly on the
 - Staying small is the point. New features go on the "Won't do" list unless they help answer "what filled this drive, and when?"
 
 ## Open
-- `total_sectors` is trusted, so a malicious image can claim a huge MFT and make the listing run almost for ever. Stage 6 has to limit this.
+- Nothing in the parser. Stage 7 checks it all from a fresh clone.

@@ -19,3 +19,8 @@
 
 # Made-up test volumes are the only exception.
 !/crates/ntfs/tests/fixtures/**
+
+# What the fuzzer makes. Inputs that found a bug become tests instead.
+/crates/ntfs/fuzz/target/
+/crates/ntfs/fuzz/corpus/
+/crates/ntfs/fuzz/artifacts/

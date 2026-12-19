@@ -348,7 +348,50 @@ tried, every bug found, and the test that now covers it.
 
 ## Stage 6 Report
 
-_Pending._
+**All of it was written by Claude**, the parser fixes too (see Decisions).
+
+| File | What it holds |
+|---|---|
+| `fuzz/` | Three fuzz targets (`record`, `runs`, `volume`), and `seeds.rs`, which makes their first inputs from the test volume |
+| `.github/workflows/fuzz.yml` | A minute per target on every push, half an hour every week |
+| `tests/hostile.rs` | 10 tests: malicious volumes, the fixture cut short, and the fixture with single bytes changed |
+| `tests/memory.rs` | 1 test: six malicious volumes may use at most 3 MB each |
+| `docs/fuzzing.md` | How to run the fuzzer, and what to do when it finds something |
+
+**Fuzzing (local, Windows):** each target ran for 15.5 minutes, all three at the same time, on the final code. No crash, no hang, and nothing over the limits of 10 seconds and 1 GB.
+
+| Target | Inputs tried | Most memory, fuzzer included |
+|---|---|---|
+| `record` | 8,775,345 | 453 MB |
+| `runs` | 8,804,733 | 520 MB |
+| `volume` | 138,971 | 449 MB |
+
+`volume` is much slower, because each input is a whole volume.
+
+**Bugs in the Stage 5 parser, and the test that covers each.** To be sure that they were real, the new tests were also run on the Stage 5 code:
+
+| Bug | On the Stage 5 code | Test |
+|---|---|---|
+| An MFT that claims to go past the end of the image was believed | Accepted 2^42 records in a 1 MB image; 193 MB of memory for a smaller claim | `an_mft_that_goes_past_the_end_of_the_image_is_refused`, `memory.rs` |
+| An MFT could use the same clusters again and again | Accepted | `an_mft_that_uses_the_same_clusters_twice_is_refused` |
+| An MFT with a gap was accepted if it had enough other clusters | Accepted | `an_mft_with_a_gap_is_refused_even_if_it_has_enough_clusters` |
+| One attribute could be listed thousands of times, and was kept each time | 95 MB | `an_attribute_that_is_listed_twice_is_refused`, `memory.rs` |
+| A long attribute list shared by every record was read to its end each time | About 20 seconds for 2000 records in a debug build, now 0.3 | `a_long_list_shared_by_every_record_does_not_take_long` |
+| Folders inside each other could make paths far longer than Windows allows | Failed | `paths_longer_than_windows_allows_are_cut` |
+| The list kept every file's runs, which it does not need | 25 MB for 2000 files | `memory.rs` |
+
+None of these is a crash. They are all about time, memory, or believing a false claim. No record was kept of which were found by the fuzzer and which by reading the code, so this report does not say.
+
+**Limits:** section 8 of `docs/ntfs-notes.md` lists every number from the disk that has one.
+
+**A change in behaviour:** an image that is cut short inside the MFT is now refused, not listed in part. A bad sector there still costs only the records in it.
+
+**Not covered**
+- The two byte-changing tests were not run on the Stage 5 code, because it could run almost without end on them.
+- On Windows a failed fuzz check is reported, but its input is not saved. CI runs on Linux and keeps it.
+- GitHub runs the weekly job only from `main`, so it starts after this branch is merged.
+
+**Verify (local):** `cargo test` passes with 69 tests. Format, clippy, the wasm32 build and `cargo deny check` pass. The CI result is added with Stage 7.
 
 ---
 

@@ -66,22 +66,37 @@ pub(crate) struct ListEntry {
     pub record: FileReference,
 }
 
-pub(crate) fn parse_attribute_list(value: &[u8]) -> Result<Vec<ListEntry>, Error> {
-    let mut entries = Vec::new();
+/// Goes through the lines of an attribute list, and stops after the first error.
+pub(crate) fn attribute_list(value: &[u8]) -> impl Iterator<Item = Result<ListEntry, Error>> {
     let mut rest = value;
-    while !rest.is_empty() {
-        let entry = ListEntry {
-            kind: u32_at(rest, 0)?,
-            id: u16_at(rest, 24)?,
-            record: FileReference::from_raw(u64_at(rest, 16)?),
-        };
-        let length = usize::from(u16_at(rest, 4)?);
-        // 26 bytes are read above, and a shorter length would read some of them again.
-        rest = rest
-            .get(length..)
-            .filter(|_| length >= 26)
-            .ok_or(Error::BadRecord("attribute list entry length"))?;
-        entries.push(entry);
-    }
-    Ok(entries)
+    std::iter::from_fn(move || {
+        if rest.is_empty() {
+            return None;
+        }
+        match next_list_entry(rest) {
+            Ok((entry, after)) => {
+                rest = after;
+                Some(Ok(entry))
+            }
+            Err(e) => {
+                rest = &[];
+                Some(Err(e))
+            }
+        }
+    })
+}
+
+fn next_list_entry(bytes: &[u8]) -> Result<(ListEntry, &[u8]), Error> {
+    let entry = ListEntry {
+        kind: u32_at(bytes, 0)?,
+        id: u16_at(bytes, 24)?,
+        record: FileReference::from_raw(u64_at(bytes, 16)?),
+    };
+    let length = usize::from(u16_at(bytes, 4)?);
+    // 26 bytes are read above, and a shorter length would read some of them again.
+    let after = bytes
+        .get(length..)
+        .filter(|_| length >= 26)
+        .ok_or(Error::BadRecord("attribute list entry length"))?;
+    Ok((entry, after))
 }

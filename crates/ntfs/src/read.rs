@@ -4,6 +4,9 @@ use std::io;
 /// file in a browser. Offset 0 is the first byte of the NTFS volume, not of the whole disk.
 pub trait ReadAt {
     /// Fills all of `buf` with the bytes that start at `offset`, or returns an error.
+    ///
+    /// Reading past the end must give [`io::ErrorKind::UnexpectedEof`]. That is how a volume
+    /// that claims to be larger than it is gets noticed.
     fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<()>;
 }
 

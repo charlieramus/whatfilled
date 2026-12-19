@@ -1,0 +1,50 @@
+# Not part of the main workspace: it needs a nightly compiler. See docs/fuzzing.md.
+[package]
+name = "whatfilled-ntfs-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+flate2 = "1"
+libfuzzer-sys = "0.4"
+whatfilled-ntfs = { path = ".." }
+
+[workspace]
+
+# Fuzzing is slow without optimisation, and overflow must still be caught.
+[profile.release]
+debug = 1
+overflow-checks = true
+
+[[bin]]
+name = "record"
+path = "fuzz_targets/record.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "runs"
+path = "fuzz_targets/runs.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "volume"
+path = "fuzz_targets/volume.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "seeds"
+path = "seeds.rs"
+test = false
+doc = false
+bench = false
