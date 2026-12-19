@@ -29,6 +29,7 @@ mod windows;
 pub use drive::{SectorReader, Source};
 pub use error::HelperError;
 pub use receive::{Limits, read_drive, receive_from};
+pub use windows::{LocalTime, local_time, midnight};
 
 /// What every pipe name of ours starts with. The rest is an [id](is_pipe_id).
 pub const PIPE_PREFIX: &str = r"\\.\pipe\whatfilled-";

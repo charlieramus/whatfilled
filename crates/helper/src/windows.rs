@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use windows_sys::Win32::Foundation::{
     ERROR_BROKEN_PIPE, ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_IO_PENDING, ERROR_TIMEOUT,
-    HANDLE, INVALID_HANDLE_VALUE, LocalFree, WAIT_FAILED, WAIT_OBJECT_0,
+    FILETIME, HANDLE, INVALID_HANDLE_VALUE, LocalFree, SYSTEMTIME, WAIT_FAILED, WAIT_OBJECT_0,
 };
 use windows_sys::Win32::Security::Authorization::{
     ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
@@ -38,6 +38,10 @@ use windows_sys::Win32::System::Pipes::{
 };
 use windows_sys::Win32::System::Threading::{
     CreateEventW, GetCurrentProcess, GetProcessId, OpenProcessToken, WaitForMultipleObjects,
+};
+use windows_sys::Win32::System::Time::{
+    DYNAMIC_TIME_ZONE_INFORMATION, FileTimeToSystemTime, SystemTimeToFileTime,
+    SystemTimeToTzSpecificLocalTimeEx, TzSpecificLocalTimeToSystemTimeEx,
 };
 use windows_sys::Win32::System::WindowsProgramming::{DRIVE_NO_ROOT_DIR, DRIVE_REMOTE};
 use windows_sys::Win32::UI::Shell::{
@@ -390,5 +394,162 @@ impl Drop for Pipe {
         }
         // SAFETY: it came from a `Box`, and neither we nor Windows use it after this.
         drop(unsafe { Box::from_raw(self.work) });
+    }
+}
+
+/// A date on this computer's clock and calendar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct LocalTime {
+    pub year: u16,
+    pub month: u16,
+    pub day: u16,
+    pub hour: u16,
+    pub minute: u16,
+}
+
+/// Turns a date as NTFS stores it into local time, with the daylight saving time of that date.
+/// `None` if Windows cannot show a date this late.
+pub fn local_time(date: u64) -> Option<LocalTime> {
+    local_time_in(None, date)
+}
+
+/// The start of a day in local time, as a date like those that NTFS stores. `None` if there is no
+/// such day.
+pub fn midnight(year: u16, month: u16, day: u16) -> Option<u64> {
+    midnight_in(None, year, month, day)
+}
+
+/// Without a zone, it is the one that this computer uses.
+fn local_time_in(zone: Option<&DYNAMIC_TIME_ZONE_INFORMATION>, date: u64) -> Option<LocalTime> {
+    let zone = zone.map_or(null(), |zone| &raw const *zone);
+    let file_time = FILETIME {
+        dwLowDateTime: date as u32,
+        dwHighDateTime: (date >> 32) as u32,
+    };
+    let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
+    // SAFETY: all pointers are to places of the right type, and the zone can be null.
+    unsafe {
+        check(FileTimeToSystemTime(&raw const file_time, &raw mut utc)).ok()?;
+        check(SystemTimeToTzSpecificLocalTimeEx(
+            zone,
+            &raw const utc,
+            &raw mut local,
+        ))
+        .ok()?;
+    }
+    Some(LocalTime {
+        year: local.wYear,
+        month: local.wMonth,
+        day: local.wDay,
+        hour: local.wHour,
+        minute: local.wMinute,
+    })
+}
+
+fn midnight_in(
+    zone: Option<&DYNAMIC_TIME_ZONE_INFORMATION>,
+    year: u16,
+    month: u16,
+    day: u16,
+) -> Option<u64> {
+    let zone = zone.map_or(null(), |zone| &raw const *zone);
+    let local = SYSTEMTIME {
+        wYear: year,
+        wMonth: month,
+        wDay: day,
+        ..Default::default()
+    };
+    let mut utc = SYSTEMTIME::default();
+    let mut date = FILETIME::default();
+    // SAFETY: as above. The first call is only there to refuse days that do not exist.
+    unsafe {
+        check(SystemTimeToFileTime(&raw const local, &raw mut date)).ok()?;
+        check(TzSpecificLocalTimeToSystemTimeEx(
+            zone,
+            &raw const local,
+            &raw mut utc,
+        ))
+        .ok()?;
+        check(SystemTimeToFileTime(&raw const utc, &raw mut date)).ok()?;
+    }
+    Some(u64::from(date.dwHighDateTime) << 32 | u64::from(date.dwLowDateTime))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const HOUR: u64 = 36_000_000_000;
+
+    /// New York: 5 hours behind UTC, and 4 from the second Sunday in March to the first in November.
+    fn new_york() -> DYNAMIC_TIME_ZONE_INFORMATION {
+        zone("Eastern Standard Time", 300, -60)
+    }
+
+    /// Windows looks up the rules of each year by the name of the zone.
+    fn zone(name: &str, bias: i32, summer: i32) -> DYNAMIC_TIME_ZONE_INFORMATION {
+        let mut key = [0; 128];
+        key.iter_mut()
+            .zip(name.encode_utf16())
+            .for_each(|(to, unit)| *to = unit);
+        let change = |month, week| SYSTEMTIME {
+            wMonth: month,
+            wDay: week,
+            wHour: 2,
+            ..Default::default()
+        };
+        DYNAMIC_TIME_ZONE_INFORMATION {
+            Bias: bias,
+            StandardDate: change(11, 1),
+            DaylightDate: change(3, 2),
+            DaylightBias: summer,
+            TimeZoneKeyName: key,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn days_with_a_change_of_the_clock() {
+        let zone = new_york();
+        let start = |month, day| midnight_in(Some(&zone), 2026, month, day).unwrap();
+        assert_eq!(start(3, 8) - start(3, 7), 24 * HOUR);
+        assert_eq!(start(3, 9) - start(3, 8), 23 * HOUR); // An hour is skipped.
+        assert_eq!(start(11, 1) - start(10, 31), 24 * HOUR);
+        assert_eq!(start(11, 2) - start(11, 1), 25 * HOUR); // An hour comes twice.
+
+        let shown = |date| {
+            let time = local_time_in(Some(&zone), date).unwrap();
+            (time.month, time.day, time.hour, time.minute)
+        };
+        // Each date uses the clock of its own day, not today's.
+        for (month, day) in [(1, 15), (3, 8), (3, 9), (7, 15), (11, 1), (11, 2)] {
+            assert_eq!(shown(start(month, day)), (month, day, 0, 0));
+        }
+        assert_eq!(shown(start(3, 8) + 2 * HOUR), (3, 8, 3, 0));
+        assert_eq!(shown(start(11, 1) + 2 * HOUR), (11, 1, 1, 0));
+    }
+
+    #[test]
+    fn the_first_and_last_dates() {
+        let utc = zone("UTC", 0, 0);
+        let utc = Some(&utc);
+        let day = 24 * HOUR;
+        assert_eq!(midnight_in(utc, 1601, 1, 1), Some(0));
+        assert_eq!(midnight_in(utc, 1970, 1, 1), Some(134_774 * day));
+        let leap_day = midnight_in(utc, 2028, 2, 29).unwrap();
+        assert_eq!(midnight_in(utc, 2028, 2, 28), Some(leap_day - day));
+        assert_eq!(local_time_in(utc, 0).unwrap().year, 1601);
+        assert_eq!(local_time_in(utc, u64::MAX), None);
+        for (year, month, day) in [
+            (2026, 2, 29),
+            (2026, 13, 1),
+            (2026, 0, 1),
+            (2026, 4, 31),
+            (1600, 1, 1),
+            (0, 0, 0),
+        ] {
+            let found = midnight_in(utc, year, month, day);
+            assert_eq!(found, None, "{year}-{month}-{day}");
+        }
     }
 }

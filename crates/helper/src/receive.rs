@@ -26,13 +26,14 @@ impl Default for Limits {
     }
 }
 
-/// Lists everything on the drive with this letter. Windows shows its admin prompt for that.
+/// Lists everything on the drive with this letter. Windows shows its admin prompt for that, right
+/// after `before_prompt` is called.
 ///
 /// The program `whatfilled-helper.exe` must be in the same folder as the one that calls this.
 ///
 /// # Errors
 /// See [`HelperError`]. If it is clear that there is nothing to read, there is no prompt.
-pub fn read_drive(letter: char) -> Result<Listing, HelperError> {
+pub fn read_drive(letter: char, before_prompt: impl FnOnce()) -> Result<Listing, HelperError> {
     let letter = letter.to_ascii_uppercase();
     windows::check_drive(letter)?;
     let mut helper = std::env::current_exe().map_err(HelperError::Windows)?;
@@ -41,6 +42,7 @@ pub fn read_drive(letter: char) -> Result<Listing, HelperError> {
         return Err(HelperError::HelperMissing(helper));
     }
     receive_from(letter, Limits::default(), |id| {
+        before_prompt();
         windows::start_as_admin(&helper, &format!("{letter} {id}"))
     })
 }

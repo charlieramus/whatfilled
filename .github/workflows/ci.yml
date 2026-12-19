@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 # The Rust version, components and wasm target come from rust-toolchain.toml.
-# The helper only builds for Windows, so Linux leaves it out.
+# The helper and the command only build for Windows, so Linux leaves them out.
 jobs:
   format:
     runs-on: ubuntu-latest
@@ -38,7 +38,7 @@ jobs:
           - os: windows-latest
             packages: --workspace
           - os: ubuntu-latest
-            packages: --workspace --exclude whatfilled-helper
+            packages: --workspace --exclude whatfilled-helper --exclude whatfilled-cli
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

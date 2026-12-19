@@ -191,9 +191,9 @@ fn the_real_helper_refuses_other_arguments() {
 #[test]
 fn no_prompt_when_there_is_nothing_to_read() {
     let letter = free_letter();
-    let result = read_drive(letter.to_ascii_lowercase());
+    let result = read_drive(letter.to_ascii_lowercase(), || panic!("a prompt"));
     assert!(matches!(result, Err(HelperError::NoSuchDrive(l)) if l == letter));
     // The helper is not next to this test program. The system drive always exists.
-    let result = read_drive('C');
+    let result = read_drive('C', || panic!("a prompt"));
     assert!(matches!(result, Err(HelperError::HelperMissing(_))));
 }

@@ -1,0 +1,19 @@
+[package]
+name = "whatfilled-cli"
+description = "Shows what arrived on a Windows drive, and when."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "whatfilled"
+path = "src/main.rs"
+
+# Only our own crates, on purpose. See DEPENDENCIES.md.
+[dependencies]
+whatfilled-arrivals = { path = "../arrivals", version = "0.1.0" }
+whatfilled-helper = { path = "../helper", version = "0.1.0" }
+whatfilled-ntfs = { path = "../ntfs", version = "0.1.0" }

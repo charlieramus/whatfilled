@@ -382,7 +382,38 @@ says whether the answer was useful. Report the time from accepting the prompt to
 
 ## Stage 5 Report
 
-_Pending._
+**Done by Claude. Charlie ran it on C: with 7d, 24h and a date, and found the answer useful as it is.**
+
+**1. The command** is `crates/cli`, which builds `whatfilled.exe`. It accepts the drive as `C`, `C:` or `C:\`, and `--since` as `7d`, `24h` or `2026-12-01`. Both `--since 7d` and `--since=7d` work. Days are 24 hours each, and a date starts at midnight local time on that day's clock. There are no dependencies but our own crates, and no unsafe code. The calls for local time are in `windows.rs` with the others.
+
+**2. Before the prompt** it says: "Windows will ask for admin rights, which reading the index of C: needs. Nothing will be changed." A second line says that a full drive can take a minute. Neither shows when it is clear that there is nothing to read, such as a drive that does not exist.
+
+**3. The report** has at most 8 places and a line for the rest, then at most 5 files that may have grown and how many more there are. That makes 28 lines at most, and a new terminal window has 30. Very long paths still wrap.
+- Sizes count as Windows does, so 1 GB is 1024 MB.
+- Dates are the days when most of a place arrived. For periods of up to 2 days they have the time too.
+- Under "arrived" it says that this is not how much the drive grew. Under "may have grown" it says that the growth can't be measured. There is no total there.
+- Records that could not be read, and dates in the future, show under "NOT COMPLETE".
+
+**4. Names** from the drive: control characters, line breaks and marks that turn the direction of text are replaced. The same goes for what the user types and for reasons that come from the helper.
+
+**5. Errors** are one line that says what happened and what to do next. Exit codes are 0, 1 and 2 as planned. The report goes to the normal output and everything else to the error output, so `whatfilled C: > report.txt` holds only the report.
+
+**On C:** (release build)
+
+| | 7d | 24h | 2026-12-01 |
+|---|---|---|---|
+| From the helper's start to the answer | 31.0 s | 27.4 s | 43.5 s |
+| Most memory, `whatfilled.exe` | 381 MB | 382 MB | 384 MB |
+| Most memory, `whatfilled-helper.exe` | 404 MB | 404 MB | 404 MB |
+
+- The third run was slower. The cause was not looked into.
+- **Memory:** each program stays under 500 MB, but both have the list for a moment, so together they can need up to about 785 MB on this drive.
+
+**Tests:** 16 new ones. They cover accepted and refused arguments, the days on which the clock changes (with New York's rules, whatever the computer's own zone is), the whole text of a report, its length, hostile names, and the exit codes of the real program.
+
+**The CI result of Stage 4** (`7d37a81`): CI and fuzzing were green.
+
+**Verify (local):** format, clippy, the wasm32 build, `cargo deny check` and all tests pass. The CI result of this commit is added with Stage 6.
 
 ---
 

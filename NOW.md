@@ -8,7 +8,7 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | Log | What | State |
 |---|---|---|
 | `UPDATELOGV1.md` | v1 1/3: the NTFS parser | Done, all 7 stages |
-| `UPDATELOGV2.md` | v1 2/3: command line, admin helper, "arrived" and "may have grown", first release | **In progress**: Stages 1 to 4 done, Stage 5 is next |
+| `UPDATELOGV2.md` | v1 2/3: command line, admin helper, "arrived" and "may have grown", first release | **In progress**: Stages 1 to 5 done, Stage 6 is next |
 | V3 (not written) | v1 3/3: window, live demo, launch | Planned |
 
 ## Working

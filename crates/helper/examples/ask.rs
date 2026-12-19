@@ -9,7 +9,7 @@ use std::time::Instant;
 fn main() {
     let letter = std::env::args().nth(1).and_then(|text| text.chars().next());
     let started = Instant::now();
-    match whatfilled_helper::read_drive(letter.unwrap_or('C')) {
+    match whatfilled_helper::read_drive(letter.unwrap_or('C'), || ()) {
         Ok(listing) => {
             println!("files and folders  {}", listing.entries.len());
             println!("unreadable records {}", listing.unreadable.len());

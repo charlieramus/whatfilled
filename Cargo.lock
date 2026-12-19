@@ -58,6 +58,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "whatfilled-cli"
+version = "0.1.0"
+dependencies = [
+ "whatfilled-arrivals",
+ "whatfilled-helper",
+ "whatfilled-ntfs",
+]
+
+[[package]]
 name = "whatfilled-helper"
 version = "0.1.0"
 dependencies = [
