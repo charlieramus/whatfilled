@@ -19,8 +19,8 @@ Proposed by Claude, approved by Charlie on 2026-12-19.
 - **Two programs, one download:** `whatfilled.exe` runs as a normal user. `whatfilled-helper.exe` asks for admin, reads, answers and exits. Two files make it easy to see exactly what runs as admin.
 - **What the helper sends:** names, sizes and dates, **never file contents or raw bytes of the drive**. The MFT holds the contents of very small files, including other people's, so passing on raw bytes would let a normal user read files they are not allowed to open. The cost is that the parser runs as admin. That is acceptable because it has no unsafe code, no dependencies, and is fuzzed.
 - **How it sends them:** through a named pipe, because a program started with the admin prompt can't hand back its output directly. No temporary files, no network.
-- **"Arrived" date:** the later of the two creation dates NTFS stores. Unzip tools and installers usually set the first one back, while the second keeps the real date. Stage 4 checks this rule against real files before it is settled.
-- **Hard links:** a file with several names counts once, with the date of its earliest name. A later link adds no data.
+- **"Arrived" date:** the later of the two creation dates NTFS stores. Unzip tools and installers usually set the first one back, while the second keeps the real date. Stage 4 checked this rule against real files, and it holds.
+- **Hard links:** a file with several names counts once, with the latest date among its names. A later link adds no data. (Changed in Stage 4. It was the earliest name, but a later link copies the file's own date, which can be set back. So the earliest can be wrong, and the latest is never later than the real one.)
 - **Sizes:** the report uses size on disk, because the question is what filled the drive.
 - **"May have grown":** at least 100 MB on disk, arrived before the period, modified in it. Shown as a list of files with their full size and **no total**, because a total would look like an amount of growth.
 - **Small command:** a drive and `--since`, plus `--help` and `--version`. No config file, no colours, no JSON, no `--until`.
@@ -226,7 +226,7 @@ Report the helper program's line count, and every Windows call it makes directly
 
 **Done by Claude. Charlie accepted and declined the admin prompts.** A normal program now gets the whole list of C: with one prompt.
 
-**1. The helper program** (`crates/helper/src/main.rs`) has 61 lines without its tests, and forbids unsafe code. What it uses as admin is 101 lines for reading the drive, the writing half of the message format, and the parser.
+**1. The helper program** (`crates/helper/src/main.rs`) has 63 lines without its tests, and forbids unsafe code. What it uses as admin is 101 lines for reading the drive, the writing half of the message format, and the parser.
 - It takes one drive letter and the 32 random digits of a pipe name. It adds the rest of the name itself, so no argument can point it at a file.
 - It makes no Windows call directly. Through Rust's standard library it opens two things: the drive, for reading only, and the pipe, for writing only. It opens the pipe as "anonymous", so the other side can't act with its rights.
 - It opens the pipe before the drive. If nobody is listening, it never touches the drive.
@@ -292,7 +292,66 @@ results and sizes near the maximum. Report the table of cases and the counts.
 
 ## Stage 4 Report
 
-_Pending._
+**Done by Claude. Charlie accepted the admin prompts.** The "arrived" rule holds, with one change for files that have several names.
+
+**1. The rule, checked with made-up files.** `scripts/date-cases.ps1` makes them, and `probe C: dates <folder>` shows their dates. The "other drive" was a virtual disk. "Old" means a file whose own created date was set back to 2020 first, as an archive would.
+
+| Case | Right date: in the file | Right date: in the name | Our answer |
+|---|---|---|---|
+| Copy, with Explorer or `copy` | yes | yes | right |
+| Copy with `robocopy /COPY:DAT` | no | yes | right |
+| Download, also under another name until it is done | yes | yes | right |
+| Unzip with Explorer | no | yes | right |
+| Unzip with `tar` or `Expand-Archive`, and a `.tar` with `tar` | yes | yes | right |
+| Move from another drive with Explorer | no | yes | right |
+| Move from another drive with `move` | yes | yes | right |
+| Move within the drive, or rename | yes | yes | right |
+| Rename the folder that an old file is in | no | yes | right |
+| **Move or rename an old file** | no | no | **wrong: 2020** |
+| Second name for a file | yes | yes | right |
+| Second name for an old file | no | only in the first name | right, since the change |
+| Save by replacing the file (`File.Replace`) | the old file's | the old file's | does not arrive |
+| Save by deleting and making it again | the old file's | the old file's | does not arrive |
+| Save by renaming a new file over it | yes | yes | arrives as a whole |
+
+- Downloads were made with `curl` from a local file, not with a browser.
+- In the two "does not arrive" cases, the file was there before, so "may have grown" is the better answer, and that is where a large one shows up. The modified date is right in both.
+- **Changed:** a file with several names now has the date of its **latest** name. A new name copies the file's own date, which can be set back, so the earliest one can be wrong.
+
+**2. The dates on C:** (1,482,718 files, 429 GB)
+
+| The two dates | Files | GB |
+|---|---|---|
+| Agree within 2 seconds | 1,402,010 | 405.98 |
+| The name's is later, by up to a day | 360 | 1.22 |
+| ... by 1 to 30 days | 6,240 | 5.48 |
+| ... by more than 30 days | 69,646 | 16.01 |
+| The file's own is later, by up to a day | 3,504 | 0.48 |
+| ... by more than a day | 958 | 0.16 |
+
+For the last 7 days, the file's own date alone finds 50.40 GB. The rule finds 52.79 GB. No file has a date in the future or a date of zero. 6,053 files with several names have another date since the change, but only 4 of them in the last 30 days.
+
+**3. `crates/arrivals`** has no dependencies but the parser, no unsafe code, and builds for wasm32 (CI checks it too).
+- `arrived` returns the total, the files and the places. `may_have_grown` is a separate function and returns files only. No total exists there, so nothing can add it up by accident.
+- **Places** start with everything directly on the drive. They go down into the one thing that holds more than half of a folder, as planned. **Added:** they also go down into any folder that holds a tenth of everything that arrived. Otherwise, five games next to each other would show as one folder called "common". The places always add up to the total, and a test checks that.
+- Each place says when most of it arrived, without its first and last tenth.
+- NTFS's own files and files in an unknown location are in the total, as places of their own. Dates in the future are counted apart.
+
+**4. On C:**
+
+| Period | Files arrived | GB | Places | May have grown |
+|---|---|---|---|---|
+| 24 hours | 132,180 | 20.33 | 33 | 10 |
+| 7 days | 177,333 | 52.86 | 21 | 18 |
+| 30 days | 248,272 | 74.20 | 22 | 16 |
+
+It takes under 0.4 seconds. For 7 days, the 5 largest places explain 71%, and none of them is just "Users".
+
+**5. `LIMITS.md`** now has the two cases where the date is wrong or means something else: an old file that was renamed or moved, and saving by replacing.
+
+**The CI result of Stage 3** (`d2a0d1c`): CI and fuzzing were green.
+
+**Verify (local):** format, clippy, the wasm32 build, `cargo deny check` and all tests pass, 13 of them new. The CI result of this commit is added with Stage 5.
 
 ---
 

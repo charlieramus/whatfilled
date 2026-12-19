@@ -8,8 +8,12 @@
 //! Windows says about every file, and where the total comes from. That can take over ten minutes on a
 //! full drive. Folders after `compare`, such as `Windows\System32`, limit it to what is in them, and
 //! `record:123` to the folder that this record is in.
+//!
+//! `dates` instead of `compare` shows how the two created dates of each file differ. A folder after
+//! it is the only case where names are printed. It is meant for `scripts/date-cases.ps1`.
 
 mod compare;
+mod dates;
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
@@ -58,9 +62,7 @@ impl<R: ReadAt> ReadAt for Timed<'_, R> {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let target = std::env::args().nth(1).ok_or("usage: probe <drive>")?;
-    let compare_too = std::env::args()
-        .nth(2)
-        .is_some_and(|word| word == "compare");
+    let extra = std::env::args().nth(2).unwrap_or_default();
     let path = match target.trim_end_matches(':') {
         letter if letter.len() == 1 => format!(r"\\.\{letter}:"),
         _ => target.clone(),
@@ -141,7 +143,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         println!("  {count:>8}  {reason}");
     }
 
-    if compare_too {
+    if extra == "dates" {
+        dates::dates(
+            &listing,
+            windows_now as u64,
+            std::env::args().nth(3).as_deref(),
+        );
+    } else if extra == "compare" {
         let only: Vec<String> = std::env::args().skip(3).collect();
         if only.is_empty() {
             compare::totals(&volume, &listing);

@@ -7,11 +7,17 @@ of the approach, not of a finished tool.
   5 GB, then 5 GB arrived and the drive did not grow.
 - **Deleted files are not shown.** Past usage can't be fully rebuilt from what is on the
   drive now.
-- **Creation dates can be rewritten.** Some unzip tools and installers change them. NTFS
-  keeps a second set of dates that often shows the real one, but a later rename or move can
-  overwrite that too.
+- **A file can look older than it is.** Windows' own unzip, `robocopy`, and moving a file from
+  another drive in Explorer set its created date back. NTFS keeps a second date with the name, and
+  WhatFilled uses the later of the two, so these files still show up at the right time. But if such
+  a file is then renamed, or moved to another folder, the second date is overwritten. The file
+  then shows its old date, and is missing from what arrived. Renaming the folder it is in does no harm.
+- **Saving can keep the old date.** Many programs save a file by replacing it, or by deleting it and
+  making it again. Windows then often gives the new file the created date of the old one, so it does
+  not show as arrived. If it has at least 100 MB, it shows as "may have grown". Programs that write a new
+  file and rename it over the old one do it the other way round: the whole file shows as arrived.
 - **Growth can't be measured from one scan.** A file that grew, such as a virtual disk or a
-  database, shows only as "may have grown", with no amount.
+  database, shows only as "may have grown", with no amount. Files under 100 MB are not shown.
 - **Not all used space is counted.** The space that folders and NTFS's own bookkeeping inside
   files take is left out, so the total is less than the used space that Windows shows.
 - **Hard links count once.** Tools that count every name of a file show a higher total. On the

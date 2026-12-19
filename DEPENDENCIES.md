@@ -21,6 +21,12 @@ Check the runtime list with `cargo tree -p whatfilled-ntfs -e normal`.
 Only the library uses it, for the program that asks. The helper program itself, which runs as
 admin, uses the standard library and our parser.
 
+## The two answers (`crates/arrivals`)
+
+| Dependency | Kind | Why |
+|---|---|---|
+| *(none but our parser)* | runtime | It only counts and compares |
+
 ## Fuzzing (`crates/ntfs/fuzz`)
 
 A separate package with its own `Cargo.lock`, so the parser's own build never sees these. The
