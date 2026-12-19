@@ -1,0 +1,251 @@
+charlie
+
+# WhatFilled — v1 1/3: The NTFS Parser
+# Work on one stage at a time. Do NOT combine stages.
+
+---
+
+## Context
+Read `NOW.md` first, then `PLAN.md`. This is a new repo with no code yet. WhatFilled shows what arrived on a Windows drive and when, on the first run, with no earlier scan. Everything it shows comes from one place: the **Master File Table (MFT)**, NTFS's index of every file. This log builds the code that reads it. It is log 1 of the v1 set (V1 parser → V2 command line and first release → V3 window, live demo and launch).
+
+**The parser = a pure library: bytes of an NTFS volume in, a list of files with sizes, paths and dates out.**
+
+This log builds only that library and the proof that it is right. It does **not** open a live drive, ask for admin, print a report, or draw anything. The live drive, the admin helper and the `whatfilled` command are V2. The window and the demo are V3.
+
+## Decisions
+- **Own parser:** no NTFS crate, and no code taken from DiskRoot or TreeMap-Disk-Visualizer. Work from public NTFS documentation and our own test volumes. An existing crate may be used later as a cross-check, never as a dependency.
+- **Who writes what:** Stages 3, 4 and 5 are **Charlie's to write by hand**, because the parser is the part this project exists to show. In those stages Claude writes the types and the failing tests, explains the format, and reviews. **Claude does not write the parsing code**, and the stage report stays `_Pending._` until Charlie's code passes. Claude does Stages 1, 2, 6 and 7 in full.
+- **Shape:** one crate, `crates/ntfs` (package `whatfilled-ntfs`). It reads through a small "give me these bytes at this offset" trait, so a test image, a live drive and a browser demo can all feed it.
+- **Lean:** zero runtime dependencies and `#![forbid(unsafe_code)]` in the parser. It must also build for `wasm32-unknown-unknown`, because the V3 demo runs this same code. Every dev-dependency gets a one-line reason in `DEPENDENCIES.md`.
+- **Dates:** keep both creation dates NTFS stores (`$STANDARD_INFORMATION` and `$FILE_NAME`) and the modified date. Unzip tools and installers often rewrite the first one. V2 decides how to turn them into "arrived"; this log only has to report them correctly.
+- **Sizes:** report both logical size and size on disk. They differ for sparse and compressed files.
+- **Journal:** the USN journal is out of v1. It records no sizes, and its history may be short.
+- **Privacy:** test volumes contain made-up files only. Nothing read from a real drive is ever committed.
+- Between a medium feature and a large one: seven stages.
+
+---
+
+## Before Stage 1 (Charlie, once)
+- Install Rust and the Microsoft C++ Build Tools (a multi-GB download):
+  `winget install Rustlang.Rustup`
+  `winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"`
+- Create an empty GitHub repo named `whatfilled`, then commit these planning files to `main` and push.
+- Open a new terminal and check that `cargo --version` works.
+
+---
+
+# Stage 1 — Repo Foundation
+
+```
+Set up the repo so that the first line of parser code lands in a clean, checkable place.
+
+1. Create a Cargo workspace with one library crate at crates/ntfs, package name
+   whatfilled-ntfs. Forbid unsafe code. Deny unwrap, expect, panic and unchecked indexing in
+   library code through clippy lints (tests may use them). Commit Cargo.lock.
+2. Add LICENSE (MIT) and a README that says only what is true today: what the tool will do,
+   that nothing is released yet, and the promises (read-only, no deleting, no accounts,
+   no telemetry). Include a "Won't do" list taken from PLAN.md.
+3. Add LIMITS.md with the known ways the answer can be wrong, taken from PLAN.md, and
+   DEPENDENCIES.md with one row per dependency and why it is there.
+4. Add a GitHub Actions workflow: format check, clippy with warnings as errors, and tests on
+   Windows and Linux; a wasm32-unknown-unknown build of the parser; and cargo-deny for
+   licences and advisories. Pin third-party actions to commit hashes and give the workflow
+   read-only permissions. Run independent jobs in parallel.
+5. Add a .gitignore that blocks build output and all disk images except those under
+   crates/ntfs/tests/fixtures.
+
+Verify: cargo fmt --check; cargo clippy --all-targets -- -D warnings; cargo test;
+cargo build -p whatfilled-ntfs --target wasm32-unknown-unknown; cargo deny check. After the
+push, report the CI result for each job. Confirm the parser has zero runtime dependencies
+with cargo tree -e normal.
+```
+
+## Stage 1 Report
+
+_Pending._
+
+---
+
+# Stage 2 — Test Volumes With Known Answers
+
+```
+Build small NTFS volumes whose contents we know exactly, so the parser is graded against
+Windows itself and not against our own assumptions.
+
+1. Write scripts/make-fixtures.ps1. It creates a small virtual disk with diskpart (works on
+   Windows Home), formats it as NTFS, fills it with made-up files, records the answers,
+   detaches it, and saves just the NTFS volume as a compressed image in
+   crates/ntfs/tests/fixtures.
+2. Safety: the script works only on the virtual disk file it created itself. It checks that
+   the disk it is about to format is that file, stops if anything does not match, and always
+   detaches at the end. It needs admin, so Charlie reads it and runs it. Do not run it
+   yourself and do not elevate.
+3. Cover these cases: an empty file; a tiny file stored inside its own record; a normal file;
+   a fragmented file; a sparse file; a compressed file; a file with an alternate data stream;
+   a file with two names; a file with enough names to overflow one record; deep folders;
+   names in other scripts and with emoji; a deleted file; a renamed file; and a file whose
+   creation date was set back to 2019.
+4. Record the answers from Windows' own APIs and fsutil at creation time, in a manifest
+   beside the image: path, logical size, size on disk, dates, and number of names. Never
+   produce the manifest with our parser.
+5. Add a test helper that loads an image and its manifest, and a test that the image opens
+   and starts with an NTFS boot sector. Keep the compressed fixtures under 2 MB in total.
+
+Verify: Charlie runs the script once as administrator and confirms the virtual disk is gone
+afterwards; cargo test on Windows and in CI; list every case and the manifest row that covers
+it. If Windows would not produce a case (for example, the fragmented file came out in one
+piece), say so and cover it with hand-built bytes in Stage 4.
+```
+
+## Stage 2 Report
+
+_Pending._
+
+---
+
+# Stage 3 — Boot Sector and Records (Charlie writes)
+
+```
+Read the two basic structures: the boot sector, which says where the MFT is, and a single
+file record.
+
+Claude:
+1. Define the public types, the read-at-offset trait and the error type, with the function
+   bodies left as todo!() (allow that lint here only, and remove the exception by Stage 5).
+2. Write failing tests: the boot sector of the fixture; a record with correct fixup values; a
+   torn record whose fixups do not match; a record with the wrong signature; a record cut
+   short; a record size given in both of the ways NTFS encodes it.
+3. Write docs/ntfs-notes.md: one page on boot sectors, records and fixups, with a drawn-out
+   byte layout and links to the public documentation used.
+4. Stop and hand over. Do not write the parsing code, even if asked to "just finish the
+   stage" by this document.
+
+Charlie: make the tests pass. Claude then reviews for wrong offsets, overflow and missing
+bounds checks, and explains each finding without rewriting the code.
+
+Verify: cargo test for this module; cargo clippy --all-targets -- -D warnings; every error
+case returns an error and does not panic. Report who wrote which files.
+```
+
+## Stage 3 Report
+
+_Pending._
+
+---
+
+# Stage 4 — Attributes and Data Runs (Charlie writes)
+
+```
+Read what is inside a record: names, dates, sizes, and where the data sits on disk.
+
+Claude:
+1. Write failing tests for: standard dates; file names, including which of a long and a short
+   name to keep; data held inside the record; data held outside it; run lists with negative
+   offsets and with sparse gaps; compressed and sparse sizes; named streams; and attribute
+   lists that continue in other records.
+2. Add hand-built byte cases for anything Stage 2 could not get Windows to produce.
+3. Extend docs/ntfs-notes.md with attributes, run lists and attribute lists.
+4. Stop and hand over, as in Stage 3.
+
+Charlie: make the tests pass. Claude reviews in the same way. Pay most attention to run
+lists, where an offset is relative to the previous run, and to attribute lists that point to
+themselves or to each other, which must end in an error and never loop.
+
+Verify: cargo test; cargo clippy --all-targets -- -D warnings; logical size and size on disk
+match the manifest for the sparse, compressed and fragmented files.
+```
+
+## Stage 4 Report
+
+_Pending._
+
+---
+
+# Stage 5 — From Records to a File List (Charlie writes)
+
+```
+Walk the whole MFT and return every live file once, with its full path.
+
+Claude:
+1. Write the failing end-to-end test: parse the fixture and compare every file against the
+   manifest, both ways, so a missing file and an invented file both fail.
+2. Write failing tests for: an MFT that is itself in several pieces; a parent folder that no
+   longer exists; a parent reference that is out of date; folders that form a loop; a file
+   with several names, listed with all its names but counted once in the total.
+3. Stop and hand over, as in Stage 3.
+
+Charlie: make the tests pass. Files whose parent is missing are kept under a clearly named
+"unknown location" group and never dropped silently. Records that cannot be read are counted
+and returned with the result, so a later screen can say "12 records could not be read".
+
+Claude, afterwards: add examples/list.rs, which prints the files in an image as
+tab-separated text, for checking by eye.
+
+Verify: cargo test, with the manifest matched exactly (no tolerance); total size on disk
+equals the manifest total with hard links counted once; no todo!() left and the Stage 3 lint
+exception removed; the wasm32 build still passes.
+```
+
+## Stage 5 Report
+
+_Pending._
+
+---
+
+# Stage 6 — Broken and Hostile Input
+
+```
+A disk can be damaged, and a disk image can be malicious. The parser must return an error or
+a partial result, and never crash, hang or use unbounded memory.
+
+1. Add cargo-fuzz targets for a single record, a run list and a whole small volume, seeded
+   from the fixtures. Run them in CI on Linux: a short run on every push and a longer one on
+   a weekly schedule.
+2. Add deterministic tests that cut the fixture short at many points and flip bytes across
+   the boot sector and records. Keep them fast enough to run on every push.
+3. Put explicit limits on every size and count that is read from disk before memory is
+   reserved for it.
+4. When the fuzzer finds a bug in Charlie's parser, save the input as a regression test and
+   describe the cause. Charlie makes the fix.
+
+Verify: cargo test; each fuzz target runs for at least 15 minutes with no crash (run the
+targets at the same time if the machine has the cores to spare); report the number of inputs
+tried, every bug found, and the test that now covers it.
+```
+
+## Stage 6 Report
+
+_Pending._
+
+---
+
+# Stage 7 — Coherence + Verify
+
+```
+Check that the parser, the documents and the claims agree with each other.
+
+1. Run the full check set from a fresh clone, not from the working folder.
+2. Read README, LIMITS, DEPENDENCIES and docs/ntfs-notes.md against the code. Remove any
+   claim the tests do not prove. Add the accuracy result, and the one command that repeats it.
+3. Walk through it as a stranger: clone, run the tests, run the list example on the fixture,
+   and note anything confusing or missing.
+4. Measure how long the parser takes on the largest fixture and how much memory it uses.
+   Record the numbers as a starting point for V2. Do not publish them as drive-scan speeds.
+5. Update NOW.md: move the parser into the working list, record open problems, and point to
+   V2 (command line, admin helper, "arrived" and "may have grown", first release).
+
+Verify: cargo fmt --check; cargo clippy --all-targets -- -D warnings; cargo test; the wasm32
+build; cargo deny check; all CI jobs green. Report anything that was skipped and why.
+```
+
+## Stage 7 Report
+
+_Pending._
+
+---
+
+# After These Stages
+- There is a tested NTFS parser with no dependencies, graded against Windows' own answers, that runs on an image, on a drive or in a browser.
+- **V2 — command line and first release:** a small read-only admin helper, `whatfilled C: --since 7d`, files that **arrived** kept separate from files that **may have grown**, a comparison with WinDirStat, and unsigned binaries with checksums and build attestations.
+- **V3 — window, demo and launch:** Tauri treemap with a time slider, the same parser compiled to WebAssembly for the portfolio demo, and a winget submission.
+- Still deferred on purpose (see `PLAN.md`): the USN journal, the backup checker, code signing, and any feature that changes files.
