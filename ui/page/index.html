@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WhatFilled</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="page.css">
+<script src="start.js" type="module"></script>
+</head>
+<body>
+<header>
+<h1>WhatFilled</h1>
+<p id="status" role="status"></p>
+</header>
+<p id="error" role="alert" hidden></p>
+
+<main id="drive" hidden>
+<p id="spoken" role="status" class="spoken"></p>
+
+<div class="top">
+<div>
+<h2 id="answer"></h2>
+<p class="quiet"><span id="files"></span><span id="also"></span></p>
+</div>
+<div id="lengths" role="group" aria-label="Length of the period">
+<button type="button" value="24">24 hours</button>
+<button type="button" value="168">7 days</button>
+<button type="button" value="720">30 days</button>
+</div>
+</div>
+
+<section aria-label="Map">
+<div class="over">
+<nav aria-label="Folder on the map"><ol id="trail"></ol></nav>
+<p class="keys"><span class="key new"></span>Arrived <span class="key old"></span>May have grown</p>
+</div>
+<div id="map" tabindex="0" role="application" aria-label="Map of the drive. The lists below have the same answer." aria-describedby="help"><div id="blocks"></div><div id="mark" hidden></div></div>
+<p id="help" class="spoken">Click a folder to go into it, or a file to see its path, size and dates. With the keyboard: arrow keys, Enter to go in, Escape to go back out.</p>
+<div id="details" role="status"></div>
+</section>
+
+<section aria-label="Period">
+<div class="slider">
+<div id="bars" aria-hidden="true"></div>
+<div id="chosen"></div>
+<input id="from" type="range" min="0" step="1" aria-label="Start of the period">
+<input id="until" type="range" min="0" step="1" aria-label="End of the period">
+</div>
+<div id="axis" aria-hidden="true"></div>
+<div class="under">
+<p class="quiet"><span id="earlier"></span>Files that were deleted since are missing here, so old days look smaller than they were.</p>
+<label>Show <select id="span">
+<option value="90">90 days</option>
+<option value="365">1 year</option>
+<option value="1826">5 years</option>
+</select></label>
+</div>
+</section>
+
+<div id="lists">
+<section>
+<h3><span class="key new"></span>Arrived</h3>
+<p id="arrived-total"></p>
+<ul id="arrived"></ul>
+<button type="button" hidden></button>
+<p class="quiet">Arrived is not the same as "the drive grew by this much". What was deleted or replaced is not subtracted.</p>
+</section>
+<section>
+<h3><span class="key old"></span>May have grown</h3>
+<p id="grown-total"></p>
+<ul id="grown"></ul>
+<button type="button" hidden></button>
+<p class="quiet">These are full sizes and last changes. How much a file grew can't be measured.</p>
+<p class="quiet" id="past" hidden>Windows keeps only the last change of a file. Files that changed again after this period are missing here.</p>
+</section>
+</div>
+
+<section id="gaps" hidden>
+<h3>Not complete</h3>
+<ul id="gap-list"></ul>
+</section>
+
+<p class="quiet" id="size"></p>
+</main>
+</body>
+</html>

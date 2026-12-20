@@ -12,6 +12,7 @@ cargo-fuzz = true
 [dependencies]
 flate2 = "1"
 libfuzzer-sys = "0.4"
+whatfilled-made-up = { path = "../../made-up" }
 whatfilled-ntfs = { path = ".." }
 
 [workspace]

@@ -1,0 +1,21 @@
+# The window and the demo, apart from the main workspace: what Tauri brings along stays out of the
+# command, the helper and the parser. See DEPENDENCIES.md.
+[workspace]
+resolver = "3"
+members = ["app", "bridge", "demo"]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+repository = "https://github.com/charlieramus/whatfilled"
+publish = false
+
+# For the demo: small, because everybody who opens it has to download it.
+[profile.demo]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"

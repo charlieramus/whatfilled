@@ -3,7 +3,7 @@
 mod common;
 
 use common::Fixture;
-use common::build::{boot_sector, put};
+use whatfilled_made_up::build::{boot_sector, put};
 use whatfilled_ntfs::{BootSector, Error, ReadAt};
 
 fn bad_value(bytes: &[u8]) -> bool {

@@ -4,11 +4,11 @@
 mod common;
 
 use common::Fixture;
-use common::build::*;
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::io;
 use std::time::{Duration, Instant};
+use whatfilled_made_up::build::*;
 use whatfilled_ntfs::{Entry, Error, Listing, ReadAt, UNKNOWN_LOCATION, Volume};
 
 const ROOT: u64 = 5;

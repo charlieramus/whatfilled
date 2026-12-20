@@ -7,6 +7,7 @@ const MB: u64 = 1024 * 1024;
 /// The period in most tests.
 const PERIOD: Period = Period {
     from: 1000,
+    until: 2000,
     now: 2000,
 };
 
@@ -361,4 +362,85 @@ fn what_may_have_grown() {
     // Large folders do not exist, but a damaged drive can say so.
     drive.0.entries[two].is_directory = true;
     assert_eq!(may_have_grown(&drive.0, PERIOD).files, [one]);
+}
+
+#[test]
+fn a_period_in_the_past_has_an_end() {
+    let past = Period {
+        from: 1000,
+        until: 1200,
+        now: 2000,
+    };
+    let mut drive = Drive::new();
+    let first = drive.file("at its start", 0, 1000, 1);
+    let last = drive.file("at its end", 0, 1200, 2);
+    drive.file("after it", 0, 1201, 4);
+    drive.file("in the future", 0, 2001, 8);
+    let result = arrived(&drive.0, past);
+    assert_eq!(result.files, [last, first]);
+    assert_eq!(result.total, Sum { files: 2, bytes: 3 });
+    assert_eq!(result.in_future, Sum { files: 1, bytes: 8 });
+
+    let mut drive = Drive::new();
+    let changed = drive.file("changed in it", 0, 1, LARGE);
+    let again = drive.file("maybe in it, but surely later", 0, 1, LARGE);
+    let wrong = drive.file("in the future", 0, 1, LARGE);
+    for (at, modified) in [(changed, 1200), (again, 1201), (wrong, 2001)] {
+        drive.0.entries[at].modified = modified;
+    }
+    let result = may_have_grown(&drive.0, past);
+    assert_eq!(result.files, [changed]);
+    assert_eq!(result.in_future, 1);
+
+    // An end after now changes nothing.
+    let long = Period {
+        until: u64::MAX,
+        ..PERIOD
+    };
+    let mut drive = Drive::new();
+    drive.file("later than now", 0, 2001, 1);
+    assert_eq!(arrived(&drive.0, long).total, Sum::default());
+}
+
+#[test]
+fn sorted_by_date_gives_the_same_answers() {
+    // Few dates and sizes, so that many are equal.
+    let mut drive = Drive::new();
+    let mut number = 1_u64;
+    let mut random = |below: u64| {
+        number = number
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1);
+        (number >> 33) % below
+    };
+    let mut folders = vec![0];
+    for at in 0..2000 {
+        let parent = folders[random(folders.len() as u64) as usize];
+        if at % 20 == 0 {
+            folders.push(drive.folder(&format!("folder {at}"), parent));
+            continue;
+        }
+        let size = if random(5) == 0 {
+            LARGE
+        } else {
+            random(4) * MB
+        };
+        let file = drive.file(&format!("file {at}"), parent, random(30), size);
+        drive.0.entries[file].modified = random(30);
+    }
+    drive.0.unreadable.push((70, Error::BadRecord("damaged")));
+    let sorted = ByDate::new(&drive.0);
+    for from in 0..30 {
+        for until in [0, 5, from, 25, 29, u64::MAX] {
+            for now in [0, 20, 25, u64::MAX] {
+                let period = Period { from, until, now };
+                let (one, other) = (arrived(&drive.0, period), sorted.arrived(&drive.0, period));
+                assert_eq!(format!("{one:?}"), format!("{other:?}"), "{period:?}");
+                assert_eq!(sorted.total(period), one.total, "{period:?}");
+                let one = may_have_grown(&drive.0, period);
+                let other = sorted.may_have_grown(&drive.0, period);
+                assert_eq!(format!("{one:?}"), format!("{other:?}"), "{period:?}");
+            }
+        }
+    }
 }

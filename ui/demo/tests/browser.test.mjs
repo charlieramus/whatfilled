@@ -1,0 +1,173 @@
+// Opens the demo in real browsers, as GitHub Pages serves it: in a folder with the repo's name.
+// Build it first, with build.mjs. Needs a WebDriver program, such as geckodriver or chromedriver:
+//
+//     DRIVERS="path/to/geckodriver path/to/chromedriver" node --test ui/demo/tests/browser.test.mjs
+//
+// FIREFOX is the path of Firefox, if geckodriver doesn't find it.
+
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { extname } from "node:path";
+import { after, before, test } from "node:test";
+
+const TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css",
+  ".svg": "image/svg+xml",
+  ".wasm": "application/wasm",
+  ".webp": "image/webp",
+};
+const DEMO = "/whatfilled/";
+// As in docs/demo.md.
+const FRAME = /<iframe[^>]*>/.exec(readFileSync(new URL("../../../docs/demo.md", import.meta.url)))[0];
+
+/** Every path that was asked for. */
+let asked = [];
+/** As if the browser could not run the WebAssembly. */
+let isBroken = false;
+const server = createServer((request, response) => {
+  const { pathname, searchParams } = new URL(request.url, "http://localhost");
+  asked.push(pathname);
+  if (pathname === "/embed") {
+    const frame = FRAME.replace(/src="[^"]*"/, `src="${DEMO}"`);
+    return response.writeHead(200, { "content-type": TYPES[".html"] }).end(`${frame}</iframe>`);
+  }
+  const name = pathname === DEMO ? "index.html" : pathname.slice(DEMO.length);
+  try {
+    if (!pathname.startsWith(DEMO) || name.includes("..")) throw new Error("not in the demo");
+    let body = readFileSync(new URL(`../../target/demo/${name}`, import.meta.url));
+    if (isBroken && name === "whatfilled_demo.js") body = "export default () => { throw new Error() }";
+    if (searchParams.has("noscript")) body = String(body).replace(/<script.*<\/script>/g, "");
+    // GitHub Pages sends this too.
+    const headers = { "content-type": TYPES[extname(name)], "access-control-allow-origin": "*" };
+    response.writeHead(200, { ...headers, "cache-control": "no-store" }).end(body);
+  } catch {
+    response.writeHead(404).end();
+  }
+});
+before(() => new Promise((done) => server.listen(0, "127.0.0.1", done)));
+after(() => server.close());
+
+const sleep = (time) => new Promise((done) => setTimeout(done, time));
+
+async function browser(path) {
+  const port = 20_000 + Math.floor(Math.random() * 20_000);
+  const driver = spawn(path, [`--port=${port}`], { stdio: "ignore" });
+  const call = async (method, url, body) => {
+    const headers = { "content-type": "application/json" };
+    const options = { method, headers, body: body && JSON.stringify(body) };
+    const answer = await fetch(`http://127.0.0.1:${port}${url}`, options);
+    const { value } = await answer.json();
+    if (!answer.ok) throw new Error(`${url}: ${value.message}`);
+    return value;
+  };
+  for (let tries = 0; tries < 50; tries += 1) {
+    if (await call("GET", "/status").catch(() => null)) break;
+    await sleep(100);
+  }
+  const firefox = { args: ["-headless"], ...(process.env.FIREFOX && { binary: process.env.FIREFOX }) };
+  const isFirefox = /gecko/.test(path);
+  const options = isFirefox
+    ? { "moz:firefoxOptions": firefox }
+    : { "goog:chromeOptions": { args: ["--headless=new"] } };
+  const wanted = { capabilities: { alwaysMatch: options } };
+  const made = await call("POST", "/session", wanted).catch((error) => {
+    driver.kill();
+    throw error;
+  });
+  const session = `/session/${made.sessionId}`;
+  const run = (script) => call("POST", `${session}/execute/sync`, { script, args: [] });
+  return {
+    name: `${made.capabilities.browserName} ${made.capabilities.browserVersion}`,
+    run,
+    open: (path) => {
+      const url = `http://127.0.0.1:${server.address().port}${path}`;
+      return call("POST", `${session}/url`, { url });
+    },
+    frame: () => call("POST", `${session}/frame`, { id: 0 }),
+    wait: async (condition) => {
+      for (let tries = 0; tries < 100; tries += 1) {
+        if (await run(`return Boolean(${condition})`)) return;
+        await sleep(100);
+      }
+      const text = await run("return document.body.innerText");
+      assert.fail(`${condition} did not happen. The page says:\n${text}`);
+    },
+    close: async () => {
+      await call("DELETE", session).catch(() => {});
+      driver.kill();
+    },
+  };
+}
+
+const READY = `document.querySelector("#grown li")`;
+
+for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
+  test(driver, async (t) => {
+    const page = await browser(driver);
+    t.diagnostic(page.name);
+    try {
+      await t.test("shows the two answers", async () => {
+        asked = [];
+        await page.open(DEMO);
+        await page.wait(READY);
+        const text = await page.run("return document.body.innerText");
+        assert.match(text, /This disk is made up/);
+        assert.match(text, /\d+\.\d GB arrived in the last 7 days/);
+        assert.match(text, /C:\\Games\\Tidewick Hollow/);
+        assert.match(text, /C:\\VMs\\workshop\.vhdx/);
+        assert.equal(await page.run(`return document.getElementById("fallback").hidden`), true);
+        assert.equal(await page.run(`return document.getElementById("error").hidden`), true);
+        const loaded = await page.run(
+          `return performance.getEntriesByType("resource").map((entry) => new URL(entry.name).origin)
+            .filter((origin) => origin !== location.origin)`,
+        );
+        assert.deepEqual(loaded, []);
+        // Nothing next to its own folder.
+        const outside = asked.filter((path) => !path.startsWith(DEMO) && path !== "/favicon.ico");
+        assert.deepEqual(outside, []);
+      });
+
+      await t.test("the slider and the map work", async () => {
+        const answer = await page.run(`return document.getElementById("answer").textContent`);
+        await page.run(`const from = document.getElementById("from"); from.value = 10;
+          from.dispatchEvent(new Event("input", { bubbles: true }))`);
+        await page.wait(`document.getElementById("answer").textContent !== ${JSON.stringify(answer)}`);
+        // A click on a folder goes into it, and one on a file only chooses it.
+        await page.run(`document.querySelector(".block.open").click()`);
+        await page.wait(`document.querySelector("#trail button")`);
+        const folder = await page.run(`return document.querySelector("#trail [aria-current]").textContent`);
+        await page.wait(`document.querySelector("#details .title")?.textContent.endsWith(${JSON.stringify(folder)})`);
+        await page.run(`document.querySelector(".block:not(.folder)").click()`);
+        await page.wait(`!document.getElementById("mark").hidden`);
+        assert.equal(await page.run(`return document.querySelectorAll("#trail li").length`), 2);
+      });
+
+      await t.test("inside another page", async () => {
+        await page.open("/embed");
+        await page.frame();
+        await page.wait(READY);
+      });
+
+      await t.test("a picture if it can't run", async () => {
+        for (const [address, text] of [
+          [DEMO, "does not work in this browser"],
+          [`${DEMO}?noscript`, "needs JavaScript"],
+        ]) {
+          isBroken = address === DEMO;
+          await page.open(address);
+          await page.wait(`document.getElementById("why").textContent.includes("${text}")`);
+          await page.wait(`document.querySelector("#fallback img").naturalWidth > 0`);
+          assert.equal(await page.run(`return document.getElementById("drive").hidden`), true);
+          assert.equal(await page.run(`return document.getElementById("fallback").hidden`), false);
+          isBroken = false;
+        }
+      });
+    } finally {
+      await page.close();
+    }
+  });
+}

@@ -1,0 +1,42 @@
+# For the window and the demo. The main workspace has stricter rules in its own deny.toml.
+
+[graph]
+# The window and the demo.
+targets = ["x86_64-pc-windows-msvc", "wasm32-unknown-unknown"]
+
+[advisories]
+version = 2
+
+[licenses]
+version = 2
+# Where a crate gives a choice, MIT is enough. The others are for crates that give none.
+allow = [
+    "MIT",
+    "Apache-2.0",  # tao, the window of Tauri, and a part of dpi
+    "Unicode-3.0", # Tables of characters, for web addresses (icu_* and what they use)
+    "Zlib",        # foldhash
+]
+# MPL-2.0 asks us to say where the source of these files is. One by one, so that a new one is noticed.
+exceptions = [
+    { allow = ["MPL-2.0"], crate = "cssparser" },
+    { allow = ["MPL-2.0"], crate = "cssparser-macros" },
+    { allow = ["MPL-2.0"], crate = "dtoa-short" },
+    { allow = ["MPL-2.0"], crate = "option-ext" },
+    { allow = ["MPL-2.0"], crate = "selectors" },
+]
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+# Tauri brings two versions of these. The older one of each is listed.
+skip = [
+    { crate = "getrandom@0.3.4", reason = "Tauri itself still uses it" },
+    { crate = "miniz_oxide@0.8.9", reason = "Only while building, to read the icon" },
+    { crate = "syn@2.0.119", reason = "Only while building" },
+    { crate = "windows-link@0.2.1", reason = "Tauri's calls to Windows are older than ours" },
+    { crate = "windows-sys@0.61.2", reason = "Tauri's calls to Windows are older than ours" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

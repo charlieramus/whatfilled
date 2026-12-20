@@ -21,10 +21,14 @@
     clippy::unreachable
 )]
 
+mod by_date;
 mod places;
+
+use std::cmp::Reverse;
 
 use whatfilled_ntfs::{Entry, Listing};
 
+pub use by_date::{ByDate, Dated};
 pub use places::{Place, Where};
 
 /// Files smaller than this on disk are never said to have grown: 100 MB, as Windows counts.
@@ -34,13 +38,20 @@ pub const LARGE: u64 = 100 * 1024 * 1024;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Period {
     pub from: u64,
-    /// When the list was finished. Later dates must be wrong.
+    pub until: u64,
+    /// When the list was finished. Later dates must be wrong, and are in no period.
     pub now: u64,
 }
 
 impl Period {
+    /// The period that goes on until now.
+    pub fn since(from: u64, now: u64) -> Period {
+        let until = now;
+        Period { from, until, now }
+    }
+
     fn contains(&self, date: u64) -> bool {
-        (self.from..=self.now).contains(&date)
+        (self.from..=self.until.min(self.now)).contains(&date)
     }
 }
 
@@ -52,7 +63,8 @@ pub struct Sum {
 }
 
 impl Sum {
-    fn add(&mut self, bytes: u64) {
+    /// Counts one more file. A sum that is too large for a number stays at the largest one.
+    pub fn add(&mut self, bytes: u64) {
         self.files += 1;
         self.bytes = self.bytes.saturating_add(bytes);
     }
@@ -96,30 +108,57 @@ pub fn arrived_on(file: &Entry) -> u64 {
 }
 
 /// Finds what appeared in the period, and where it is.
+///
+/// This looks at every file. For many periods of one list, [`ByDate`] is faster.
 pub fn arrived(listing: &Listing, period: Period) -> Arrived {
-    let mut result = Arrived {
-        unreadable: listing.unreadable.len(),
-        ..Arrived::default()
-    };
+    let mut found = Vec::new();
+    let mut in_future = Sum::default();
     for (at, file) in files(listing) {
         let date = arrived_on(file);
         if period.contains(date) {
-            result.total.add(file.on_disk);
-            result.files.push(at);
+            found.push(at);
         } else if date > period.now {
-            result.in_future.add(file.on_disk);
+            in_future.add(file.on_disk);
         }
     }
-    largest_first(listing, &mut result.files);
-    result.places = places::places(listing, &result.files, result.total.bytes);
-    result
+    describe(listing, found, in_future)
+}
+
+/// The answer, when it is known which files arrived.
+fn describe(listing: &Listing, mut files: Vec<usize>, in_future: Sum) -> Arrived {
+    files.sort_unstable(); // Going through the list in its own order is much faster.
+    let mut total = Sum::default();
+    for file in files.iter().filter_map(|&at| listing.entries.get(at)) {
+        total.add(file.on_disk);
+    }
+    let places = places::places(listing, &files, total.bytes);
+    largest_first(listing, &mut files);
+    Arrived {
+        total,
+        places,
+        files,
+        in_future,
+        unreadable: listing.unreadable.len(),
+    }
 }
 
 /// Finds the files of at least [`LARGE`] that appeared before the period and changed in it.
+///
+/// A file only has the date of its **last** change. For a period in the past, files that changed in
+/// it and again later are missing here, and nothing on the drive shows which ones those are.
 pub fn may_have_grown(listing: &Listing, period: Period) -> Grown {
+    grown_among(listing, large(listing), period)
+}
+
+fn grown_among(listing: &Listing, large: impl Iterator<Item = usize>, period: Period) -> Grown {
     let mut result = Grown::default();
-    let large = files(listing).filter(|(_, file)| file.on_disk >= LARGE);
-    for (at, file) in large.filter(|(_, file)| arrived_on(file) < period.from) {
+    for at in large {
+        let Some(file) = listing.entries.get(at) else {
+            continue;
+        };
+        if arrived_on(file) >= period.from {
+            continue;
+        }
         if period.contains(file.modified) {
             result.files.push(at);
         } else if file.modified > period.now {
@@ -130,12 +169,22 @@ pub fn may_have_grown(listing: &Listing, period: Period) -> Grown {
     result
 }
 
+/// The files that are large enough to be said to have grown.
+fn large(listing: &Listing) -> impl Iterator<Item = usize> {
+    let large = files(listing).filter(|(_, file)| file.on_disk >= LARGE);
+    large.map(|(at, _)| at)
+}
+
 fn files(listing: &Listing) -> impl Iterator<Item = (usize, &Entry)> {
     let entries = listing.entries.iter().enumerate();
     entries.filter(|(_, entry)| !entry.is_directory)
 }
 
 fn largest_first(listing: &Listing, files: &mut [usize]) {
-    let size = |at: &usize| listing.entries.get(*at).map_or(0, |file| file.on_disk);
-    files.sort_by_key(|at| std::cmp::Reverse(size(at))); // Equal sizes stay in order.
+    let size = |at: usize| listing.entries.get(at).map_or(0, |file| file.on_disk);
+    let mut sizes: Vec<_> = files.iter().map(|&at| (Reverse(size(at)), at)).collect();
+    sizes.sort_unstable();
+    for (file, (_, at)) in files.iter_mut().zip(sizes) {
+        *file = at;
+    }
 }

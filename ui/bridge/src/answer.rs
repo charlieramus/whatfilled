@@ -1,0 +1,276 @@
+//! The answers, in the form that the page gets them.
+
+use serde::Serialize;
+use whatfilled_arrivals::{Period, Sum, Where, arrived_on};
+use whatfilled_view::{Details, Item, Kind, Layout, Rect, View};
+
+use crate::{Place, to_milliseconds};
+
+/// The most places and files in each list. Nobody reads more, and there can be millions.
+const LONGEST_LIST: usize = 100;
+/// Only blocks of at least this size, in pixels, have room for a name.
+const ROOM_FOR_NAME: (f64, f64) = (32.0, 12.0);
+
+#[derive(Serialize)]
+pub struct Amount {
+    files: u64,
+    bytes: u64,
+}
+
+impl From<Sum> for Amount {
+    fn from(sum: Sum) -> Amount {
+        Amount {
+            files: sum.files,
+            bytes: sum.bytes,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct Drive {
+    letter: char,
+    now: i64,
+    total: Amount,
+    /// When the first file arrived. `None` if there are no files.
+    first: Option<i64>,
+    /// Records that could not be read. Their files are missing.
+    unreadable: usize,
+}
+
+pub fn drive(view: &View, letter: char, now: u64) -> Drive {
+    let files = view
+        .listing()
+        .entries
+        .iter()
+        .filter(|entry| !entry.is_directory);
+    let total = view.details(Item::Drive).map(|details| details.sum);
+    Drive {
+        letter,
+        now: to_milliseconds(now),
+        total: total.unwrap_or_default().into(),
+        first: files.map(arrived_on).min().map(to_milliseconds),
+        unreadable: view.listing().unreadable.len(),
+    }
+}
+
+#[derive(Serialize)]
+pub struct Timeline {
+    earlier: Amount,
+    days: Vec<Amount>,
+}
+
+pub fn timeline(view: &View, days: &[u64], now: u64) -> Timeline {
+    let timeline = view.timeline(days, now);
+    Timeline {
+        earlier: timeline.earlier.into(),
+        days: timeline.days.into_iter().map(Amount::from).collect(),
+    }
+}
+
+#[derive(Serialize)]
+pub struct Map<'a> {
+    /// For questions about the light of this map.
+    map: u32,
+    blocks: Vec<Block<'a>>,
+}
+
+#[derive(Serialize)]
+struct Block<'a> {
+    /// `None` for many small files and folders together.
+    item: Option<Place>,
+    is_folder: bool,
+    /// Left out if there is no room for it, and for what has no name.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    name: Option<&'a str>,
+    /// The folder's number in this list.
+    inside: Option<usize>,
+    /// Left, top, width and height, in pixels.
+    rect: [f64; 4],
+    #[serde(flatten)]
+    sum: Amount,
+}
+
+pub fn map<'a>(view: &'a View, layout: &Layout, number: u32) -> Map<'a> {
+    let blocks = layout.blocks.iter().map(|block| {
+        let item = match block.kind {
+            Kind::File(at) => Some(Item::At(at)),
+            Kind::Folder(item) => Some(item),
+            Kind::Small => None,
+        };
+        let Rect {
+            x,
+            y,
+            width,
+            height,
+        } = block.rect;
+        let has_room = width >= ROOM_FOR_NAME.0 && height >= ROOM_FOR_NAME.1;
+        Block {
+            item: item.map(Place::from),
+            is_folder: matches!(block.kind, Kind::Folder(_)),
+            name: item.filter(|_| has_room).and_then(|item| name(view, item)),
+            inside: block.inside,
+            // More digits can't be seen, and would double the size of the answer.
+            rect: [x, y, width, height].map(|side| (side * 100.0).round() / 100.0),
+            sum: block.sum.into(),
+        }
+    });
+    Map {
+        map: number,
+        blocks: blocks.collect(),
+    }
+}
+
+fn name(view: &View, item: Item) -> Option<&str> {
+    let Item::At(at) = item else { return None };
+    let entry = view.listing().entries.get(at)?;
+    entry.names.first().map(|name| &*name.text)
+}
+
+#[derive(Serialize)]
+pub struct Light {
+    /// On the whole drive, also if the map shows only a part of it.
+    total: Amount,
+    /// In what the map shows.
+    here: Amount,
+    /// The bytes that arrived in each block, in the order of the map.
+    arrived: Vec<u64>,
+    /// The blocks with a large file that may have grown. How much can't be known.
+    may_have_grown: Vec<usize>,
+}
+
+pub fn light(view: &View, layout: &Layout, period: Period) -> Light {
+    let lights = view.light(layout, period);
+    let marked = lights
+        .iter()
+        .enumerate()
+        .filter(|(_, light)| light.may_have_grown);
+    Light {
+        total: view.total(period).into(),
+        here: lights
+            .first()
+            .map(|light| light.arrived)
+            .unwrap_or_default()
+            .into(),
+        arrived: lights.iter().map(|light| light.arrived.bytes).collect(),
+        may_have_grown: marked.map(|(at, _)| at).collect(),
+    }
+}
+
+/// The two answers. They are never added up.
+#[derive(Serialize)]
+pub struct Lists {
+    arrived: Arrived,
+    may_have_grown: Grown,
+    unreadable: usize,
+}
+
+#[derive(Serialize)]
+struct Arrived {
+    total: Amount,
+    places: Vec<ArrivedPlace>,
+    /// What is in places that are not in the list, and how many those are.
+    others: Amount,
+    other_places: usize,
+    in_future: Amount,
+}
+
+#[derive(Serialize)]
+struct ArrivedPlace {
+    /// `in`, `elsewhere` in that folder, `ntfs` or `unknown`.
+    kind: &'static str,
+    path: String,
+    #[serde(flatten)]
+    sum: Amount,
+    /// Most of it arrived between these two dates.
+    mostly: [i64; 2],
+}
+
+#[derive(Serialize)]
+struct Grown {
+    /// There is no total, because that would look like an amount of growth.
+    files: Vec<GrownFile>,
+    others: usize,
+    in_future: usize,
+}
+
+#[derive(Serialize)]
+struct GrownFile {
+    item: Place,
+    path: String,
+    /// The full size.
+    bytes: u64,
+    modified: i64,
+}
+
+pub fn lists(view: &View, period: Period) -> Lists {
+    let arrived = view.arrived(period);
+    let grown = view.may_have_grown(period);
+
+    let others = arrived.places.get(LONGEST_LIST..).unwrap_or_default();
+    let sum = others.iter().fold(Sum::default(), |sum, place| Sum {
+        files: sum.files.saturating_add(place.sum.files),
+        bytes: sum.bytes.saturating_add(place.sum.bytes),
+    });
+    let other_places = others.len();
+    let places = arrived.places.into_iter().take(LONGEST_LIST).map(|place| {
+        let (kind, path) = match place.location {
+            Where::In(path) => ("in", path),
+            Where::ElsewhereIn(path) => ("elsewhere", path),
+            Where::NtfsOwn => ("ntfs", String::new()),
+            Where::Unknown => ("unknown", String::new()),
+        };
+        ArrivedPlace {
+            kind,
+            path,
+            sum: place.sum.into(),
+            mostly: [place.mostly.0, place.mostly.1].map(to_milliseconds),
+        }
+    });
+    let files = grown.files.iter().take(LONGEST_LIST).filter_map(|&at| {
+        let file = view.listing().entries.get(at)?;
+        Some(GrownFile {
+            item: Place::At(at),
+            path: view.listing().paths(file).next().unwrap_or_default(),
+            bytes: file.on_disk,
+            modified: to_milliseconds(file.modified),
+        })
+    });
+    Lists {
+        arrived: Arrived {
+            total: arrived.total.into(),
+            places: places.collect(),
+            others: sum.into(),
+            other_places,
+            in_future: arrived.in_future.into(),
+        },
+        may_have_grown: Grown {
+            files: files.collect(),
+            others: grown.files.len().saturating_sub(LONGEST_LIST),
+            in_future: grown.in_future,
+        },
+        unreadable: arrived.unreadable,
+    }
+}
+
+#[derive(Serialize)]
+pub struct Info {
+    item: Place,
+    is_folder: bool,
+    /// One for each name of the file, without a drive letter.
+    paths: Vec<String>,
+    #[serde(flatten)]
+    sum: Amount,
+    arrived: Option<i64>,
+    modified: Option<i64>,
+}
+
+pub fn details(item: Item, details: Details) -> Info {
+    Info {
+        item: item.into(),
+        is_folder: details.is_folder,
+        paths: details.paths,
+        sum: details.sum.into(),
+        arrived: details.dates.map(|dates| to_milliseconds(dates.arrived)),
+        modified: details.dates.map(|dates| to_milliseconds(dates.modified)),
+    }
+}

@@ -3,6 +3,7 @@
 //! | Part | Contents |
 //! |---|---|
 //! | Start | `WHATFILL`, then the version of this format: 4 bytes |
+//! | How far it is | Any number of times: 1 byte, always 4, then how many records of the index are done, and how many there are: 8 bytes each. Always more than the time before |
 //! | Outcome | 1 byte: 0 = a list follows, 1 = no such drive, 2 = not NTFS, 3 = a reason follows, as a text |
 //! | Files | How many: 8 bytes. Then each file and folder |
 //! | Unreadable records | How many: 8 bytes. Then the number of each: 8 bytes, and the Windows error, or 0 if the record is damaged: 4 bytes |
@@ -16,18 +17,20 @@
 //! The reader does not trust any of it.
 
 use std::io::{self, ErrorKind, Read, Write};
+use std::ops::ControlFlow;
 use whatfilled_ntfs::{AlternateStream, Entry, Error, FileReference, Listing, Name};
 
-use crate::HelperError;
+use crate::{HelperError, Progress, Step};
 
 const MAGIC: &[u8; 8] = b"WHATFILL";
 /// Goes up with every change to the format.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 const LISTING: u8 = 0;
 const NO_SUCH_DRIVE: u8 = 1;
 const NOT_NTFS: u8 = 2;
 const OTHER: u8 = 3;
+const PROGRESS: u8 = 4;
 
 /// Stands for an unknown folder.
 const NO_PARENT: u64 = u64::MAX;
@@ -39,12 +42,24 @@ const RESERVE_FIRST: usize = 64 * 1024;
 const MAX_TEXT: usize = 255 * 3;
 /// Folders inside each other. Windows does not allow paths longer than this many characters.
 const MAX_DEPTH: usize = 32_767;
+/// How many files arrive between two reports to the user.
+const REPORT_EVERY: usize = 16 * 1024;
 
 /// # Errors
 /// If writing fails.
 pub fn write_start(to: &mut impl Write) -> io::Result<()> {
     to.write_all(MAGIC)?;
     to.write_all(&VERSION.to_le_bytes())
+}
+
+/// How many records of the index the helper has read.
+///
+/// # Errors
+/// If writing fails, which also means that nobody wants the list any more.
+pub fn write_progress(to: &mut impl Write, done: u64, total: u64) -> io::Result<()> {
+    to.write_all(&[PROGRESS])?;
+    write_u64(to, done)?;
+    write_u64(to, total)
 }
 
 /// # Errors
@@ -108,14 +123,19 @@ fn write_text(to: &mut impl Write, text: &str) -> io::Result<()> {
     to.write_all(text.as_bytes())
 }
 
-/// Reads everything that the helper sends about the drive with this letter.
+/// Reads everything that the helper sends about the drive with this letter. `watch` hears how far
+/// it is, and can stop it.
 ///
 /// In the result, the reason for an unreadable record is only [`Error::Io`] or a general
 /// [`Error::BadRecord`]. Going from any entry to its parent again and again always ends.
 ///
 /// # Errors
 /// If the helper sent one instead of a list, or if anything in the message makes no sense.
-pub fn read(from: &mut impl Read, letter: char) -> Result<Listing, HelperError> {
+pub fn read(
+    from: &mut impl Read,
+    letter: char,
+    mut watch: impl FnMut(Progress) -> ControlFlow<()>,
+) -> Result<Listing, HelperError> {
     if &read_array(from)? != MAGIC {
         return Err(HelperError::BadMessage("it does not start as it should"));
     }
@@ -123,22 +143,47 @@ pub fn read(from: &mut impl Read, letter: char) -> Result<Listing, HelperError> 
     if version != VERSION {
         return Err(HelperError::WrongVersion(version));
     }
-    match read_array(from)? {
-        [LISTING] => {}
-        [NO_SUCH_DRIVE] => return Err(HelperError::NoSuchDrive(letter)),
-        [NOT_NTFS] => return Err(HelperError::NotNtfs(letter)),
-        [OTHER] => return Err(HelperError::Unreadable(read_text(from)?.into())),
-        _ => return Err(HelperError::BadMessage("unknown outcome")),
+    let mut before = 0;
+    loop {
+        match read_array(from)? {
+            [PROGRESS] => {}
+            [LISTING] => break,
+            [NO_SUCH_DRIVE] => return Err(HelperError::NoSuchDrive(letter)),
+            [NOT_NTFS] => return Err(HelperError::NotNtfs(letter)),
+            [OTHER] => return Err(HelperError::Unreadable(read_text(from)?.into())),
+            _ => return Err(HelperError::BadMessage("unknown outcome")),
+        }
+        let (done, total) = (read_u64(from)?, read_u64(from)?);
+        // So this ends at some time, whatever arrives.
+        if done <= before || done > total || total > MAX_COUNT {
+            return Err(HelperError::BadMessage("it goes backwards or too far"));
+        }
+        before = done;
+        report(&mut watch, Step::Reading, done, total)?;
     }
     let listing = Listing {
-        entries: read_many(from, read_entry)?,
-        unreadable: read_many(from, read_unreadable)?,
+        entries: read_many(from, read_entry, |done, total| {
+            report(&mut watch, Step::Receiving, done as u64, total as u64)
+        })?,
+        unreadable: read_many(from, read_unreadable, |_, _| Ok(()))?,
     };
     if from.read(&mut [0])? != 0 {
         return Err(HelperError::BadMessage("there is more after the end"));
     }
     check_parents(&listing.entries)?;
     Ok(listing)
+}
+
+fn report(
+    watch: &mut impl FnMut(Progress) -> ControlFlow<()>,
+    step: Step,
+    done: u64,
+    total: u64,
+) -> Result<(), HelperError> {
+    match watch(Progress { step, done, total }) {
+        ControlFlow::Continue(()) => Ok(()),
+        ControlFlow::Break(()) => Err(HelperError::Cancelled),
+    }
 }
 
 fn read_entry(from: &mut impl Read) -> Result<Entry, HelperError> {
@@ -156,8 +201,8 @@ fn read_entry(from: &mut impl Read) -> Result<Entry, HelperError> {
         modified: read_u64(from)?,
         size: read_u64(from)?,
         on_disk: read_u64(from)?,
-        names: read_many(from, read_name)?.into(),
-        alternate_streams: read_many(from, read_stream)?.into(),
+        names: read_many(from, read_name, |_, _| Ok(()))?.into(),
+        alternate_streams: read_many(from, read_stream, |_, _| Ok(()))?.into(),
     })
 }
 
@@ -191,10 +236,12 @@ fn read_unreadable(from: &mut impl Read) -> Result<(u64, Error), HelperError> {
 }
 
 /// Reads how many there are, then each of them. Memory is only reserved for as many as have
-/// already arrived, so a count that is too large cannot take much.
+/// already arrived, so a count that is too large cannot take much. From time to time, `check` hears
+/// how many there are so far, and can end it.
 fn read_many<R: Read, T>(
     from: &mut R,
     read_one: fn(&mut R) -> Result<T, HelperError>,
+    mut check: impl FnMut(usize, usize) -> Result<(), HelperError>,
 ) -> Result<Vec<T>, HelperError> {
     let count = read_u64(from)?;
     let count = usize::try_from(count)
@@ -203,6 +250,9 @@ fn read_many<R: Read, T>(
         .ok_or(HelperError::BadMessage("a count is too large"))?;
     let mut all = Vec::new();
     while all.len() < count {
+        if all.len() % REPORT_EVERY == REPORT_EVERY - 1 {
+            check(all.len(), count)?;
+        }
         if all.len() == all.capacity() {
             let more = (count - all.len()).min(all.len().max(RESERVE_FIRST));
             all.try_reserve_exact(more)

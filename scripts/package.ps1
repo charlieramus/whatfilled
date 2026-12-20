@@ -1,6 +1,6 @@
 #Requires -Version 5.1
 <#
-Builds both programs and packs them for a release, into target\package:
+Builds the three programs and packs them for a release, into target\package:
 
     whatfilled-<tag>-windows-x64.zip
     SHA256SUMS.txt
@@ -22,6 +22,14 @@ function Invoke-Cargo([string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "cargo $($Arguments -join ' ') failed" }
 }
 
+# The packages that end up in these programs: without those that are only for tests or for building.
+function Get-Used([string[]]$Packages, $Metadata) {
+    $names = $Packages | ForEach-Object { '-p', $_ }
+    $tree = Invoke-Cargo (@('tree', '--locked', '--target', $target, '-e', 'normal,no-proc-macro', '--prefix', 'none', '--format', '{p}') + $names)
+    $used = $tree | Where-Object { $_ } | ForEach-Object { ($_ -split ' ')[0..1] -join ' ' } | Sort-Object -Unique
+    $Metadata.packages | Where-Object { $_.source -and $used -contains "$($_.name) v$($_.version)" }
+}
+
 $metadata = (Invoke-Cargo 'metadata', '--format-version', '1', '--locked', '--filter-platform', $target) | ConvertFrom-Json
 $command = $metadata.packages | Where-Object { $_.name -eq 'whatfilled-cli' }
 $version = "v$($command.version)"
@@ -39,11 +47,8 @@ Invoke-Cargo 'build', '--release', '--locked', '--target', $target, '-p', 'whatf
 Copy-Item "target\$target\release\whatfilled.exe", "target\$target\release\whatfilled-helper.exe", 'LICENSE', 'LIMITS.md' $files
 Rename-Item "$files\LICENSE" 'LICENSE.txt' # So that a double click opens it.
 
-# The licence of everything that ends up in the programs: our dependencies, without those that are
-# only for tests, and Rust's own library.
-$used = Invoke-Cargo 'tree', '--locked', '--target', $target, '-p', 'whatfilled-cli', '-p', 'whatfilled-helper', '-e', 'normal', '--prefix', 'none', '--format', '{p}'
-$used = $used | Where-Object { $_ } | ForEach-Object { ($_ -split ' ')[0] } | Sort-Object -Unique
-foreach ($package in $metadata.packages | Where-Object { $_.source -and $used -contains $_.name }) {
+# The licence of everything that ends up in the programs: our dependencies, and Rust's own library.
+foreach ($package in Get-Used 'whatfilled-cli', 'whatfilled-helper' $metadata) {
     $folder = Split-Path $package.manifest_path
     $licence = @(Get-ChildItem $folder -File | Where-Object { $_.Name -match '^licen[sc]e-mit' })
     if ($licence.Count -ne 1) { throw "No MIT licence found for $($package.name)." }
@@ -52,12 +57,39 @@ foreach ($package in $metadata.packages | Where-Object { $_.source -and $used -c
 $rust = (& rustc --print sysroot) + '\share\doc\rust\COPYRIGHT-library.html'
 Copy-Item $rust "$files\licences\rust-standard-library.html"
 
+# The window is built in its own workspace, so nothing of it can get into the other two programs.
+Push-Location ui
+$metadata = (Invoke-Cargo 'metadata', '--format-version', '1', '--locked', '--filter-platform', $target) | ConvertFrom-Json
+$window = $metadata.packages | Where-Object { $_.name -eq 'whatfilled-window' }
+if ("v$($window.version)" -ne $version) { throw "The window has version $($window.version), and the command $version." }
+Invoke-Cargo 'build', '--release', '--locked', '--target', $target, '-p', 'whatfilled-window'
+Copy-Item "target\$target\release\whatfilled-window.exe" $files
+[void](New-Item -ItemType Directory "$files\licences\window")
+foreach ($package in Get-Used 'whatfilled-window' $metadata) {
+    # The text that we found for a package that comes without one, or with somebody else's code.
+    $texts = @(Get-Item "$PSScriptRoot\licences\$($package.name).txt" -ErrorAction SilentlyContinue)
+    if (-not $texts) {
+        $texts = @(Get-ChildItem (Split-Path $package.manifest_path) -File | Where-Object { $_.Name -match '^(un)?licen[sc]e|^copy|^notice' })
+        # With a choice, MIT is enough.
+        $mit = @($texts | Where-Object { $_.Name -match '^licen[sc]e-mit' })
+        if ($mit -and $package.license -notmatch ' AND ') { $texts = $mit }
+    }
+    if (-not $texts) { throw "No licence found for $($package.name)." }
+    $name = "$($package.name)-$($package.version)"
+    # MPL-2.0 asks to say where the source is. The others don't mind.
+    $all = @("$name, $($package.license)", "Source: https://crates.io/crates/$($package.name)/$($package.version)")
+    $all += $texts | ForEach-Object { ''; [IO.File]::ReadAllText($_.FullName).Trim() }
+    [IO.File]::WriteAllText("$files\licences\window\$name.txt", ($all -join "`n") + "`n")
+}
+Pop-Location
+
 $zip = "whatfilled-$Tag-windows-x64.zip"
 Compress-Archive "$files\*" "$out\$zip"
 $hash = (Get-FileHash "$out\$zip" -Algorithm SHA256).Hash.ToLower()
 [IO.File]::WriteAllText("$out\SHA256SUMS.txt", "$hash  $zip`n")
 
-Get-ChildItem $files -Recurse -File | ForEach-Object { '{0,10:n0}  {1}' -f $_.Length, $_.FullName.Substring($files.Length + 1) }
+"$(@(Get-ChildItem "$files\licences\window").Count) licences for the window, not listed here:"
+Get-ChildItem $files -Recurse -File | Where-Object { $_.Directory.Name -ne 'window' } | ForEach-Object { '{0,10:n0}  {1}' -f $_.Length, $_.FullName.Substring($files.Length + 1) }
 '{0,10:n0}  {1}' -f (Get-Item "$out\$zip").Length, $zip
 "$hash  $zip"
 Remove-Item -Recurse $files

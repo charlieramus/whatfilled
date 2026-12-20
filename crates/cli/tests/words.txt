@@ -1,0 +1,47 @@
+# What the command and the page both write. Tests on both sides read this file:
+# crates/cli/src/text.rs, crates/cli/src/report.rs and ui/page-tests/page.test.mjs.
+
+# Bytes.
+size: 0 => 0 bytes
+size: 1 => 1 bytes
+size: 1023 => 1023 bytes
+size: 1024 => 1 KB
+size: 1536 => 2 KB
+size: 2560 => 2 KB
+size: 3584 => 4 KB
+size: 1342177280 => 1.2 GB
+size: 1449551462 => 1.3 GB
+size: 104857600 => 100 MB
+size: 1073217536 => 1.0 GB
+size: 1073741823 => 1.0 GB
+size: 42949672960 => 40.0 GB
+size: 1099081515008 => 1.0 TB
+size: 1125899906842624 => 1.0 PB
+
+files: 0 => 0 files
+files: 1 => 1 file
+files: 999 => 999 files
+files: 1000 => 1,000 files
+files: 1234567 => 1,234,567 files
+
+# Characters of a name, in hexadecimal.
+safe: 61 2E 62 => a.b
+safe: 3C 62 3E 26 => <b>&
+safe: 61 202E 62 => a�b
+safe: D A 9 0 7F 9B => ������
+safe: 61C 200E 200F => ���
+safe: 2028 2029 202A 2066 2069 FEFF => ������
+safe: 1F4C1 65E5 644 => 📁日ل
+
+# Year, month, day, hour, minute, then the year it is now, and 1 if the time is shown.
+date: 2026 12 1 9 5 2026 0 => Dec 1
+date: 2026 12 1 9 5 2026 1 => Dec 1 09:05
+date: 2026 1 31 23 59 2027 0 => Jan 31 2026
+date: 2026 6 10 0 0 2027 1 => Jun 10 2026 00:00
+
+sentence: Arrived is not the same as "the drive grew by this much". What was deleted or replaced is not subtracted.
+sentence: These are full sizes and last changes. How much a file grew can't be measured.
+sentence: 1 large file, there before and changed since
+sentence: 1 record of the drive's index could not be read. Their files are missing here.
+sentence: 1 file (1.0 GB) with a created date in the future, not counted.
+sentence: 1 large file with a modified date in the future, not shown.

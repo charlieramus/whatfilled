@@ -146,16 +146,23 @@ impl<R: ReadAt> Volume<R> {
 
     /// Calls `each` for every record in the table, in order. It reads about `chunk_size` bytes
     /// at a time, because reading records one by one is slow on a real drive.
+    ///
+    /// Before each of those reads, it asks `go_on` with the number of records that are done.
+    /// Returns whether it got to the end.
     pub(crate) fn each_record(
         &self,
         chunk_size: u64,
+        mut go_on: impl FnMut(u64) -> bool,
         mut each: impl FnMut(u64, Result<FileRecord, Error>),
-    ) {
+    ) -> bool {
         let record_size = self.boot.record_size_in_memory();
         let per_chunk = (chunk_size / u64::from(self.boot.record_size)).max(1);
         let mut buffer = Vec::new();
         let mut number = 0;
         while number < self.record_count {
+            if !go_on(number) {
+                return false;
+            }
             let count = per_chunk.min(self.record_count - number);
             let size = usize::try_from(count)
                 .unwrap_or(1)
@@ -174,6 +181,7 @@ impl<R: ReadAt> Volume<R> {
             }
             number += count;
         }
+        true
     }
 
     /// Reads everything about one file, including what continues in other records.

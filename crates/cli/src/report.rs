@@ -216,10 +216,7 @@ mod tests {
     }
 
     fn week() -> Period {
-        Period {
-            from: day(12),
-            now: day(19),
-        }
+        Period::since(day(12), day(19))
     }
 
     #[test]
@@ -250,6 +247,17 @@ NOT COMPLETE
   1 large file with a modified date in the future, not shown.
 "#;
         assert_eq!(report(&listing, 'C', week()), expected);
+
+        // The page has these sentences too, and checks the same list: ui/page-tests.
+        let on_one_line = expected.replace('\n', " ");
+        let words = include_str!("../tests/words.txt").lines();
+        let sentences: Vec<_> = words
+            .filter_map(|line| line.strip_prefix("sentence: "))
+            .collect();
+        assert_eq!(sentences.len(), 6);
+        for sentence in sentences {
+            assert!(on_one_line.contains(sentence), "{sentence}");
+        }
     }
 
     #[test]
@@ -290,10 +298,7 @@ MAY HAVE GROWN: no large files
     #[test]
     fn a_short_period_shows_the_time() {
         let listing = listing(&[("a", day(19) - HOUR, 0, GB)]);
-        let period = Period {
-            from: day(18),
-            now: day(19),
-        };
+        let period = Period::since(day(18), day(19));
         let text = report(&listing, 'C', period);
         assert!(text.contains(r"1.0 GB  Dec 19 11:00  C:\a"), "{text}");
     }

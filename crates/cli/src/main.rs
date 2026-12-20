@@ -18,13 +18,14 @@ mod arguments;
 mod report;
 mod text;
 
-use std::io::Write;
+use std::io::{IsTerminal, Write};
+use std::ops::ControlFlow;
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use arguments::{Command, Since};
 use whatfilled_arrivals::Period;
-use whatfilled_helper::{HelperError, read_drive};
+use whatfilled_helper::{Progress, Step, read_drive};
 
 const HELP: &str = "\
 Shows what arrived on a drive, and when.
@@ -37,8 +38,6 @@ Shows what arrived on a drive, and when.
 Windows asks for admin rights, because reading the drive's index needs them. WhatFilled only
 reads. It never changes, deletes or uploads anything.
 ";
-
-const ISSUES: &str = "https://github.com/charlieramus/whatfilled/issues";
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args_os()
@@ -63,20 +62,45 @@ fn main() -> ExitCode {
         );
         eprintln!("After that, a full drive can take a minute.\n");
     };
-    match read_drive(letter, before_prompt) {
+    let is_seen = std::io::stderr().is_terminal();
+    let mut shown = String::new();
+    let watch = |progress| {
+        let text = how_far(progress);
+        if is_seen && text != shown {
+            eprint!("\r{text:<WIDTH$}");
+            shown = text;
+        }
+        ControlFlow::Continue(())
+    };
+    let result = read_drive(letter, before_prompt, watch);
+    if !shown.is_empty() {
+        eprint!("\r{:WIDTH$}\r", ""); // The answer takes its place.
+    }
+    match result {
         Ok(listing) => {
             let now = now();
             let from = match since {
                 Since::Ago(time) => now.saturating_sub(time),
                 Since::Date(date) => date,
             };
-            print(&report::report(&listing, letter, Period { from, now }))
+            print(&report::report(&listing, letter, Period::since(from, now)))
         }
         Err(error) => {
-            eprintln!("{}", text::safe(&explain(&error, letter)));
+            eprintln!("{}", text::safe(&error.explain(letter)));
             ExitCode::FAILURE
         }
     }
+}
+
+/// Enough for everything that `how_far` writes.
+const WIDTH: usize = 30;
+
+fn how_far(Progress { step, done, total }: Progress) -> String {
+    let what = match step {
+        Step::Reading => "Reading the index",
+        Step::Receiving => "Receiving the list",
+    };
+    format!("{what}: {}%", done.saturating_mul(100) / total.max(1))
 }
 
 /// Fails quietly if nobody reads it, as with `whatfilled C: | more` when `more` is closed.
@@ -94,70 +118,15 @@ fn now() -> u64 {
     u64::try_from(since_1601.as_nanos() / 100).unwrap_or(u64::MAX)
 }
 
-/// What happened, and what to do next.
-fn explain(error: &HelperError, letter: char) -> String {
-    let (what, next) = match error {
-        HelperError::Declined => (
-            "Nothing was read, because the admin prompt was not accepted.".into(),
-            "Run the command again and choose Yes.".into(),
-        ),
-        HelperError::HelperMissing(_) => (
-            "whatfilled-helper.exe is missing.".into(),
-            "Put both programs from the zip in the same folder.".into(),
-        ),
-        HelperError::WrongVersion(_) => (
-            "The two programs are from different versions.".into(),
-            "Take both from the same zip.".into(),
-        ),
-        HelperError::NoSuchDrive(_) => (
-            format!("There is no drive {letter}: in this computer."),
-            "Explorer shows which ones there are.".into(),
-        ),
-        HelperError::NetworkDrive(_) => (
-            format!("{letter}: is a network drive."),
-            "Run WhatFilled on the computer that the drive is in.".into(),
-        ),
-        HelperError::NotNtfs(_) => (
-            format!("{letter}: is not an NTFS drive, so it has no index that WhatFilled can read."),
-            "Try another drive.".into(),
-        ),
-        HelperError::Unreadable(reason) => (
-            format!("{letter}: can't be read: {reason}."),
-            "Check that it opens in Explorer, then try again.".into(),
-        ),
-        other => (
-            format!("It did not work: {other}."),
-            format!("Try again. If it keeps happening, please report it: {ISSUES}"),
-        ),
-    };
-    format!("{what} {next}")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn every_error_is_one_line_that_says_what_to_do() {
-        let errors = [
-            HelperError::Declined,
-            HelperError::HelperMissing("x".into()),
-            HelperError::WrongVersion(2),
-            HelperError::NoSuchDrive('Q'),
-            HelperError::NetworkDrive('Q'),
-            HelperError::NotNtfs('Q'),
-            HelperError::Unreadable("a reason".into()),
-            HelperError::Stopped,
-            HelperError::NoAnswer,
-            HelperError::BadMessage("a reason"),
-            HelperError::Stranger,
-            HelperError::Windows(std::io::Error::from_raw_os_error(5)),
-        ];
-        let next = ["Run ", "Put ", "Take ", "Explorer ", "Try ", "Check "];
-        for error in errors {
-            let text = explain(&error, 'Q');
-            assert!(!text.contains('\n'), "{text}");
-            assert!(next.iter().any(|word| text.contains(word)), "{text}");
-        }
+    fn how_far_it_is_fits_in_its_place() {
+        let far = |step, done, total| how_far(Progress { step, done, total });
+        assert_eq!(far(Step::Reading, 1, 3), "Reading the index: 33%");
+        assert_eq!(far(Step::Receiving, 0, 0), "Receiving the list: 0%");
+        assert!(far(Step::Receiving, 9, 9).len() <= WIDTH);
     }
 }

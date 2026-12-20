@@ -6,6 +6,9 @@ The known ways WhatFilled's answer can be wrong.
   5 GB, then 5 GB arrived and the drive did not grow.
 - **Deleted files are not shown.** Past usage can't be fully rebuilt from what is on the
   drive now.
+- **Periods in the past are less complete.** What arrived then and was deleted since is missing, so old
+  days look smaller than they were. "May have grown" goes by the last change only: a file that
+  changed in that period and again later is not shown for it.
 - **A file can look older than it is.** Windows' own unzip, `robocopy`, and moving a file from
   another drive in Explorer set its created date back. NTFS keeps a second date with the name, and
   WhatFilled uses the later of the two, so these files still show up at the right time. But if such
@@ -24,4 +27,12 @@ The known ways WhatFilled's answer can be wrong.
 - **Recent changes to open files can be missing.** The answer comes from what is written on the
   disk. For some files that a program has open, such as logs and databases, Windows writes the
   modified date there later than it shows it.
+- **The window may contact Microsoft.** Our code makes no connections, and what was read from the drive
+  stays in the program. But the window shows its page with WebView2, a part of Windows, which by itself
+  asks Microsoft for settings and updates, and sometimes `substrate.office.com`, probably for the
+  profile of the Windows account. We switch that off, and then found no connections in our tests. The
+  switches are mostly undocumented, so an update of WebView2 can bring them back. The command
+  `whatfilled.exe` doesn't use WebView2.
+- **Wrong clocks.** Files with a date in the future are counted in no period. The answer says how many
+  there are.
 - **NTFS drives only.**

@@ -4,15 +4,11 @@
 //!
 //! They go to `corpus/<target>` beside this file, where cargo-fuzz looks for them.
 
-#[allow(dead_code)]
-#[path = "../tests/common/build.rs"]
-mod build;
-
-use build::*;
 use flate2::read::GzDecoder;
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::Path;
+use whatfilled_made_up::build::*;
 use whatfilled_ntfs::Volume;
 
 /// Records in the small volume: enough for NTFS's own files and most of the made-up ones.

@@ -1,0 +1,167 @@
+//! Works out everything that WhatFilled's page draws, so that the page itself only has to draw:
+//!
+//! - [`View::timeline`]: how much arrived on each day.
+//! - [`View::layout`]: the blocks of a treemap. They stay where they are while the period changes.
+//! - [`View::light`]: how much of each block arrived in a period.
+//! - [`View::details`]: more about one block.
+//!
+//! The two answers come from `whatfilled_arrivals` and are passed on unchanged. They stay apart here
+//! too: what may have grown is only ever a mark on a block, and never a size.
+//!
+//! All dates count 100 ns units since 1601, in UTC, as NTFS does.
+
+#![forbid(unsafe_code)]
+// What is on the drive and what the page asks are untrusted input, so library code must return
+// errors, not panic. Tests are exempt: see clippy.toml.
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::todo,
+    clippy::unimplemented,
+    clippy::unreachable
+)]
+
+mod layout;
+mod tree;
+
+use whatfilled_arrivals::{Arrived, ByDate, Grown, Period, Sum, arrived_on};
+use whatfilled_ntfs::Listing;
+
+pub use layout::{Block, Canvas, Kind, Layout, Light, Rect, SMALLEST};
+use tree::Tree;
+
+/// Something on the drive that can be asked about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Item {
+    /// The whole drive.
+    Drive,
+    /// Files that NTFS keeps for itself, such as `$MFT`. Windows hides them.
+    NtfsOwn,
+    /// Files whose folder could not be found.
+    Unknown,
+    /// A file or folder, by its position in [`Listing::entries`].
+    At(usize),
+}
+
+/// A list of files, prepared so that questions about it are answered quickly.
+#[derive(Debug)]
+pub struct View {
+    listing: Listing,
+    by_date: ByDate,
+    tree: Tree,
+}
+
+/// What arrived, day by day.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Timeline {
+    /// Before the first day.
+    pub earlier: Sum,
+    pub days: Vec<Sum>,
+}
+
+/// More about one [`Item`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Details {
+    /// Without a drive letter. A file with several names has one for each. Empty for the drive and
+    /// the two groups that are no real folders.
+    pub paths: Vec<String>,
+    pub is_folder: bool,
+    /// Space on the disk, with everything in it, and the number of files. A file itself is one.
+    pub sum: Sum,
+    /// `None` where there is no such date.
+    pub dates: Option<Dates>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Dates {
+    pub arrived: u64,
+    /// The last change. For a folder, that is when something was last added to it, removed from it
+    /// or renamed in it.
+    pub modified: u64,
+}
+
+impl View {
+    /// `listing` must be as the parser or the helper's reader makes it: no folder is inside itself.
+    pub fn new(listing: Listing) -> View {
+        View {
+            by_date: ByDate::new(&listing),
+            tree: Tree::new(&listing),
+            listing,
+        }
+    }
+
+    pub fn listing(&self) -> &Listing {
+        &self.listing
+    }
+
+    /// `days` holds the moment at which each day starts, in order. A day ends where the next one
+    /// starts, and the last one ends `now`.
+    pub fn timeline(&self, days: &[u64], now: u64) -> Timeline {
+        let between = |from, until| self.by_date.total(Period { from, until, now });
+        let before = |day: u64| day.checked_sub(1);
+        let ends = days.iter().skip(1).map(|&next| before(next));
+        let ends = ends.chain([Some(now)]);
+        Timeline {
+            earlier: match days.first() {
+                Some(&first) => before(first).map_or(Sum::default(), |until| between(0, until)),
+                None => between(0, now),
+            },
+            days: days
+                .iter()
+                .zip(ends)
+                .map(|(&from, until)| until.map_or(Sum::default(), |until| between(from, until)))
+                .collect(),
+        }
+    }
+
+    /// The blocks to draw for a folder and everything in it. `None` if this is not a folder.
+    pub fn layout(&self, folder: Item, canvas: Canvas) -> Option<Layout> {
+        Layout::new(&self.listing, &self.tree, folder, canvas)
+    }
+
+    /// What arrived in each block of `layout`, which must come from this view.
+    pub fn light(&self, layout: &Layout, period: Period) -> Vec<Light> {
+        let grown = self.may_have_grown(period);
+        layout.light(self.by_date.split(period), &grown.files)
+    }
+
+    /// The total of [`Self::arrived`] alone, which takes much less time.
+    pub fn total(&self, period: Period) -> Sum {
+        self.by_date.total(period)
+    }
+
+    /// What arrived, and where. For a long period on a large drive, this is too slow to be asked at
+    /// every step of a slider.
+    pub fn arrived(&self, period: Period) -> Arrived {
+        self.by_date.arrived(&self.listing, period)
+    }
+
+    pub fn may_have_grown(&self, period: Period) -> Grown {
+        self.by_date.may_have_grown(&self.listing, period)
+    }
+
+    /// `None` if there is no such item.
+    pub fn details(&self, item: Item) -> Option<Details> {
+        let sum = self.tree.sum(self.tree.node(item)?);
+        let Item::At(at) = item else {
+            return Some(Details {
+                paths: Vec::new(),
+                is_folder: true,
+                sum,
+                dates: None,
+            });
+        };
+        let entry = self.listing.entries.get(at)?;
+        Some(Details {
+            paths: self.listing.paths(entry).collect(),
+            is_folder: entry.is_directory,
+            sum,
+            dates: Some(Dates {
+                arrived: arrived_on(entry),
+                modified: entry.modified,
+            }),
+        })
+    }
+}

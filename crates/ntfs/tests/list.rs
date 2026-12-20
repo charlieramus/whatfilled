@@ -3,9 +3,9 @@
 mod common;
 
 use common::Fixture;
-use common::build::*;
 use std::collections::BTreeMap;
 use std::io;
+use whatfilled_made_up::build::*;
 use whatfilled_ntfs::{Entry, Error, Listing, ReadAt, UNKNOWN_LOCATION, Volume};
 
 const ROOT: u64 = 5;
@@ -374,4 +374,19 @@ fn one_bad_sector_costs_one_record() {
     assert_eq!(all_paths(&listing), ["after", "before"]);
     assert_eq!(listing.unreadable.len(), 1);
     assert!(matches!(listing.unreadable[0], (31, Error::Io(_))));
+}
+
+#[test]
+fn it_says_how_far_it_is_and_can_be_stopped() {
+    let image = large_image(5000, &[]);
+    let volume = Volume::open(image.as_slice()).unwrap();
+    let mut heard = Vec::new();
+    let whole = volume.list_while(|done, total| {
+        heard.push((done, total));
+        true
+    });
+    assert_eq!(whole.unwrap().entries, volume.list().entries);
+    let expected = [0, 1024, 2048, 3072, 4096].map(|done| (done, 5000));
+    assert_eq!(heard, expected);
+    assert!(volume.list_while(|done, _| done < 2048).is_none());
 }
