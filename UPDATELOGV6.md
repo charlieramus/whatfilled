@@ -1,0 +1,157 @@
+charlie
+
+# WhatFilled — v0.3.0 3/3: Copy the Answer, and Release
+# Work on one stage at a time. Do NOT combine stages.
+
+---
+
+## Context
+Read `NOW.md` first, then `PLAN.md`. V4 added labels and V5 the biggest day, both merged and not released. **The answer can't leave the window**: to ask a friend or a forum for help, people have to take a screenshot or type it. The command prints text (`crates/cli/src/report.rs`), and the page has the same answer from the `lists` question. `crates/cli/tests/words.txt` keeps the words of both the same. This log is 3 of the v0.3.0 set (V4 say what things are → V5 the biggest day → V6 copy as text, and the release).
+
+**Copy as text = the two answers for the chosen period, written as the command writes them, shown first and then put on the clipboard.**
+
+This log builds only that, and release `v0.3.0`. It does **not** build files to save, CSV or JSON, pictures, links to share, or anything that sends the answer somewhere. Saved scans are under "Won't do" in `PLAN.md`.
+
+## Decisions
+Proposed by Claude. Charlie chose the three features on 2026-12-19, and has not reviewed the details yet.
+
+- **WhatFilled stays temporary.** Charlie decided this on 2026-12-19: it keeps no scan and no history. This feature writes no file either. The only thing that leaves the window is text that the user has seen and copied.
+- **Seen before it is copied.** The button opens a box with the whole text. A second button copies it. Above it stands one sentence: folder and file names can say private things, so read it first.
+- **The box can be edited,** so that anybody can remove a line. There is no button to hide names automatically: it would miss some, and people would trust it.
+- **The same form as the command,** with the same number of lines (8 places, 5 large files), the same sentences and the labels. Both are tested against one shared file with the expected text.
+- **Made in the page,** from the answer that it already has. No new question, and no new right for the page in the window.
+- **Copying can fail,** such as in the demo inside another page with `sandbox`. Then the text is selected, and the box says to press Ctrl+C.
+- **Windows can keep what was copied** in its clipboard history, and on other devices if the user has switched that on. That is Windows' own setting. `LIMITS.md` says it.
+- **No advertising** in the copied text.
+- **One sitting on Charlie's real drive** for all three features, before the release.
+- **winget gets `v0.3.0`,** and `v0.2.0` is never sent. Charlie decided this on 2026-12-19.
+- Medium feature, with a release: four stages.
+
+---
+
+## Before Stage 1 (Charlie, once)
+- V4 and V5 are merged. Create `updatelog/v6` from `main`.
+
+Stage 3 needs Charlie at the PC, for an admin prompt and to look at the real answer. In Stage 4, the merge, the release and the winget request each wait for Charlie's word.
+
+---
+
+# Stage 1 — The Same Text as the Command
+
+```
+Write the answer as text in the page, exactly as the command does. No button yet.
+
+1. Put one answer and the text that belongs to it into a file that tests on both sides read, beside
+   crates/cli/tests/words.txt. It has labels, more places than fit, more large files than fit, and all
+   three lines of NOT COMPLETE.
+2. crates/cli/src/report.rs is tested against that file. The command's text does not change.
+3. ui/page: a pure function that makes the same text from the answer of the `lists` question. It uses
+   text.js for sizes, dates and names.
+4. The command only knows "since". The page also has periods with an end, so it needs a first line for
+   those, and the sentence that files that changed again later are missing.
+5. Names from the drive must not be able to add a line or change how the text looks. `safe` does that
+   now. Test it on this text too.
+
+Verify: the full check set for both workspaces, and node --test for ui/page-tests/page.test.mjs. New
+tests: the shared file on both sides, a period with an end, nothing arrived, and a hostile name.
+```
+
+## Stage 1 Report
+
+_Pending._
+
+---
+
+# Stage 2 — The Box and the Button
+
+```
+Let the user see the text, change it, and copy it.
+
+1. A button "Copy as text" near the two lists. It opens a <dialog> with one sentence about private
+   names, the text in a box that can be edited, "Copy" and "Close". Follow docs/design.md.
+2. The text is for the period that is chosen at that moment, and waits for its lists if they are not
+   there yet.
+3. Copy what is in the box, with the changes of the user. Say "Copied" so that a screen reader hears
+   it too.
+4. If the browser refuses, select the text and say to press Ctrl+C. Try that in the demo inside
+   another page, with the frame from docs/demo.md.
+5. The window: find out whether WebView2 asks a question of its own when something is copied, and
+   whether the content security policy or a permission is in the way. Do not add a right for the page
+   without telling Charlie.
+6. Closing the box forgets the text. Escape closes it, and the focus goes back to the button.
+7. Look at it in light, dark, a contrast theme and at 360 pixels.
+
+Verify: the full check set for both workspaces, the demo build, and all tests with node --test. Add the
+box to the browser test, which runs on CI. Report what WebView2 did.
+```
+
+## Stage 2 Report
+
+_Pending._
+
+---
+
+# Stage 3 — All Three on a Real Drive
+
+```
+Charlie uses the three features on C:. Nothing from the drive goes into a report: no names and no
+text that was copied, only counts, sizes, times and what Charlie says.
+
+1. Build the release programs and start the window. Charlie accepts the prompt.
+2. Labels: how many of the first 8 places and of the large files have one, for 7, 30 and 90 days.
+   Charlie says whether each one is right. A wrong one is fixed or removed.
+3. The biggest day: does the number match the lists, and is it a day that Charlie can explain?
+4. Copy as text: compare it with the command for the same period. Small differences come from the
+   time between the two. Charlie pastes it into Notepad and says whether it is something they would
+   send to somebody.
+5. Measure the slider, the lists and the memory as in Stage 6 of V3, and compare.
+6. Check the claim "it keeps nothing": which files are left after closing, and whether the temporary
+   folder of WebView2 ever has names from the drive in it while the window is open. If it does, find
+   out what is left after a crash, and write down what is true.
+
+Verify: the full check set. Report the numbers, and what Charlie said.
+```
+
+## Stage 3 Report
+
+_Pending._
+
+---
+
+# Stage 4 — Coherence + Release
+
+```
+Check that the programs, the demo, the documents and the claims agree, then release v0.3.0.
+
+1. Run the full check set for both workspaces from a fresh clone.
+2. Version 0.3.0 in both workspaces, and in the lock file of the fuzzer.
+3. README.md: the three features in a few words, the example of the command, and the name of the zip.
+   "Won't do" gets saved scans. Under "Promises", say that nothing is kept, in the words that Stage 3
+   proved. LIMITS.md: the clipboard.
+4. Make the two pictures of the demo again.
+5. NOW.md: V4 to V6 are done, with what is open.
+6. A trial of the release with workflow_dispatch: checksum, attestation, Defender, and the start test.
+   WebView2 may have been updated since v0.2.0, so measure its connections again as in Stage 6 of V3.
+7. When Charlie says so, and not before: merge, tag v0.3.0, publish the draft, and check the
+   published zip and the public demo.
+8. The test with a second person, with v0.3.0, if somebody has time. It can be over a call with a
+   shared screen. What stops them is fixed in v0.3.1.
+9. After that, and only when Charlie says so: scripts/winget gets v0.3.0 and the checksum of the
+   published zip, and the request goes to microsoft/winget-pkgs. Only Charlie can accept Microsoft's
+   contributor agreement.
+
+Verify: the full check set; CI green; the published zip passes the checksum and
+`gh attestation verify`; the demo has all three features. Report anything that was skipped and why.
+```
+
+## Stage 4 Report
+
+_Pending._
+
+---
+
+# After These Stages
+- The window says what filled the drive in known words, on which day, and the answer can be shown to somebody who can help.
+- **Then no new features until people have used it.** First the second person, then winget, then SignPath Foundation.
+- Before applying to SignPath, ask them about Microsoft's `WebView2LoaderStatic.lib`, which is built into the window. Their terms allow no closed-source parts except "System Libraries".
+- Not planned any more: saved scans. Still deferred: the USN journal and the backup checker (see `PLAN.md`).

@@ -57,9 +57,10 @@ The command line comes first: `whatfilled C: --since 7d`.
 ## Won't do
 Deleting or moving files, cleanup suggestions, syncing or copying, duplicate finding, accounts, telemetry, AI features, background services.
 
+Saved scans: they would show exactly how much a file grew, but they mean keeping a list of everybody's file names on the disk. WhatFilled is temporary: it reads, answers and keeps nothing (decided by Charlie on 2026-12-19).
+
 ## Later, maybe
 - USN journal, for deletes and renames. It has no sizes and its history may be short.
-- Saved scans, for exact before and after sizes.
 - "Is my backup complete?": a read-only comparison of a drive and its backup.
 
 ## Build order

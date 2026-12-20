@@ -10,6 +10,9 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | `UPDATELOGV1.md` | v1 1/3: the NTFS parser | Done, all 7 stages |
 | `UPDATELOGV2.md` | v1 2/3: command line, admin helper, "arrived" and "may have grown", first release | Done, all 7 stages |
 | `UPDATELOGV3.md` | v1 3/3: window, live demo, launch | Done, all 8 stages. **v1 is complete and published** |
+| `UPDATELOGV4.md` | v0.3.0 1/3: say what things are | Planned, 3 stages |
+| `UPDATELOGV5.md` | v0.3.0 2/3: the biggest day | Planned, 2 stages |
+| `UPDATELOGV6.md` | v0.3.0 3/3: copy the answer as text, and the release | Planned, 4 stages |
 
 ## Working
 **The window.** `whatfilled-window.exe` reads a drive and shows a map and a timeline. Dragging over the timeline lights up what arrived, a click goes into a folder, and a file can be shown in Explorer. Charlie tried it on C: and it told them what filled the drive. It is usable after about half a second, and needs up to about 900 MB of memory while it reads, all parts together.
@@ -40,6 +43,7 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 - Claude writes the parser as well as its tests. Charlie changed this on 2026-12-18; the first plan was for Charlie to write it by hand.
 - "Arrived" and "may have grown" are separate answers and are never merged into one number.
 - The USN journal is out of v1.
+- It stays temporary: no saved scans and no history (2026-12-19).
 - Staying small is the point. New features go on the "Won't do" list unless they help answer "what filled this drive, and when?"
 
 ## Open
@@ -61,7 +65,8 @@ Could be better:
 - Not signed, so Windows warns about it. Applying to SignPath Foundation is planned after the release.
 
 ## Next
-1. The test with a second person, with `v0.2.0`. What stops them is fixed in `v0.2.1`.
-2. The winget request, on Charlie's word. `scripts/winget` has the checksum of the published zip. Microsoft's contributor agreement can only be accepted by Charlie.
+1. `v0.3.0`: V4, V5 and V6, each on its own branch and merged before the next one starts. Each merge also updates the public demo, so the demo is ahead of the published release until V6 is done. Charlie chose these three features on 2026-12-19, because they make the answer that is already there easier to understand.
+2. The test with a second person. It can be over a call with a shared screen, and before `v0.3.0` if somebody has time.
+3. The winget request, on Charlie's word and with `v0.3.0`. Only Charlie can accept Microsoft's contributor agreement.
 
-After that: no new features until people have used it. Apply to SignPath Foundation, and fix what the first users report. Saved scans, the USN journal and the backup checker stay deferred (see `PLAN.md`).
+After that: no new features until people have used it. Apply to SignPath Foundation, after asking them about Microsoft's `WebView2LoaderStatic.lib` in the window, and fix what the first users report. The USN journal and the backup checker stay deferred (see `PLAN.md`).
