@@ -1,6 +1,9 @@
 use whatfilled_ntfs::Listing;
 
-use crate::{Arrived, Grown, Period, Sum, arrived_on, describe, files, grown_among, large};
+use crate::{
+    Arrived, Category, Grown, Period, Sum, arrived_on, categories, describe, files, grown_among,
+    large,
+};
 
 /// All files of one list, sorted by when they arrived. Making this once and then asking for many
 /// periods is much faster than [`arrived`](crate::arrived), and gives the same answers.
@@ -9,6 +12,9 @@ pub struct ByDate {
     files: Vec<Dated>,
     /// Positions in [`Listing::entries`].
     large: Vec<usize>,
+    /// For each of [`Listing::entries`]. One byte each, because working it out needs the name, and
+    /// going through all names takes long.
+    categories: Vec<Category>,
 }
 
 /// A file, and what most questions about it need.
@@ -34,6 +40,7 @@ impl ByDate {
         ByDate {
             files: dated,
             large: large(listing).collect(),
+            categories: listing.entries.iter().map(Category::of).collect(),
         }
     }
 
@@ -50,6 +57,23 @@ impl ByDate {
     pub fn total(&self, period: Period) -> Sum {
         let [_, inside, _] = self.split(period);
         add_up(inside)
+    }
+
+    /// What kind of files make up [`Self::total`], in the order of [`Category::ALL`]. Together they
+    /// are exactly that total.
+    pub fn by_category(&self, period: Period) -> [(Category, Sum); 8] {
+        let [_, inside, _] = self.split(period);
+        categories::add_up(
+            inside
+                .iter()
+                .map(|file| (self.category(file.at), file.bytes)),
+        )
+    }
+
+    /// What kind of file this is, by its position in [`Listing::entries`].
+    pub fn category(&self, at: usize) -> Category {
+        let category = self.categories.get(at).copied();
+        category.unwrap_or(Category::Other)
     }
 
     /// The same as [`arrived`](crate::arrived). `listing` must be the one that this was made from.

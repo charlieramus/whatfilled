@@ -67,7 +67,43 @@ in the list, and that the kinds add up to the total. Report the list, the shares
 
 ## Stage 1 Report
 
-_Pending._
+**Done. "Other" is about a third of what arrived on C:, so it stays under the limit of half, and V8 can go on. Nothing is shown yet.**
+
+**Started before V7 was merged,** at the same time as V7's Stage 1, to save time. The branch starts at the commit with the three plans. `NOW.md` was left alone, because V7 changes it. The branch has to be rebased onto `main` when V7 is merged.
+
+**Where it is:** `crates/arrivals/src/categories.rs`. In code a kind is a `Category`, because `crates/view` has a `Kind` already. `ByDate` keeps one byte for each entry, and `by_category` adds them up for a period.
+
+**The shares on C:,** measured once, with 2.0 million files and folders:
+
+| Kind | 7 days | 30 days | 90 days |
+|---|---|---|---|
+| Programs and games | 53.6% | 52.6% | 47.8% |
+| Virtual disks | 7.6% | 6.1% | 14.0% |
+| Archives and disk images | 3.5% | 3.1% | 2.4% |
+| Pictures | 0.7% | 1.9% | 2.0% |
+| Videos, music and sound, documents | 0.0% | 0.0% | 0.0% |
+| **Other** | **34.7%** | **36.2%** | **33.9%** |
+| All of it | 77.5 GB | 95.9 GB | 135.6 GB |
+
+**One round of better endings came after that:** `rmeta`, `o`, `vsix` and `asar`, all parts of programs. Worked out from the same measurement, and not measured again, "Other" is then about 23%, 27% and 27%. V9's Stage 3 measures it again.
+
+**The list** has 106 endings. The ones that were left out because they are not clear are written above it, with the reason. The most important one is `sys`: most are drivers, but the hibernation file and the page file are much larger, and they are no programs.
+
+**The time**
+- On C:, the first version needed 208 ms for all names, of 452 ms for sorting by date. One other build was running when the probe started, and none at the end.
+- The lookup was then made faster. With 2 million made-up names, spread out in memory, it went from about 360 to 200 ms. The new one was not measured on C:. This is added to the time until the window can be used, which was about half a second, so Stage 3 should look at it.
+- Adding up one period took at most 2 ms.
+
+**What to know before Stage 2**
+- **This is the drive of a developer.** Programs and what is left from building them are more than half, and there are hardly any videos, pictures or documents. On another drive it can look very different.
+- **Names that start with a dot are always "Other",** as the plan says, so also `.hidden.mp4`. That keeps out the `._clip.mp4` files that a Mac leaves behind.
+
+**What differs from the plan**
+- The probe is an example of its own, `crates/helper/examples/kinds.rs`, and not a part of `probe`. This way only the helper runs as admin, and nothing is written to the disk.
+- It prints endings only if they are short and plain, because a long one can be a piece of a name. They were shown in the chat, and not only on Charlie's screen.
+- `whatfilled-arrivals` is a new dev dependency of the helper, for this example. The helper program does not get it.
+
+**Checks:** format, clippy and `cargo deny check` for both workspaces, the WebAssembly build, 179 tests with Rust, the demo build and `node --test`. All pass. CI has not run yet.
 
 ---
 
