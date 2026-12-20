@@ -29,7 +29,9 @@ mod windows;
 pub use drive::{SectorReader, Source};
 pub use error::HelperError;
 pub use receive::{Limits, read_drive, receive_from};
-pub use windows::{LocalTime, Space, drives, local_time, midnight, show_in_explorer, space};
+pub use windows::{
+    LocalTime, Space, drives, local_time, midnight, serial, show_in_explorer, space,
+};
 
 /// How far the helper is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

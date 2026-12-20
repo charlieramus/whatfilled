@@ -175,6 +175,32 @@ pub fn space(letter: char) -> io::Result<Space> {
     Space::new(free, total).ok_or_else(|| ErrorKind::InvalidData.into())
 }
 
+/// Asks Windows for the serial number of the volume behind this letter. It is made when the volume is
+/// formatted, so it tells two drives apart that were behind the same letter, such as two USB sticks.
+/// This needs no admin rights.
+///
+/// # Errors
+/// If there is no such drive, or if Windows doesn't know.
+pub fn serial(letter: char) -> io::Result<u32> {
+    let root = wide(format!(r"{letter}:\"));
+    let mut serial = 0;
+    // SAFETY: `root` ends with a zero, the number is there to be written to, and null is allowed for
+    // everything that we don't want to know.
+    without_asking(|| unsafe {
+        check(GetVolumeInformationW(
+            root.as_ptr(),
+            null_mut(),
+            0,
+            &raw mut serial,
+            null_mut(),
+            null_mut(),
+            null_mut(),
+            0,
+        ))
+    })?;
+    Ok(serial)
+}
+
 /// Opens the folder of this file in Explorer, with the file selected. It never opens the file.
 ///
 /// # Errors

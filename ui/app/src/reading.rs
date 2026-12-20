@@ -1,4 +1,5 @@
-//! Reads one drive at a time in the background, and keeps the result for the page's questions.
+//! Reads one drive at a time in the background, and keeps the result for the page's questions. A
+//! drive can be read again, to compare the two readings. Both are only ever in memory.
 
 use std::ops::ControlFlow;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -7,11 +8,11 @@ use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
-use whatfilled_bridge::{Session, from_milliseconds};
+use whatfilled_bridge::{Earlier, Session, from_milliseconds};
 use whatfilled_helper::{HelperError, Progress, Step, read_drive};
 use whatfilled_ntfs::Listing;
 
-use crate::space;
+use crate::{serial, space};
 
 /// What the page shows.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -32,22 +33,25 @@ pub enum State {
     },
 }
 
-#[derive(Default)]
 pub struct Reading(Arc<Shared>);
 
 struct Shared {
     state: Mutex<State>,
-    session: Mutex<Option<Session>>,
+    session: Mutex<Option<Last>>,
     cancelled: AtomicBool,
+    /// Asks Windows for the serial number of a drive.
+    serial: fn(char) -> Option<u32>,
 }
 
-impl Default for Shared {
+/// The last reading, and the serial number of its drive, if Windows knew it.
+struct Last {
+    session: Session,
+    serial: Option<u32>,
+}
+
+impl Default for Reading {
     fn default() -> Self {
-        Shared {
-            state: Mutex::new(State::Idle),
-            session: Mutex::new(None),
-            cancelled: AtomicBool::new(false),
-        }
+        Reading::with_serial(serial)
     }
 }
 
@@ -57,13 +61,33 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Reading {
-    /// Starts to read a drive, unless that is going on already. The last result is gone first, so
-    /// that there is never memory for two.
-    pub fn start(&self, letter: char) {
-        self.start_with(letter, read_drive);
+    fn with_serial(serial: fn(char) -> Option<u32>) -> Reading {
+        Reading(Arc::new(Shared {
+            state: Mutex::new(State::Idle),
+            session: Mutex::new(None),
+            cancelled: AtomicBool::new(false),
+            serial,
+        }))
     }
 
-    fn start_with<R>(&self, letter: char, read: R)
+    /// Starts to read a drive, unless that is going on already. The last result is gone first, so
+    /// that there is never memory for two lists. This is a first reading: there is nothing to
+    /// compare it with.
+    pub fn start(&self, letter: char) {
+        self.start_with(letter, Next::First, read_drive);
+    }
+
+    /// Reads the drive of the last reading again, to compare the two. Does nothing if there is none.
+    pub fn again(&self) {
+        let letter = lock(&self.0.session)
+            .as_ref()
+            .map(|last| last.session.letter());
+        if let Some(letter) = letter {
+            self.start_with(letter, Next::Again, read_drive);
+        }
+    }
+
+    fn start_with<R>(&self, letter: char, next: Next, read: R)
     where
         R: FnOnce(char, Announce, Watch) -> Result<Listing, HelperError> + Send + 'static,
     {
@@ -79,8 +103,14 @@ impl Reading {
         thread::spawn(move || {
             // Whatever happens, the page must not wait forever.
             let end = End(Arc::clone(&shared));
-            drop(lock(&shared.session).take());
-            let state = shared.read(letter, read);
+            // There is never memory for two lists, only for one list and one small first reading.
+            // That is kept only to read the same drive again, and is gone when this thread ends, also
+            // if the reading fails or is cancelled. Then the next reading is a first one again.
+            let last = lock(&shared.session).take();
+            let earlier = last
+                .filter(|last| next == Next::Again && last.session.letter() == letter)
+                .map(|last| (last.session.keep(), last.serial));
+            let state = shared.read(letter, read, earlier);
             end.with(state);
         });
     }
@@ -105,15 +135,30 @@ impl Reading {
 
     /// `None` if there is nothing to ask about.
     pub fn with_session<T>(&self, ask: impl FnOnce(&mut Session) -> T) -> Option<T> {
-        lock(&self.0.session).as_mut().map(ask)
+        lock(&self.0.session)
+            .as_mut()
+            .map(|last| ask(&mut last.session))
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Next {
+    First,
+    /// The same drive again, to compare.
+    Again,
 }
 
 type Announce = Box<dyn FnOnce()>;
 type Watch = Box<dyn FnMut(Progress) -> ControlFlow<()>>;
 
 impl Shared {
-    fn read<R>(self: &Arc<Self>, letter: char, read: R) -> State
+    /// `earlier` is the last reading of this drive, kept small, and the serial number of its drive.
+    fn read<R>(
+        self: &Arc<Self>,
+        letter: char,
+        read: R,
+        earlier: Option<(Earlier, Option<u32>)>,
+    ) -> State
     where
         R: FnOnce(char, Announce, Watch) -> Result<Listing, HelperError>,
     {
@@ -142,12 +187,18 @@ impl Shared {
             }
         };
         *lock(&self.state) = busy(letter, "preparing", 0, 0);
-        // Asked here, so that it belongs to the same moment as the list.
-        let session = Session::new(listing, letter, now(), space(letter));
+        // Asked here, so that they belong to the same moment as the list.
+        let serial = (self.serial)(letter);
+        let space = space(letter);
+        // The same letter is not enough: a USB stick can be swapped for another one. If Windows doesn't
+        // know the serial number, it can't be the same drive.
+        let earlier = earlier.filter(|(_, before)| serial.is_some() && *before == serial);
+        let earlier = earlier.map(|(earlier, _)| earlier);
+        let session = Session::new(listing, letter, now(), space, earlier);
         if self.cancelled.load(Ordering::Acquire) {
             return State::Idle;
         }
-        *lock(&self.session) = Some(session);
+        *lock(&self.session) = Some(Last { session, serial });
         State::Ready
     }
 }
@@ -224,7 +275,7 @@ mod tests {
         assert!(reading.with_session(|_| ()).is_none());
 
         let (next, step) = mpsc::channel::<()>();
-        reading.start_with('C', move |_, announce, mut watch| {
+        reading.start_with('C', Next::First, move |_, announce, mut watch| {
             announce();
             step.recv().unwrap();
             let progress = Progress {
@@ -238,7 +289,7 @@ mod tests {
         });
         wait_until(&reading, |state| *state == busy('C', "prompt", 0, 0));
         // Only one at a time.
-        reading.start_with('D', |_, _, _| panic!("a second one"));
+        reading.start_with('D', Next::First, |_, _, _| panic!("a second one"));
         reading.forget();
         next.send(()).unwrap();
         wait_until(&reading, |state| *state == busy('C', "reading", 1, 2));
@@ -257,20 +308,20 @@ mod tests {
     #[test]
     fn every_end_is_one_that_the_page_can_show() {
         let reading = Reading::default();
-        reading.start_with('C', |_, _, _| Err(HelperError::Declined));
+        reading.start_with('C', Next::First, |_, _, _| Err(HelperError::Declined));
         let State::Failed { why } = wait_until(&reading, is_over) else {
             panic!("it did not fail");
         };
         assert!(why.contains("choose Yes"), "{why}");
 
-        reading.start_with('C', |_, _, _| panic!("on purpose"));
+        reading.start_with('C', Next::First, |_, _, _| panic!("on purpose"));
         let failed = wait_until(&reading, is_over);
         assert!(matches!(failed, State::Failed { .. }), "{failed:?}");
 
         // The old result is gone while the next drive is read, also if that fails.
-        reading.start_with('C', |_, _, _| Ok(empty()));
+        reading.start_with('C', Next::First, |_, _, _| Ok(empty()));
         assert_eq!(wait_until(&reading, is_over), State::Ready);
-        reading.start_with('C', |_, _, _| Err(HelperError::Stopped));
+        reading.start_with('C', Next::First, |_, _, _| Err(HelperError::Stopped));
         wait_until(&reading, |state| matches!(state, State::Failed { .. }));
         assert!(reading.with_session(|_| ()).is_none());
     }
@@ -278,7 +329,7 @@ mod tests {
     #[test]
     fn cancelling_goes_back_to_the_start() {
         let reading = Reading::default();
-        reading.start_with('C', |_, _, mut watch| {
+        reading.start_with('C', Next::First, |_, _, mut watch| {
             loop {
                 let progress = Progress {
                     step: Step::Receiving,
@@ -295,7 +346,164 @@ mod tests {
         reading.cancel();
         assert_eq!(wait_until(&reading, is_over), State::Idle);
         // The next one starts afresh.
-        reading.start_with('C', |_, _, _| Ok(empty()));
+        reading.start_with('C', Next::First, |_, _, _| Ok(empty()));
         assert_eq!(wait_until(&reading, is_over), State::Ready);
+    }
+
+    // ---- Reading again ----------------------------------------------------------------------
+
+    use std::sync::atomic::AtomicU32;
+    use whatfilled_ntfs::{Entry, FileReference, Name};
+
+    /// A drive with its top folder and these files, each as its record and its bytes.
+    fn drive(files: &[(u64, u64)]) -> Listing {
+        let entry = |record, is_directory, parent, on_disk| Entry {
+            reference: FileReference {
+                record,
+                sequence: 1,
+            },
+            is_directory,
+            created: 1,
+            modified: 1,
+            names: [Name {
+                text: format!("{record}").into(),
+                created: 1,
+                parent,
+            }]
+            .into(),
+            size: on_disk,
+            on_disk,
+            alternate_streams: Box::default(),
+        };
+        let mut entries = vec![entry(5, true, None, 0)];
+        entries.extend(
+            files
+                .iter()
+                .map(|&(record, bytes)| entry(record, false, Some(0), bytes)),
+        );
+        Listing {
+            entries,
+            unreadable: Vec::new(),
+        }
+    }
+
+    fn same_drive(_: char) -> Option<u32> {
+        Some(7)
+    }
+
+    /// Reads `first`, then reads `second` in the way that `next` says, and gives the answer to
+    /// `compare`.
+    fn read_twice(reading: &Reading, first: Listing, next: Next, second: Listing) -> String {
+        reading.start_with('C', Next::First, move |_, _, _| Ok(first));
+        assert_eq!(wait_until(reading, is_over), State::Ready);
+        reading.start_with('C', next, move |_, _, _| Ok(second));
+        assert_eq!(wait_until(reading, is_over), State::Ready);
+        reading
+            .with_session(|session| session.ask(r#"{"ask":"compare"}"#))
+            .unwrap()
+    }
+
+    const NOTHING_TO_COMPARE: &str = r#"{"error":"There is no first reading to compare with."}"#;
+
+    #[test]
+    fn read_again_and_compare() {
+        let reading = Reading::with_serial(same_drive);
+        let answer = read_twice(
+            &reading,
+            drive(&[(40, 10)]),
+            Next::Again,
+            drive(&[(40, 25), (41, 3)]),
+        );
+        assert!(
+            answer.contains(r#""new":{"total":{"files":1,"bytes":3}"#),
+            "{answer}"
+        );
+        assert!(
+            answer.contains(r#""grew":{"total":{"files":1,"bytes":15}"#),
+            "{answer}"
+        );
+        let about = reading.with_session(|session| session.ask(r#"{"ask":"drive"}"#));
+        assert!(!about.unwrap().contains(r#""since":null"#));
+
+        // A third time: compared with the second one.
+        reading.start_with('C', Next::Again, |_, _, _| Ok(drive(&[(40, 25), (41, 3)])));
+        assert_eq!(wait_until(&reading, is_over), State::Ready);
+        let answer = reading.with_session(|session| session.ask(r#"{"ask":"compare"}"#));
+        assert!(
+            answer
+                .unwrap()
+                .contains(r#""new":{"total":{"files":0,"bytes":0}"#)
+        );
+    }
+
+    #[test]
+    fn reading_another_drive_forgets_the_first_reading() {
+        let reading = Reading::with_serial(same_drive);
+        let answer = read_twice(&reading, drive(&[(40, 10)]), Next::First, drive(&[(41, 3)]));
+        assert_eq!(answer, NOTHING_TO_COMPARE);
+
+        // Another letter: a first reading too, even if it is asked to read again.
+        reading.start_with('D', Next::Again, |_, _, _| Ok(drive(&[(41, 3)])));
+        assert_eq!(wait_until(&reading, is_over), State::Ready);
+        let answer = reading.with_session(|session| session.ask(r#"{"ask":"compare"}"#));
+        assert_eq!(answer.unwrap(), NOTHING_TO_COMPARE);
+
+        // Back to the start forgets it too.
+        reading.forget();
+        reading.start_with('D', Next::Again, |_, _, _| Ok(drive(&[(41, 3)])));
+        assert_eq!(wait_until(&reading, is_over), State::Ready);
+        let answer = reading.with_session(|session| session.ask(r#"{"ask":"compare"}"#));
+        assert_eq!(answer.unwrap(), NOTHING_TO_COMPARE);
+    }
+
+    #[test]
+    fn a_cancelled_or_failed_second_reading_forgets_the_first() {
+        let reading = Reading::with_serial(same_drive);
+        for end in [HelperError::Cancelled, HelperError::Stopped] {
+            reading.start_with('C', Next::First, |_, _, _| Ok(drive(&[(40, 10)])));
+            assert_eq!(wait_until(&reading, is_over), State::Ready);
+            reading.start_with('C', Next::Again, move |_, _, _| Err(end));
+            wait_until(&reading, is_over);
+            assert!(reading.with_session(|_| ()).is_none());
+            // The page can't ask to read again now, and the next reading is a first one.
+            reading.start_with('C', Next::Again, |_, _, _| Ok(drive(&[(40, 10)])));
+            assert_eq!(wait_until(&reading, is_over), State::Ready);
+            let answer = reading.with_session(|session| session.ask(r#"{"ask":"compare"}"#));
+            assert_eq!(answer.unwrap(), NOTHING_TO_COMPARE);
+        }
+    }
+
+    static SERIAL: AtomicU32 = AtomicU32::new(1);
+
+    fn swapped_drive(_: char) -> Option<u32> {
+        Some(SERIAL.load(Ordering::Acquire))
+    }
+
+    fn unknown_drive(_: char) -> Option<u32> {
+        None
+    }
+
+    #[test]
+    fn another_drive_behind_the_same_letter_is_a_first_reading() {
+        let reading = Reading::with_serial(swapped_drive);
+        reading.start_with('E', Next::First, |_, _, _| Ok(drive(&[(40, 10)])));
+        assert_eq!(wait_until(&reading, is_over), State::Ready);
+        SERIAL.store(2, Ordering::Release); // Another USB stick.
+        reading.start_with('E', Next::Again, |_, _, _| Ok(drive(&[(40, 10)])));
+        assert_eq!(wait_until(&reading, is_over), State::Ready);
+        let answer = reading.with_session(|session| session.ask(r#"{"ask":"compare"}"#));
+        assert_eq!(answer.unwrap(), NOTHING_TO_COMPARE);
+        let about = reading.with_session(|session| session.ask(r#"{"ask":"drive"}"#));
+        assert!(about.unwrap().contains(r#""since":null"#));
+
+        // If Windows doesn't know the serial number, it can't be the same drive.
+        let reading = Reading::with_serial(unknown_drive);
+        let answer = read_twice(
+            &reading,
+            drive(&[(40, 10)]),
+            Next::Again,
+            drive(&[(40, 10)]),
+        );
+        assert_eq!(answer, NOTHING_TO_COMPARE);
     }
 }

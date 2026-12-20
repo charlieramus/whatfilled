@@ -24,14 +24,32 @@ const INSTALLED: f64 = 420.0;
 /// - an app updated itself, yesterday, and kept all its old versions, and
 /// - a virtual disk changed today. It may have grown.
 pub fn disk(now: u64) -> Vec<u8> {
+    disk_with(now, false)
+}
+
+/// The same disk, read again a little later, for the comparison. In the meantime:
+/// - the game downloaded a patch, and more videos were copied from the phone: new,
+/// - the virtual disk grew by 6.4 GB,
+/// - the mail app made its archive smaller,
+/// - the app deleted its oldest version, a folder with everything in it, and
+/// - some downloads were deleted.
+///
+/// Everything else is the same, in the same records: it is the first disk, with changes.
+pub fn disk_later(now: u64) -> Vec<u8> {
+    disk_with(now, true)
+}
+
+fn disk_with(now: u64, later: bool) -> Vec<u8> {
     let mut disk = Disk::new(now);
+    disk.later = later;
     disk.ntfs_own();
     let windows = disk.windows();
     disk.programs();
     disk.games();
     disk.alex();
     let vms = disk.folder(ROOT, "VMs", 240.0);
-    disk.file(vms, "workshop.vhdx", 84 * GB + 311 * MB, 240.0, 0.1);
+    let grown = if later { 6 * GB + 410 * MB } else { 0 };
+    disk.file(vms, "workshop.vhdx", 84 * GB + 311 * MB + grown, 240.0, 0.1);
     disk.file(vms, "workshop.vmcx", 92 * KB, 240.0, 0.1);
     disk.update(windows);
     disk.finish()
@@ -43,6 +61,13 @@ struct Disk {
     next_record: u64,
     next_cluster: u64,
     random: u64,
+    /// Whether this is the disk of [`disk_later`].
+    later: bool,
+    /// While this is true, files and folders take their record, but are gone.
+    is_gone: bool,
+    /// New on the later disk: the folder, the name and the size. They get the last records, so that
+    /// all others keep theirs.
+    new_files: Vec<(u64, String, u64)>,
 }
 
 impl Disk {
@@ -53,6 +78,9 @@ impl Disk {
             next_record: 24,       // The ones before are NTFS's own.
             next_cluster: 1 << 20, // Far behind the Master File Table.
             random: 1,
+            later: false,
+            is_gone: false,
+            new_files: Vec::new(),
         }
     }
 
@@ -87,6 +115,9 @@ impl Disk {
     }
 
     fn folder_at(&mut self, record: u64, parent: u64, name: &str, days_ago: f64) {
+        if self.is_gone {
+            return;
+        }
         let date = self.date(days_ago);
         let name = file_name(1, reference(parent, 5), date, name, 3);
         let bytes = record_with(&[dates(date, date), name], 3, 0);
@@ -112,6 +143,9 @@ impl Disk {
         created: (f64, f64),
         modified: f64,
     ) {
+        if self.is_gone {
+            return;
+        }
         let mut attributes = vec![dates(self.date(created.0), self.date(modified))];
         for (id, (parent, name)) in (1..).zip(names) {
             let parent = reference(*parent, 5);
@@ -261,6 +295,15 @@ impl Disk {
                 let date = minutes(part);
                 self.file(data, &format!("world-{part:02}.pak"), size, date, date);
             }
+            if self.later && arrived < 6.0 {
+                let patch = [
+                    ("patch-01.pak", 3 * GB + 120 * MB),
+                    ("patch-02.pak", 1430 * MB),
+                ];
+                for (name, size) in patch {
+                    self.new_files.push((data, name.into(), size));
+                }
+            }
             let sounds = self.folder(folder, "sound", arrived);
             for number in 0..70 {
                 let size = self.size(MB, 40 * MB);
@@ -341,12 +384,21 @@ impl Disk {
             let copied = 3.2 - f64::from(number) / 2880.0;
             self.file(phone, &format!("VID_{number:04}.mp4"), size, copied, filmed);
         }
+        if self.later {
+            for number in 85..=90 {
+                let size = 210 * MB + (number - 85) * 37 * MB;
+                self.new_files
+                    .push((phone, format!("VID_{number:04}.mp4"), size));
+            }
+        }
 
         let downloads = self.folder(alex, "Downloads", INSTALLED);
         for number in 0..130 {
             let arrived = self.between(0.5, 400.0);
             let size = self.size(50 * KB, 900 * MB);
             let kind = ["zip", "pdf", "exe", "iso"][number % 4];
+            // Some large ones were deleted.
+            self.is_gone = self.later && kind == "iso" && number < 40;
             self.file(
                 downloads,
                 &format!("download-{number:03}.{kind}"),
@@ -354,6 +406,7 @@ impl Disk {
                 arrived,
                 arrived,
             );
+            self.is_gone = false;
         }
         // Unzipping sets the dates back to those in the archive, years before this disk was used.
         let photos = self.folder(downloads, "old family photos", 2.3);
@@ -371,6 +424,8 @@ impl Disk {
         for version in 0..8 {
             // A new one every 19 days, the last one yesterday.
             let arrived = 1.2 + f64::from(7 - version) * 19.0;
+            // It deleted the oldest one, with everything in it.
+            self.is_gone = self.later && version == 0;
             let folder = self.folder(app, &format!("app-2.{version}.0"), arrived);
             self.file(folder, "Inkwren.exe", 171 * MB, arrived, arrived);
             self.file(folder, "resources.pak", 388 * MB, arrived, arrived);
@@ -384,6 +439,7 @@ impl Disk {
                     arrived,
                 );
             }
+            self.is_gone = false;
         }
         let temp = self.folder(local, "Temp", INSTALLED);
         for number in 0..110 {
@@ -393,10 +449,20 @@ impl Disk {
             self.file(temp, &format!("tmp{number:04}.tmp"), size, arrived, arrived);
         }
         let mail = self.folder(local, "Mail", 405.0);
-        self.file(mail, "archive.mbox", 3 * GB + 640 * MB, 405.0, 0.2);
+        let size = if self.later {
+            2 * GB + 910 * MB
+        } else {
+            3 * GB + 640 * MB
+        };
+        self.file(mail, "archive.mbox", size, 405.0, 0.2);
     }
 
     fn finish(mut self) -> Vec<u8> {
+        // A minute ago.
+        let new_files = std::mem::take(&mut self.new_files);
+        for (folder, name, size) in new_files {
+            self.file(folder, &name, size, 0.0007, 0.0007);
+        }
         let count = self.next_record.next_multiple_of(4);
         let clusters = count / 4;
         let runs = [run(clusters as u32, MFT_CLUSTER as i32), vec![0]].concat();

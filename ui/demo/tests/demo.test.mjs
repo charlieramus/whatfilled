@@ -18,6 +18,11 @@ test("the same answers as without WebAssembly", () => {
   const demo = new Demo(NOW);
   const expected = json("answers");
   json("questions").forEach((question, at) => {
+    // Reads the disk again, as in answers.rs.
+    if (question.again) {
+      demo.again(question.again);
+      return assert.equal(expected[at], true, `question ${at}`);
+    }
     const answer = JSON.parse(demo.ask(JSON.stringify(question)));
     assert.deepEqual(answer, expected[at], `question ${at}`);
   });

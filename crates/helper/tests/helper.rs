@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 use whatfilled_helper::{
     HelperError, Limits, PIPE_PREFIX, Progress, Space, Step, drives, message, read_drive,
-    receive_from, show_in_explorer, space,
+    receive_from, serial, show_in_explorer, space,
 };
 use whatfilled_ntfs::{Entry, FileReference, Listing, Name};
 
@@ -228,6 +228,23 @@ fn how_full_a_drive_is() {
     assert_eq!(space('c').unwrap().total, total);
     for letter in [free_letter(), '1', '\\', '\0', 'é'] {
         assert!(space(letter).is_err(), "{letter:?}");
+    }
+}
+
+#[test]
+fn the_serial_number_of_a_drive() {
+    let found = serial('C').unwrap();
+    assert_eq!(serial('c').unwrap(), found);
+    // As `vol` shows it, such as "1A2B-3C4D", in whatever language Windows speaks.
+    let vol = Command::new("cmd")
+        .args(["/c", "vol", "C:"])
+        .output()
+        .unwrap();
+    let vol = String::from_utf8_lossy(&vol.stdout);
+    let shown = vol.split_whitespace().last().unwrap().replace('-', "");
+    assert_eq!(u32::from_str_radix(&shown, 16).unwrap(), found, "{vol}");
+    for letter in [free_letter(), '1', '\\', '\0', 'é'] {
+        assert!(serial(letter).is_err(), "{letter:?}");
     }
 }
 

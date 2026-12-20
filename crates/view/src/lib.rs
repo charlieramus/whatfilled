@@ -5,6 +5,8 @@
 //! - [`View::light`]: how much of each block arrived in a period.
 //! - [`View::details`]: more about one block, and the folders that lead to it.
 //! - [`View::light_of`]: the same as the light of a block, for a file that is too small for one.
+//! - [`View::sums_of`]: any amounts of any files in each block, such as what changed since a first
+//!   reading.
 //!
 //! The two answers come from `whatfilled_arrivals` and are passed on unchanged. They stay apart here
 //! too: what may have grown is only ever a mark on a block, and never a size.
@@ -144,6 +146,12 @@ impl View {
         let mut total = Sum::default();
         let blocks = layout.sums(files.inspect(|file| total.add(file.bytes)));
         (total, blocks)
+    }
+
+    /// How many of these bytes are in each block of `layout`, which must come from this view. Each
+    /// is a file, as a position in [`Listing::entries`], and some bytes, such as how much it grew.
+    pub fn sums_of(&self, layout: &Layout, files: impl Iterator<Item = (usize, u64)>) -> Vec<Sum> {
+        layout.sums_of(files)
     }
 
     /// The total of [`Self::arrived`] alone, which takes much less time.

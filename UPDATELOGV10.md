@@ -159,7 +159,37 @@ change, or exactly what did and why.
 
 ## Stage 3 Report
 
-_Pending._
+**Done. The window and the demo can read the same drive again and compare. The page doesn't ask for it yet: that is Stage 4.**
+
+**The window** (`ui/app/src/reading.rs`)
+- **A new command, `again`,** reads the drive of the last reading again. `read` stays a first reading. In the thread that reads, the last `Session` makes a `Before` and is dropped, and then the drive is read as before. The comment now says: there is never memory for two lists, only for one list and one small first reading.
+- **The `Before` is gone** when this thread ends, whatever happens. So it is gone if the second reading fails or is cancelled, and the next reading is a first one. It is also gone when another drive is read, on "Back to the start" (`forget` drops the session it would come from), and when the window closes.
+- **`again` is allowed for the page** in `build.rs` and `capabilities/main.json`, beside the other commands.
+
+**Only the same drive: Windows' serial number,** from `GetVolumeInformationW`, which needs no admin rights. It is the new `serial` in `crates/helper/src/windows.rs`, beside `space`, and is asked at the same moment as the free space, after each reading. If the serial number is not the same, or Windows doesn't know it, the second reading is a first one. A test checks it against what `vol C:` shows.
+
+**The helper program did not change.** Only its library has the new function, and only the window calls it. `main.rs` and `message.rs` are the same, and no message changed. The program has the same size as before, 331,776 bytes. Its hash is not the same, but it changes with every build, also without any change to the code.
+
+**The bridge** (`ui/bridge`)
+- **`Session::new` gets an `Earlier` from outside, or nothing.** An `Earlier` is a `Before`, with the time and the free space of the first reading. `Session::keep` makes one. The comparison is made at once, during "preparing", and then the `Before` is dropped.
+- **A new question, `compare`:** when the first reading was, the free space then and now, and for new, grew, shrank and gone the totals and the first 100 of each, largest first, as the biggest files. Gone is by folder. With the number of the last map, it also says how much is new or grew in each block, as `light` does for what arrived. Without a first reading, it is an error.
+- **`drive` says `since`:** when the first reading was, or `null`.
+- `crates/view` can now add up any bytes of any files for the blocks of a map. Arrived and the kinds use the same code.
+
+**The demo**
+- **A second made-up disk,** `disk_later` in `crates/made-up`. It is the same story, built with a flag, so nothing is written twice. In the meantime the game downloaded a patch and more videos were copied from the phone (8 new files), the virtual disk grew by 6.4 GB, the mail archive shrank by 754 MB, the app deleted its oldest version with its folder (16 files), and 10 downloads were deleted. The new files get the last records, so that every other file keeps its own. A test in `crates/made-up` checks every change. A third reading finds nothing.
+- **`Demo::again`** reads that disk and compares, after it has dropped the first list, as the window does. The JavaScript doesn't call it yet.
+- `questions.json` can now say `{"again": now}`, so that both the browser and Rust test the answers after reading again. The answers for the first disk did not change, except for `"since":null`.
+- The WebAssembly grew from 138 KB to 153 KB as a download.
+
+**Measured**
+- **A `Before` of 2 million records** (the made-up drive of `ui/bridge/examples/speed.rs`, which now measures this too) takes **48.0 MB**, and 48 ms to make. A session with the comparison took 689 ms, and one without took 738 ms. That is one run of each, so the comparison takes less time than the difference between two runs. The answer to `compare` took 1 ms.
+- **The made-up disk:** about 4,400 records, so a `Before` of about 105 KB.
+- **On paper, for C::** a first reading needed up to about 950 MB of memory for all parts together (`NOW.md`). A second one needs that, plus the `Before` of 46 MB for 1.9 million records: about 5% more. Stage 5 measures it.
+
+**Tests:** 24 new ones. In the window: read again and compare (and a third time), another drive (the `Before` is gone, also after "Back to the start"), a cancelled and a failed second reading (the `Before` is gone), and another serial number behind the same letter, or none. In the bridge: `compare` with every kind, by block of the map, nothing changed, and nothing to compare with. In `crates/helper`: the serial number. In `crates/made-up`: the second disk. In the demo: reading again, with the same answers in the browser and in Rust.
+
+**Checks:** format, clippy and `cargo deny check` for both workspaces, the WebAssembly build, 214 tests with Rust, the demo build, and 26 tests with `node --test`. All pass. The page didn't change, so the browser test was not run. The window was compiled and its tests ran, but it was not opened. CI has not run yet.
 
 ---
 

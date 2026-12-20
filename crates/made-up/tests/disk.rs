@@ -1,7 +1,7 @@
-//! The parser and the two answers, for the disk of the demo.
+//! The parser and the answers, for the disks of the demo.
 
-use whatfilled_arrivals::{Period, Where, arrived, label_of, may_have_grown};
-use whatfilled_made_up::{DISK_SIZE, disk};
+use whatfilled_arrivals::{Before, Period, Where, arrived, compare, label_of, may_have_grown};
+use whatfilled_made_up::{DISK_SIZE, disk, disk_later};
 use whatfilled_ntfs::{Listing, Volume};
 
 const GB: u64 = 1 << 30;
@@ -9,8 +9,13 @@ const DAY: u64 = 24 * 36_000_000_000;
 /// 2026-12-19, noon.
 const NOW: u64 = 134_101_008_000_000_000;
 
+const MB: u64 = 1 << 20;
+
 fn list(now: u64) -> Listing {
-    let image = disk(now);
+    list_of(disk(now))
+}
+
+fn list_of(image: Vec<u8>) -> Listing {
     assert!(image.len() < 6 << 20, "{} bytes", image.len());
     let listing = Volume::open(image.as_slice()).unwrap().list();
     assert!(listing.unreadable.is_empty(), "{:?}", listing.unreadable);
@@ -101,4 +106,78 @@ fn the_unzipped_photos_keep_their_old_dates() {
         assert!(photo.created < NOW - 3000 * DAY);
         assert!(photo.names[0].created > NOW - 3 * DAY);
     }
+}
+
+#[test]
+fn the_later_disk_is_the_first_one_with_changes() {
+    let first = list(NOW);
+    let later = list_of(disk_later(NOW + 300_000_000)); // Half a minute later.
+    let result = compare(&Before::new(&first), &later);
+    let paths = |changes: &whatfilled_arrivals::Changes| -> Vec<(String, u64)> {
+        let files = changes.files.iter().map(|change| {
+            let path = later.paths(&later.entries[change.at]).next().unwrap();
+            (path, change.bytes)
+        });
+        files.collect()
+    };
+
+    let new = paths(&result.new);
+    assert_eq!(new.len(), 8, "{new:?}");
+    assert_eq!(
+        new[0],
+        (
+            r"Games\Tidewick Hollow\data\patch-01.pak".into(),
+            3 * GB + 120 * MB
+        )
+    );
+    assert!(
+        new.iter()
+            .filter(|(path, _)| path.contains("From my phone"))
+            .count()
+            == 6
+    );
+    // The Master File Table grew with the new records. Nothing else did, but the virtual disk.
+    let grew = paths(&result.grew);
+    assert_eq!(grew[0], ("VMs\\workshop.vhdx".into(), 6 * GB + 410 * MB));
+    assert!(grew[1..].iter().all(|(path, _)| path == "$MFT"), "{grew:?}");
+    assert_eq!(
+        paths(&result.shrank),
+        [(
+            r"Users\alex\AppData\Local\Mail\archive.mbox".into(),
+            754 * MB
+        )]
+    );
+
+    // By folder: the app's oldest version, with its folder, and ten downloads.
+    let gone: Vec<(String, u64)> = result
+        .gone
+        .folders
+        .iter()
+        .map(|gone| {
+            let folder = &later.entries[gone.at.unwrap()];
+            (later.paths(folder).next().unwrap(), gone.sum.files)
+        })
+        .collect();
+    let mut gone_from: Vec<&str> = gone.iter().map(|(path, _)| path.as_str()).collect();
+    gone_from.sort_unstable();
+    assert_eq!(
+        gone_from,
+        [r"Users\alex\AppData\Local\Inkwren", r"Users\alex\Downloads"]
+    );
+    assert!(
+        gone.contains(&(r"Users\alex\AppData\Local\Inkwren".into(), 16)),
+        "{gone:?}"
+    );
+    assert!(
+        gone.contains(&(r"Users\alex\Downloads".into(), 10)),
+        "{gone:?}"
+    );
+    assert_eq!(result.unknown, 0);
+
+    // Read again at once: nothing changed.
+    let again = list_of(disk_later(NOW + 600_000_000));
+    let result = compare(&Before::new(&later), &again);
+    let changes = [&result.new, &result.grew, &result.shrank];
+    assert!(changes.iter().all(|changes| changes.files.is_empty()));
+    assert!(result.gone.folders.is_empty());
 }

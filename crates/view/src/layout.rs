@@ -175,7 +175,8 @@ impl Layout {
         } else {
             [inside, &[]]
         };
-        let sums = self.add_up(counted.into_iter().flatten());
+        let files = counted.into_iter().flatten();
+        let sums = self.add_up(files.map(|file| (file.at(), file.bytes)));
         let mut marks = vec![false; self.blocks.len()];
         for &file in grown {
             if let Some(mark) = marks.get_mut(self.block_of(file)) {
@@ -210,16 +211,21 @@ impl Layout {
     /// How much of these files is in each block. Every one is counted, because the shortcut of
     /// [`Self::light`] is only right for all files of a period.
     pub(crate) fn sums<'a>(&self, files: impl Iterator<Item = &'a Dated>) -> Vec<Sum> {
+        self.sums_of(files.map(|file| (file.at(), file.bytes)))
+    }
+
+    /// The same for any bytes of any files: each is a position in [`Listing::entries`] and some bytes.
+    pub(crate) fn sums_of(&self, files: impl Iterator<Item = (usize, u64)>) -> Vec<Sum> {
         let sums = self.add_up(files).into_iter();
         sums.map(|(bytes, files)| sum(bytes, files)).collect()
     }
 
     /// The bytes and the number of these files in each block, with everything inside it.
-    fn add_up<'a>(&self, files: impl Iterator<Item = &'a Dated>) -> Vec<(u128, u64)> {
+    fn add_up(&self, files: impl Iterator<Item = (usize, u64)>) -> Vec<(u128, u64)> {
         let mut sums = vec![(0_u128, 0_u64); self.blocks.len()];
-        for file in files {
-            if let Some(sum) = sums.get_mut(self.block_of(file.at())) {
-                sum.0 += u128::from(file.bytes);
+        for (at, bytes) in files {
+            if let Some(sum) = sums.get_mut(self.block_of(at)) {
+                sum.0 += u128::from(bytes);
                 sum.1 += 1;
             }
         }

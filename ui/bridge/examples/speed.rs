@@ -1,5 +1,5 @@
-//! Measures the question `lists`, as the page asks it, for a made-up drive with 2 million files and
-//! folders. From the folder `ui`:
+//! Measures the question `lists`, as the page asks it, and reading again, for a made-up drive with
+//! 2 million files and folders. From the folder `ui`:
 //!
 //!     cargo run --release -p whatfilled-bridge --example speed
 
@@ -14,7 +14,7 @@ use whatfilled_bridge::{Session, from_milliseconds};
 fn main() {
     // From 1601 to 1970 in days, because the page counts from 1970.
     let to_1970 = from_milliseconds(0) / DAY;
-    let mut session = Session::new(drive(), 'C', DAYS * DAY, None);
+    let mut session = Session::new(drive(), 'C', DAYS * DAY, None, None);
     for days in [1, 7, 30, 90, DAYS] {
         let from = (DAYS - days) as i64 - to_1970 as i64;
         let question = format!(r#"{{"ask":"lists","from":{}}}"#, from * 86_400_000);
@@ -29,4 +29,39 @@ fn main() {
         let (median, longest) = (times[4], times[8]);
         println!("{days} days: median {median:.0} ms, longest {longest:.0} ms, {length} bytes");
     }
+
+    // Reading again: the first reading is kept small, and compared with a second one in which some
+    // files grew, and some records were used again.
+    let start = Instant::now();
+    let earlier = session.keep();
+    let keep = start.elapsed().as_secs_f64() * 1000.0;
+    let memory = earlier.memory();
+    drop(session);
+    let mut second = drive();
+    for (at, entry) in second.entries.iter_mut().enumerate() {
+        if entry.is_directory {
+            continue;
+        }
+        if at % 1000 == 1 {
+            entry.on_disk += 1 << 20;
+        }
+        if at % 997 == 1 {
+            entry.reference.sequence += 1;
+        }
+    }
+    let without = drive();
+    let start = Instant::now();
+    drop(Session::new(without, 'C', DAYS * DAY, None, None));
+    let first = start.elapsed().as_secs_f64() * 1000.0;
+    let start = Instant::now();
+    let mut session = Session::new(second, 'C', DAYS * DAY, None, Some(earlier));
+    let again = start.elapsed().as_secs_f64() * 1000.0;
+    let start = Instant::now();
+    let length = session.ask(r#"{"ask":"compare"}"#).len();
+    let answer = start.elapsed().as_secs_f64() * 1000.0;
+    println!(
+        "kept in {keep:.0} ms, {:.1} MB; a session in {first:.0} ms, with the comparison in \
+         {again:.0} ms; the answer in {answer:.0} ms, {length} bytes",
+        memory as f64 / 1e6
+    );
 }

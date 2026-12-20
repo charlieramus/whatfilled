@@ -53,6 +53,11 @@ async fn drives() -> Vec<Drive> {
     drives
 }
 
+/// Asks Windows for the serial number of the volume behind this letter now.
+fn serial(letter: char) -> Option<u32> {
+    whatfilled_helper::serial(letter).ok()
+}
+
 /// Asks Windows how full this drive is now.
 fn space(letter: char) -> Option<Space> {
     let whatfilled_helper::Space { free, total } = whatfilled_helper::space(letter).ok()?;
@@ -65,6 +70,13 @@ fn read(letter: char, reading: tauri::State<'_, Reading>) {
     if letter.is_ascii_uppercase() {
         reading.start(letter);
     }
+}
+
+/// Reads the last drive again, to compare it with the last reading. Windows shows its admin prompt
+/// again. Does nothing if no drive was read.
+#[tauri::command]
+fn again(reading: tauri::State<'_, Reading>) {
+    reading.again();
 }
 
 #[tauri::command]
@@ -138,7 +150,7 @@ fn open(browser_files: &Path) -> tauri::Result<App> {
     let app = tauri::Builder::default()
         .manage(Reading::default())
         .invoke_handler(tauri::generate_handler![
-            ask, cancel, drives, forget, read, show, state
+            again, ask, cancel, drives, forget, read, show, state
         ])
         .build(tauri::generate_context!())?;
     // Not in Tauri's own `setup`, which panics if there is an error.

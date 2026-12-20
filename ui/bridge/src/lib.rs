@@ -23,7 +23,7 @@
 mod answer;
 
 use serde::{Deserialize, Serialize};
-use whatfilled_arrivals::{Category, Period};
+use whatfilled_arrivals::{Before, Category, Comparison, Period, compare};
 use whatfilled_ntfs::Listing;
 use whatfilled_view::{Canvas, Item, Layout, View};
 
@@ -52,6 +52,32 @@ pub struct Session {
     space: Option<Space>,
     map: Option<(u32, Layout)>,
     maps: u32,
+    /// What changed since a first reading of the same drive, if this is a second one.
+    compared: Option<Compared>,
+}
+
+/// A first reading of a drive, kept small, to compare a second reading of the same drive with. It
+/// has no names, and is only ever in memory.
+#[derive(Debug)]
+pub struct Earlier {
+    before: Before,
+    now: u64,
+    space: Option<Space>,
+}
+
+impl Earlier {
+    /// The bytes that this takes.
+    pub fn memory(&self) -> usize {
+        self.before.memory()
+    }
+}
+
+/// The comparison, and the moment and the free space of the first reading.
+#[derive(Debug)]
+struct Compared {
+    since: u64,
+    space: Option<Space>,
+    comparison: Comparison,
 }
 
 /// Everything that the page can ask.
@@ -82,6 +108,9 @@ enum Question {
     },
     /// The two answers.
     Lists { from: i64, until: Option<i64> },
+    /// What changed since the first reading, a third answer. With the number of the last map, also
+    /// how much is new or grew in each of its blocks.
+    Compare { map: Option<u32> },
     /// More about a file or folder, and the folders that lead to it.
     Details { item: Place },
 }
@@ -126,8 +155,20 @@ impl From<Item> for Place {
 
 impl Session {
     /// `now` is when the list was finished, in the units of NTFS. `space` is from the same moment, or
-    /// `None` if nobody knows it.
-    pub fn new(listing: Listing, letter: char, now: u64, space: Option<Space>) -> Session {
+    /// `None` if nobody knows it. `earlier` is a first reading of the same drive, to compare this one
+    /// with. It is dropped once the comparison is made.
+    pub fn new(
+        listing: Listing,
+        letter: char,
+        now: u64,
+        space: Option<Space>,
+        earlier: Option<Earlier>,
+    ) -> Session {
+        let compared = earlier.map(|earlier| Compared {
+            since: earlier.now,
+            space: earlier.space,
+            comparison: compare(&earlier.before, &listing),
+        });
         Session {
             view: View::new(listing),
             letter,
@@ -135,7 +176,22 @@ impl Session {
             space,
             map: None,
             maps: 0,
+            compared,
         }
+    }
+
+    /// Keeps what a comparison with the next reading of this drive needs. After this, the session
+    /// can be dropped, and with it the whole list.
+    pub fn keep(&self) -> Earlier {
+        Earlier {
+            before: Before::new(self.view.listing()),
+            now: self.now,
+            space: self.space,
+        }
+    }
+
+    pub fn letter(&self) -> char {
+        self.letter
     }
 
     /// Always gives an answer in JSON, also to a question that makes no sense.
@@ -169,7 +225,8 @@ impl Session {
     fn answer(&mut self, question: Question) -> Result<String, String> {
         match question {
             Question::Drive {} => {
-                let drive = answer::drive(&self.view, self.letter, self.now, self.space);
+                let since = self.compared.as_ref().map(|compared| compared.since);
+                let drive = answer::drive(&self.view, self.letter, self.now, self.space, since);
                 Ok(ok(&drive))
             }
             Question::Timeline { days } => {
@@ -230,6 +287,24 @@ impl Session {
             Question::Lists { from, until } => {
                 let period = self.period(from, until);
                 Ok(ok(&answer::lists(&self.view, period)))
+            }
+            Question::Compare { map } => {
+                let compared = self.compared.as_ref();
+                let compared = compared.ok_or("There is no first reading to compare with.")?;
+                let layout = match map {
+                    Some(map) => {
+                        let layout = self.map.as_ref().filter(|(number, _)| *number == map);
+                        Some(&layout.ok_or("This is not the last map.")?.1)
+                    }
+                    None => None,
+                };
+                let changes = answer::Changes {
+                    since: compared.since,
+                    before: compared.space,
+                    now: self.space,
+                    comparison: &compared.comparison,
+                };
+                Ok(ok(&answer::compare(&self.view, &changes, layout)))
             }
             Question::Details { item } => {
                 let details = self.view.details(item.into());
