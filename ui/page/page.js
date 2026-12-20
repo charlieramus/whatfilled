@@ -62,6 +62,8 @@ export async function show(ask, reveal) {
   /** Both count up, so that only the newest click and the newest map go on. */
   let clicks = 0;
   let maps = 0;
+  /** The number of the map that is on the page. Another one is on its way if `maps` is higher. */
+  let shown = 0;
 
   /** For everything that starts with a click or a key. */
   const run = (what) =>
@@ -185,6 +187,7 @@ export async function show(ask, reveal) {
     const answer = await ask({ ask: "map", folder, width, height, title: 1.25 * rem, edge: 3 });
     if (asked !== maps) return;
     map = answer;
+    shown = asked;
     chosen = told = alone = null;
     $("mark").hidden = true;
     $("map").style.height = `${height}px`;
@@ -223,13 +226,11 @@ export async function show(ask, reveal) {
         try {
           answer = await ask({ ask: "light", map: asked.map, from, until, file });
         } catch (error) {
-          // Fine if there is a new map now.
-          if (asked === map) throw error;
+          // Fine if there is a new map now, or one on its way, which then asks for its own light.
+          if (asked === map && shown === maps) throw error;
         }
-        if (asked !== map) {
-          again = true;
-          continue;
-        }
+        if (asked !== map) again = true;
+        if (asked !== map || !answer) continue;
         lit = answer;
         aloneLit = { of: file, ...lit.file };
         light(drawn, map, lit);

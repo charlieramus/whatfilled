@@ -170,7 +170,36 @@ Verify: the full check set; CI green. Report anything that was skipped and why.
 
 ## Stage 3 Report
 
-_Pending._
+**Done. Rows, map and details agree, also when answers come late and in another order. One old bug was found and fixed. The documents have the new rules.**
+
+**2. From the large answer to one file, and back,** in the demo. The button "Show in Explorer" was put in for this, because the demo has none.
+
+| | Steps |
+|---|---|
+| Mouse, a file in "Folders" or "May have grown" | 2 clicks: the row, "Show in Explorer" |
+| Mouse, the largest new file | 3 clicks: "Files", the row, "Show in Explorer" |
+| And back to the row | 1 more |
+| Keyboard, the largest new file | 12 Tabs to "Files", and 15 keys until the file is shown. 19 with Explorer and the way back |
+
+**Where it was not clear what to do next.** This is what Claude noticed. A second person can tell more.
+- **At the top of the page,** nothing says that the lists further down can be clicked. On a screen of 800 pixels, they are out of sight.
+- **"Files"** is only found by who scrolls to the list. Its best case is the question "which file was it?", and the page doesn't raise that at the top.
+- **With the keyboard,** the two links of the demo, the periods, the map and the slider come first.
+- None of it was changed, because it would move things on the page for a guess. It is in `NOW.md`, to be watched with the second person.
+
+**3. Trying to break it:** 54 checks, with answers that are late by up to 120 ms and come in another order.
+- **Found:** if the slider moved at the moment when a new map was on its way, the page said "That did not work: This is not the last map." Nothing else was wrong, but the message stayed. Going into a folder on the map could do this before this log too, so v0.3.0 has it. Now the page waits for the new map. No test in the repo has this case, because the browser test can't make an answer late.
+- **Held:** four rows at once, a row right after the trail and the other way round, a double click on a row, a row while the slider moves, a row right after the window got narrower, and while it does, wider again, and the other view while a row is on its way. The last click wins, and the trail, the details and the period fit together.
+- A double click never reaches "Show in Explorer", even if that button is under the mouse by then.
+- If "Back to the list" has the focus when it goes away, the map gets it.
+
+**4. and 5. Documents.** `docs/design.md` has five new rules. `LIMITS.md` says that a file with several names is in the lists and on the map only under the first. That is not new, but a click makes it visible now. `README.md` waits for V9.
+
+**6. `NOW.md`** has V7 as done, and what is open.
+
+**1. Verify:** format, clippy and `cargo deny check` pass for both workspaces, and the WebAssembly build and the demo build too. All tests pass: 158 and 18 with Rust, 24 with `node --test`, and the browser test in Chrome. The looks of Stages 1 and 2 were run again and pass. CI and fuzzing are green for Stage 1 (`d62cbef`) and Stage 2 (`c508bf1`), with the browser test in Firefox and Chrome. The result for this commit can't be in it.
+
+**Skipped:** the window itself was not started. It shows the same page, but "Show in Explorer" from a row was only tried with a stand-in. A real drive waits for V9, as planned. A real screen reader, a phone and Safari were not tried. `/verify` is red for the reason in the Stage 1 Report.
 
 ---
 
