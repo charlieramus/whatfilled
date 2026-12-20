@@ -9,8 +9,8 @@ use std::os::windows::io::{AsHandle, OwnedHandle};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 use whatfilled_helper::{
-    HelperError, Limits, PIPE_PREFIX, Progress, Step, drives, message, read_drive, receive_from,
-    show_in_explorer,
+    HelperError, Limits, PIPE_PREFIX, Progress, Space, Step, drives, message, read_drive,
+    receive_from, show_in_explorer, space,
 };
 use whatfilled_ntfs::{Entry, FileReference, Listing, Name};
 
@@ -217,6 +217,29 @@ fn drives_have_a_reason_if_they_cannot_be_read() {
     let drives = drives();
     assert!(drives.iter().any(|(l, result)| *l == 'C' && result.is_ok()));
     assert!(drives.iter().all(|(l, _)| *l != free_letter()));
+}
+
+#[test]
+fn how_full_a_drive_is() {
+    let Space { free, total } = space('C').unwrap();
+    // Windows needs more than 10 GB for itself.
+    assert!(total > 10 << 30, "{total}");
+    assert!(free < total, "{free} of {total}");
+    assert_eq!(space('c').unwrap().total, total);
+    for letter in [free_letter(), '1', '\\', '\0', 'é'] {
+        assert!(space(letter).is_err(), "{letter:?}");
+    }
+}
+
+#[test]
+fn numbers_that_make_no_sense_are_no_answer() {
+    let space = |free, total| Space::new(free, total).map(|space| (space.free, space.total));
+    assert_eq!(space(0, 1), Some((0, 1)));
+    assert_eq!(space(1, 1), Some((1, 1)));
+    assert_eq!(space(u64::MAX, u64::MAX), Some((u64::MAX, u64::MAX)));
+    for (free, total) in [(0, 0), (1, 0), (2, 1), (u64::MAX, 1)] {
+        assert_eq!(space(free, total), None, "{free} of {total}");
+    }
 }
 
 #[test]

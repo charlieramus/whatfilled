@@ -8,7 +8,7 @@ import { test } from "node:test";
 process.env.TZ = "Europe/Berlin";
 
 const { nextBlock } = await import("../page/map.js");
-const { count, date, dates, gaps, place, safe, size } = await import("../page/text.js");
+const { count, date, dates, gaps, place, safe, size, space } = await import("../page/text.js");
 const { bars, biggestOf, dayStarts, daysIn, last, moved, position, words } = await import(
   "../page/time.js"
 );
@@ -171,6 +171,16 @@ test("the period in words", () => {
   assert.equal(words({ from: cut, until: day(4) }, NOW), "on Dec 3 after 14:05");
   const before = [new Date(2025, 2, 30, 7, 30), new Date(2025, 2, 31)].map(Number);
   assert.equal(words({ from: before[0], until: before[1] }, NOW), "on Mar 30 2025 after 07:30");
+});
+
+test("how full a drive is", () => {
+  const GB = 1024 ** 3;
+  for (const [free, total, expected] of [
+    [14.2 * GB, 476 * GB, "14.2 GB free of 476.0 GB"],
+    [0, 476 * GB, "0 bytes free of 476.0 GB"],
+    [700 * 1024 ** 2, 2048 * GB, "700 MB free of 2.0 TB"],
+    [GB, GB, "1.0 GB free of 1.0 GB"],
+  ]) assert.equal(space({ free, total }), expected);
 });
 
 test("arrow keys go to the block beside", () => {
