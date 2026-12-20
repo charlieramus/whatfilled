@@ -119,7 +119,34 @@ of the question, and how large the answer is now.
 
 ## Stage 2 Report
 
-_Pending._
+**Done. Above the "Arrived" list are two buttons, "Folders" and "Files". "Files" shows the 100 largest files that arrived, and the total above them stays the same.**
+
+**How it works**
+- **The answer to `lists`** has `files`: up to 100, largest first, each with item, path, label, size and the date it arrived. `other_files` has the number and size of the rest. Nothing new is worked out in `crates/arrivals`.
+- **A row works as in Stage 1:** it leads to the file on the map, and back.
+- **The choice stays** when the period changes. It is only in memory, so it is gone when the window closes.
+- **"Back to the list" goes away** when the other view is chosen, because the row is gone then.
+- "May have grown" has no buttons, and the command and "Copy as text" write the same as before.
+
+**It already shows something that the folders don't:** on the made-up disk, the game is the largest folder, but the largest single files are two videos from the phone.
+
+**Nothing, one and empty files:** "nothing" with an empty list, "2 KB in 1 file" with one row, and "0 bytes in 2 files" with two rows of "0 bytes". The buttons stay in all of these, so that nothing jumps.
+
+**A screen reader** gets the chosen view from the button, which says that it is pressed and keeps the focus. The list is not announced. This was checked in the page, and not with a real screen reader.
+
+**Measured** with `ui/bridge/examples/speed.rs`, which is new. It asks the whole question, as JSON, on the same made-up drive as `crates/view/examples/speed.rs`, with 2 million files and folders. Median of 9, and the higher one of two runs:
+
+| Period | Before | Now | Answer before | Answer now |
+|---|---|---|---|---|
+| 1 day | 95 ms | 73 ms | 7 KB | 36 KB |
+| 7 days | 169 ms | 146 ms | 5 KB | 33 KB |
+| 30 days | 294 ms | 282 ms | 5 KB | 34 KB |
+| 90 days | 523 ms | 501 ms | 5 KB | 32 KB |
+| all 1000 days | 2,125 ms | 2,087 ms | 12 KB | 35 KB |
+
+The differences in time are how much this computer varies, and not a gain. The answer is larger by about 30 KB, because it has up to 100 more paths. Its numbers can't be compared with those of C: in V6 (54 to 515 ms), where fewer files arrive in a day. V9 measures C: again.
+
+**Verify:** format, clippy and `cargo deny check` pass for both workspaces, and the WebAssembly build and the demo build too. All tests pass: 158 and 18 with Rust, 24 with `node --test`, and the browser test in Chrome with a new step for the two views. Firefox runs on CI only. The new test with Rust has the order, the limit, the rest, nothing, only one file, and the same total for both views. The label and the file with two names are in tests that were there before. **Looked at** in light, dark, a contrast theme and 360 pixels, with the mouse and the keyboard: 54 new checks, and the 69 of Stage 1 again. `/verify` has the same red as in Stage 1, the helper's test that wants admin rights.
 
 ---
 

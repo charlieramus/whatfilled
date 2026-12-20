@@ -44,7 +44,19 @@ changed in the future.bin | 1 | 25 | 1073741824
   {"kind": "in", "item": 10, "path": "table.xlsx", "files": 1, "bytes": 524288, "mostly": [18, 18]},
   {"kind": "in", "item": 11, "path": "notes.txt", "files": 1, "bytes": 4096, "mostly": [18, 18]},
   {"kind": "in", "item": 12, "path": "empty.txt", "files": 1, "bytes": 0, "mostly": [19, 19]}
-], "others": {"files": 0, "bytes": 0}, "other_places": 0, "in_future": {"files": 1, "bytes": 1073741824}},
+], "others": {"files": 0, "bytes": 0}, "other_places": 0, "files": [
+  {"item": 2, "path": "film.mp4", "bytes": 42949672960, "arrived": 14},
+  {"item": 3, "path": "hiberfil.sys", "label": "Windows hibernation file", "bytes": 6442450944, "arrived": 16},
+  {"item": 4, "path": "photos.zip", "bytes": 3758096384, "arrived": 8},
+  {"item": 5, "path": "Žluťoučký 日本語 📁.mov", "bytes": 2147483648, "arrived": 5},
+  {"item": 6, "path": "swapfile.sys", "label": "Windows swap file, for paused apps", "bytes": 268435456, "arrived": 10},
+  {"item": 7, "path": "setup.exe", "bytes": 157286400, "arrived": 9},
+  {"item": 8, "path": "song.wav", "bytes": 52428800, "arrived": 9},
+  {"item": 9, "path": "letter.docx", "bytes": 1048576, "arrived": 17},
+  {"item": 10, "path": "table.xlsx", "bytes": 524288, "arrived": 18},
+  {"item": 11, "path": "notes.txt", "bytes": 4096, "arrived": 18},
+  {"item": 12, "path": "empty.txt", "bytes": 0, "arrived": 19}
+], "other_files": {"files": 0, "bytes": 0}, "in_future": {"files": 1, "bytes": 1073741824}},
 "may_have_grown": {"files": [
   {"item": 13, "path": "workshop.vhdx", "bytes": 90194313216, "modified": 13},
   {"item": 14, "path": "pagefile.sys", "label": "Windows page file, used as extra memory", "bytes": 9663676416, "modified": 17},

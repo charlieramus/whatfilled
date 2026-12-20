@@ -187,6 +187,29 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.equal(await page.run(`return document.getElementById("back")`), null);
       });
 
+      await t.test("the biggest new files are another view of what arrived", async () => {
+        await page.open(DEMO);
+        await page.wait(READY);
+        const text = (css) => page.run(`return document.querySelector(${JSON.stringify(css)}).textContent`);
+        const pressed = () => page.run(`return document.querySelector("#views [aria-pressed=true]").textContent`);
+        const total = await text("#arrived-total");
+        assert.equal(await pressed(), "Folders");
+        await page.click("#views [value=files]");
+        assert.equal(await pressed(), "Files");
+        assert.equal(await text("#arrived-total"), total);
+        let file = await text("#arrived li button");
+        assert.match(file, /^C:\\Users\\alex\\Videos\\From my phone\\VID_\d+\.mp4$/);
+        assert.match(await text("#arrived li:last-child"), /^\d+\.\d GB in \d+ other files$/);
+        // The choice stays with another period, and a row works as the others do.
+        await page.click("#lengths [value='720']");
+        await page.wait(`document.getElementById("arrived-total").textContent !== ${JSON.stringify(total)}`);
+        assert.equal(await pressed(), "Files");
+        file = await text("#arrived li button");
+        await page.click("#arrived li button");
+        await page.wait(`document.getElementById("back")`);
+        assert.equal(await text("#details .title"), file);
+      });
+
       await t.test("a click chooses the biggest day, and another one goes back", async () => {
         await page.open(DEMO);
         await page.wait(READY);

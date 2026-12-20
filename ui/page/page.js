@@ -41,6 +41,8 @@ export async function show(ask, reveal) {
   let before = null;
   /** The last answer with the two lists, and the period that it is for. */
   let answered = null;
+  /** What the list of what arrived shows: `folders` or `files`. Both are all of the same total. */
+  let view = "folders";
   /** What the map shows: the folders from the drive down to this one. */
   let trail = [{ item: "drive", name: `${letter}:` }];
   let map = null;
@@ -459,6 +461,26 @@ export async function show(ask, reveal) {
     };
   }
 
+  function fillArrived() {
+    for (const choice of $("views").children) {
+      choice.setAttribute("aria-pressed", String(choice.value === view));
+    }
+    if (!answered) return;
+    const { arrived } = answered.lists;
+    const { one, range } = dates(answered.period.from, now);
+    const isFiles = view === "files";
+    const lines = isFiles
+      ? arrived.files.map((file) => [path(letter, file.path), one(file.arrived), file])
+      : arrived.places.map((entry) => [place(entry, letter), range(entry.mostly), entry]);
+    const { bytes } = isFiles ? arrived.other_files : arrived.others;
+    const others = isFiles ? arrived.other_files.files : arrived.other_places;
+    fill(
+      $("arrived"),
+      lines.map(([where, when, { bytes, label, item }]) => [bytes, where, label, when, item]),
+      others > 0 ? `${size(bytes)} in ${count(others, isFiles ? "other file" : "other place")}` : "",
+    );
+  }
+
   async function showLists() {
     const asked = period;
     const [lists, found] = await Promise.all([
@@ -471,24 +493,13 @@ export async function show(ask, reveal) {
     answered = { lists, period: asked };
     fillBox();
     forgetLine();
+    fillArrived();
     const { arrived, may_have_grown: grown } = lists;
-    const { one, range } = dates(asked.from, now);
+    const { one } = dates(asked.from, now);
 
     const { files, bytes } = arrived.total;
     const total = `${size(bytes)} in ${count(files, "file")}`;
     $("arrived-total").textContent = files > 0 ? total : "nothing";
-    const others = `${size(arrived.others.bytes)} in ${count(arrived.other_places, "other place")}`;
-    fill(
-      $("arrived"),
-      arrived.places.map((entry) => [
-        entry.bytes,
-        place(entry, letter),
-        entry.label,
-        range(entry.mostly),
-        entry.item,
-      ]),
-      arrived.other_places > 0 ? others : "",
-    );
 
     const many = grown.files.length + grown.others;
     const large = many > 0 ? count(many, "large file") : "no large files";
@@ -572,6 +583,15 @@ export async function show(ask, reveal) {
   });
   for (const length of $("lengths").children) {
     length.addEventListener("click", () => setPeriod(last(Number(length.value), now)));
+  }
+  for (const choice of $("views").children) {
+    choice.addEventListener("click", () => {
+      if (view === choice.value) return;
+      view = choice.value;
+      // Before the old lines are gone, because one of them can be the way back.
+      if ($("arrived").contains(cameFrom?.line)) forgetLine();
+      fillArrived();
+    });
   }
   $("span").addEventListener("change", () => run(showDays));
 

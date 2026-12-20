@@ -178,6 +178,12 @@ fn every_place_leads_somewhere() {
         json!(["ntfs", "", "ntfs"]),
     ];
     assert_eq!(found, expected);
+    // The one with two names is there once, under the first.
+    let files = lists["ok"]["arrived"]["files"].as_array().unwrap();
+    let items: Vec<_> = files.iter().map(|file| file["item"].clone()).collect();
+    assert_eq!(items, [4, 6, 5, 7, 1]);
+    assert_eq!(files[0]["path"], r"folder\large\film");
+    assert_eq!(lists["ok"]["arrived"]["total"]["files"], 5);
 
     let mut folders = |item: Value| {
         let details = ask(&mut session, json!({"ask": "details", "item": item}))["ok"].take();
@@ -195,6 +201,51 @@ fn every_place_leads_somewhere() {
     assert_eq!(folders(json!(2)), [json!("drive")]);
     assert_eq!(folders(json!(7)), [json!("drive"), json!("unknown")]);
     assert_eq!(folders(json!(1)), [json!("drive"), json!("ntfs")]);
+}
+
+/// The folders and the files are two views of one total.
+#[test]
+fn the_largest_files_that_arrived() {
+    // From small to large, and some that did not arrive in the period.
+    let names: Vec<_> = (0..150).map(|at| format!("file {at}")).collect();
+    let mut files: Vec<_> = (0..150)
+        .map(|at| (&*names[at as usize], NOW - DAY, NOW - 9 * DAY, at * 10))
+        .collect();
+    files.push(("before", NOW - 20 * DAY, NOW, LARGE));
+    files.push(("tomorrow", NOW + DAY, NOW, LARGE));
+    let mut session = session(&files);
+    let mut arrived = |from: i64, until: Option<i64>| {
+        let question = json!({"ask": "lists", "from": from, "until": until});
+        ask(&mut session, question)["ok"]["arrived"].take()
+    };
+    let sums = |answer: &Value, list: &str, others: &str| {
+        let shown = answer[list].as_array().unwrap().iter();
+        let shown: u64 = shown.map(|one| one["bytes"].as_u64().unwrap()).sum();
+        shown + answer[others]["bytes"].as_u64().unwrap()
+    };
+    let week = arrived(NOW - 7 * DAY, None);
+    let largest = week["files"].as_array().unwrap();
+    assert_eq!(largest.len(), 100);
+    let expected =
+        json!({"item": 151, "path": r"folder\file 149", "bytes": 1490, "arrived": NOW - DAY});
+    assert_eq!(largest[0], expected);
+    let order = largest.iter().map(|file| file["bytes"].as_u64().unwrap());
+    assert!(order.eq((50..150).rev().map(|at| at * 10)));
+    let rest = (0..50).map(|at| at * 10).sum::<u64>();
+    assert_eq!(week["other_files"], json!({"files": 50, "bytes": rest}));
+    assert_eq!(week["total"]["files"], 150);
+    for view in [("files", "other_files"), ("places", "others")] {
+        assert_eq!(week["total"]["bytes"], sums(&week, view.0, view.1));
+    }
+
+    // Nothing, and only one.
+    let nothing = arrived(NOW - 5 * DAY, Some(NOW - 4 * DAY));
+    assert_eq!(nothing["files"], json!([]));
+    assert_eq!(nothing["other_files"], json!({"files": 0, "bytes": 0}));
+    let one = arrived(NOW - 21 * DAY, Some(NOW - 19 * DAY));
+    assert_eq!(one["files"].as_array().unwrap().len(), 1);
+    assert_eq!(one["files"][0]["path"], r"folder\before");
+    assert_eq!(one["other_files"], json!({"files": 0, "bytes": 0}));
 }
 
 #[test]
@@ -246,6 +297,9 @@ fn well_known_files_have_a_label() {
     assert_eq!(places[0]["label"], "Windows hibernation file");
     let files = &lists["may_have_grown"]["files"];
     assert_eq!(files[0]["path"], "pagefile.sys");
+    let largest = &lists["arrived"]["files"];
+    assert_eq!(largest[0]["label"], "Windows hibernation file");
+    assert!(largest[1].is_object() && largest[1].get("label").is_none());
     let label = "Windows page file, used as extra memory";
     assert_eq!(files[0]["label"], label);
     let mut details = |item: usize| {
@@ -283,6 +337,9 @@ fn the_answer_that_the_text_is_made_from() {
     for place in answer["arrived"]["places"].as_array_mut().unwrap() {
         let mostly = place["mostly"].as_array_mut().unwrap();
         mostly.iter_mut().for_each(to_day);
+    }
+    for file in answer["arrived"]["files"].as_array_mut().unwrap() {
+        to_day(&mut file["arrived"]);
     }
     for file in answer["may_have_grown"]["files"].as_array_mut().unwrap() {
         to_day(&mut file["modified"]);

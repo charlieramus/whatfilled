@@ -184,7 +184,21 @@ struct Arrived {
     /// What is in places that are not in the list, and how many those are.
     others: Amount,
     other_places: usize,
+    /// The largest files of the same total: another view of it, and nothing to add to the places.
+    files: Vec<ArrivedFile>,
+    /// The files that are not in the list.
+    other_files: Amount,
     in_future: Amount,
+}
+
+#[derive(Serialize)]
+struct ArrivedFile {
+    item: Place,
+    path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    label: Option<&'static str>,
+    bytes: u64,
+    arrived: i64,
 }
 
 #[derive(Serialize)]
@@ -249,6 +263,20 @@ pub fn lists(view: &View, period: Period) -> Lists {
             mostly: [place.mostly.0, place.mostly.1].map(to_milliseconds),
         }
     });
+    let mut other_files = arrived.total;
+    let largest = arrived.files.iter().take(LONGEST_LIST).filter_map(|&at| {
+        let file = view.listing().entries.get(at)?;
+        other_files.files = other_files.files.saturating_sub(1);
+        other_files.bytes = other_files.bytes.saturating_sub(file.on_disk);
+        Some(ArrivedFile {
+            item: Place::At(at),
+            path: view.listing().paths(file).next().unwrap_or_default(),
+            label: label_of(view.listing(), at),
+            bytes: file.on_disk,
+            arrived: to_milliseconds(arrived_on(file)),
+        })
+    });
+    let largest = largest.collect();
     let files = grown.files.iter().take(LONGEST_LIST).filter_map(|&at| {
         let file = view.listing().entries.get(at)?;
         Some(GrownFile {
@@ -265,6 +293,8 @@ pub fn lists(view: &View, period: Period) -> Lists {
             places: places.collect(),
             others: sum.into(),
             other_places,
+            files: largest,
+            other_files: other_files.into(),
             in_future: arrived.in_future.into(),
         },
         may_have_grown: Grown {
