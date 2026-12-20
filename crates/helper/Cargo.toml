@@ -32,6 +32,7 @@ features = [
     "Win32_UI_WindowsAndMessaging",
 ]
 
-# For the tests only: volumes that are built by hand.
+# Volumes that are built by hand, for the tests, and the two answers, for the `kinds` example.
 [dev-dependencies]
+whatfilled-arrivals = { path = "../arrivals", version = "0.3.0" }
 whatfilled-made-up = { path = "../made-up", version = "0.3.0" }

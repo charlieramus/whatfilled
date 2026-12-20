@@ -249,6 +249,94 @@ fn the_largest_files_that_arrived() {
 }
 
 #[test]
+fn what_kind_of_files_arrived() {
+    let mut session = session(&[
+        ("a.mp4", NOW - DAY, NOW - DAY, 10),
+        ("b.MKV", NOW - DAY, NOW - DAY, 20),
+        ("c.jpg", NOW - DAY, NOW - DAY, 40),
+        ("d.pdf", NOW - DAY, NOW - DAY, 0),
+        ("unclear", NOW - DAY, NOW - DAY, 500),
+        ("old.zip", NOW - 20 * DAY, NOW - DAY, LARGE),
+        ("tomorrow.iso", NOW + DAY, NOW + DAY, 5),
+        ("long ago.txt", NOW - 90 * DAY, NOW - 90 * DAY, 7),
+    ]);
+    let mut kinds = |from: i64, until: Option<i64>| {
+        let question = json!({"ask": "lists", "from": from, "until": until});
+        let arrived = ask(&mut session, question)["ok"]["arrived"].take();
+        let kinds = arrived["kinds"].as_array().unwrap().clone();
+        // Always the same total as everything else that arrived.
+        for part in ["files", "bytes"] {
+            let sum: u64 = kinds.iter().map(|kind| kind[part].as_u64().unwrap()).sum();
+            assert_eq!(arrived["total"][part], sum);
+        }
+        kinds
+    };
+    let kind = |kind, files, bytes| json!({"kind": kind, "files": files, "bytes": bytes});
+    let week = [
+        kind("Pictures", 1, 40),
+        kind("Videos", 2, 30),
+        kind("Documents", 1, 0),
+        kind("Other", 1, 500), // The largest, but always last.
+    ];
+    assert_eq!(kinds(NOW - 7 * DAY, None), week);
+    let month = kinds(NOW - 30 * DAY, None);
+    assert_eq!(month[0], kind("Archives and disk images", 1, LARGE));
+    assert_eq!(month[1..], week);
+    // Only what is not clear, and nothing at all.
+    assert_eq!(
+        kinds(NOW - 100 * DAY, Some(NOW - 80 * DAY)),
+        [kind("Other", 1, 7)]
+    );
+    assert!(kinds(NOW - 9 * DAY, Some(NOW - 8 * DAY)).is_empty());
+}
+
+#[test]
+fn one_kind_is_a_part_of_the_light() {
+    let mut session = session(&[
+        ("a.mp4", NOW - DAY, NOW - DAY, 3 * LARGE),
+        ("b.jpg", NOW - DAY, NOW - DAY, LARGE),
+        ("old.mp4", NOW - 20 * DAY, NOW - DAY, LARGE),
+    ]);
+    ask(&mut session, map(json!("drive")));
+    let mut light = |days: i64, kind: Value| {
+        let from = NOW - days * DAY;
+        let question = json!({"ask": "light", "map": 1, "from": from, "kind": kind});
+        ask(&mut session, question)
+    };
+    for days in [7, 30] {
+        let all = light(days, Value::Null);
+        assert!(all["ok"]["total"].is_object() && all["ok"].get("of_kind").is_none());
+        for kind in ["Videos", "Pictures", "Documents"] {
+            let mut with = light(days, json!(kind));
+            let of_kind = with["ok"].as_object_mut().unwrap().remove("of_kind");
+            // Everything else stays about all files.
+            assert_eq!(with, all);
+            let bytes = match (kind, days) {
+                ("Videos", 7) => 3 * LARGE,
+                ("Videos", _) => 4 * LARGE,
+                ("Pictures", _) => LARGE,
+                _ => 0,
+            };
+            let of_kind = of_kind.unwrap();
+            assert_eq!(of_kind["total"]["bytes"], bytes);
+            assert_eq!(of_kind["arrived"][0], bytes);
+            let blocks = of_kind["arrived"].as_array().unwrap().len();
+            assert_eq!(blocks, all["ok"]["arrived"].as_array().unwrap().len());
+        }
+    }
+    assert_eq!(
+        light(7, json!("videos")),
+        json!({"error": "There is no such kind."})
+    );
+    let mut kind = |item: usize| {
+        let details = ask(&mut session, json!({"ask": "details", "item": item}));
+        details["ok"].get("kind").cloned()
+    };
+    assert_eq!(kind(2), Some(json!("Videos")));
+    assert_eq!(kind(1), None);
+}
+
+#[test]
 fn a_file_without_a_block_has_light_too() {
     let mut session = session(&[
         ("large", NOW - 20 * DAY, NOW - 20 * DAY, 100_000 * LARGE),

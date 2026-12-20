@@ -4,7 +4,10 @@ use whatfilled_ntfs::{Entry, FileReference, Listing, Name};
 
 const ENTRIES: usize = 2_000_000;
 pub const DAY: u64 = 24 * 36_000_000_000;
-pub const DAYS: u64 = 1000;
+/// Five years.
+pub const DAYS: u64 = 1826;
+/// Some of each kind, and as many that are not clear.
+const ENDINGS: [&str; 8] = [".dll", ".exe", ".jpg", ".mp4", ".zip", ".dat", ".json", ""];
 
 /// One folder for about eight files, up to ten deep, as on a normal drive.
 pub fn drive() -> Listing {
@@ -46,7 +49,7 @@ pub fn drive() -> Listing {
             created: date,
             modified: date,
             names: [Name {
-                text: format!("a normal name {at}").into(),
+                text: format!("a normal name {at}{}", ENDINGS[random(8) as usize]).into(),
                 created: date,
                 parent,
             }]

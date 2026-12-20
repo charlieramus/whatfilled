@@ -33,6 +33,15 @@ struct Drive {
     letter: char,
     /// Why it can't be read, if that is clear already.
     problem: Option<String>,
+    /// Only for a drive that can be read, and if Windows knows it.
+    space: Option<Space>,
+}
+
+/// In bytes.
+#[derive(Serialize)]
+struct Space {
+    free: u64,
+    total: u64,
 }
 
 /// The drives of this computer, with C: first.
@@ -41,11 +50,18 @@ async fn drives() -> Vec<Drive> {
     let drives = whatfilled_helper::drives().into_iter();
     let drives = drives.map(|(letter, result)| Drive {
         letter,
+        // Not for the others: a network drive that doesn't answer would hold up the whole list.
+        space: result.is_ok().then(|| space(letter)).flatten(),
         problem: result.err().map(|error| error.explain(letter)),
     });
     let mut drives: Vec<_> = drives.collect();
     drives.sort_by_key(|drive| drive.letter != 'C');
     drives
+}
+
+fn space(letter: char) -> Option<Space> {
+    let whatfilled_helper::Space { free, total } = whatfilled_helper::space(letter).ok()?;
+    Some(Space { free, total })
 }
 
 /// Windows shows its admin prompt for this. `state` says how it goes on.
@@ -150,6 +166,17 @@ fn open(browser_files: &Path) -> tauri::Result<App> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_drive_has_a_problem_or_its_space() {
+        let drives = tauri::async_runtime::block_on(drives());
+        assert_eq!(drives.first().unwrap().letter, 'C');
+        assert!(drives.first().unwrap().space.is_some());
+        for drive in &drives {
+            // Windows may not know the space of a drive that can be read, but never the other way.
+            assert!(drive.problem.is_none() || drive.space.is_none());
+        }
+    }
 
     #[test]
     fn only_our_own_page_can_be_opened() {

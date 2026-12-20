@@ -2,7 +2,7 @@
 
 Charlie chose this look, "Daylight", over a second one ("Floor plan", with outlines, violet and the lists beside the map) on 2026-12-19. The page is in `ui/page`, for the demo and the window.
 
-**In this order:** the answer as one large sentence, the biggest day, the map over the full width, the details of the chosen block, the slider, the two answers as lists, and the button that shows them as text.
+**In this order:** the answer as one large sentence, the biggest day, the map over the full width, the details of the chosen block, the slider, the two answers as lists, with the kinds of files at the top of what arrived, and the button that shows them as text.
 
 **Colour has two jobs, and no others:**
 
@@ -29,7 +29,10 @@ Everything else is grey, white or near black. The pair was checked for the commo
 - Who comes from a row gets "Back to the list" in the details, after everything else there. It leads to the same row at the same height, and is only there while that row is, and the map still shows its folder.
 - A file that is too small for a block has details like any other. The map marks the block with the many small files, and the details say so.
 - "Folders" and "Files" are two views of one total. They are never side by side, and the total stands above both.
-- The page only scrolls by itself after a click on a row or on "Back to the list", and never moves another page around it.
+- The kinds of files stand inside "Arrived", between its total and the lists, because they are that total told in another way. "May have grown" has none. Each has its size, its words, and a flat bar for its share on a grey track. They are told apart by words and length, and never by new colours.
+- A kind is a button that stays pressed, in the colours of any pressed button. It lights only its files on the map, and no number anywhere else changes.
+- The key above the map always says what orange means: "Arrived", or the one kind that is lit, how much that is, and the way back. With a kind chosen, the map says "lit" and not "arrived", and the details say both.
+- The page only scrolls by itself after a click on a row, on a kind, or on "Back to the list", and never moves another page around it.
 - The box with the answer as text is the only thing that opens over the page. It is flat, with a border and no shadow. Its text has letters of equal width, because it has columns, and long lines go on in the next one, so that everything can be read before it is copied.
 - The map is a picture. Whatever it says, the lists or the details say too.
 - It has to work at 360 pixels, at 200% zoom, and with the keyboard alone.

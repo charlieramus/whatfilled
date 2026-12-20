@@ -11,5 +11,7 @@
   { "ask": "light", "map": 7, "from": 0 },
   { "ask": "details", "item": 12 },
   { "ask": "map", "folder": 15, "width": 200, "height": 120, "title": 0, "edge": 0 },
-  { "ask": "light", "map": 2, "from": 1780995200000, "file": 30 }
+  { "ask": "light", "map": 2, "from": 1780995200000, "file": 30 },
+  { "ask": "light", "map": 2, "from": 1780995200000, "kind": "Programs and games" },
+  { "ask": "light", "map": 2, "from": 1780995200000, "kind": "games" }
 ]

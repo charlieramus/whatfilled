@@ -1,7 +1,9 @@
 //! The answers, in the form that the page gets them.
 
+use std::cmp::Reverse;
+
 use serde::Serialize;
-use whatfilled_arrivals::{Period, Sum, Where, arrived_on, label, label_of};
+use whatfilled_arrivals::{Category, Period, Sum, Where, arrived_on, label, label_of};
 use whatfilled_view::{self as view, Details, Item, Kind, Layout, Rect, View};
 
 use crate::{Place, to_milliseconds};
@@ -139,6 +141,17 @@ pub struct Light {
     /// Only if it was asked for.
     #[serde(skip_serializing_if = "Option::is_none")]
     file: Option<FileLight>,
+    /// Only if it was asked for. A part of the numbers above, and nothing to add to them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    of_kind: Option<KindLight>,
+}
+
+#[derive(Serialize)]
+struct KindLight {
+    /// On the whole drive.
+    total: Amount,
+    /// The bytes in each block, in the order of the map.
+    arrived: Vec<u64>,
 }
 
 #[derive(Serialize)]
@@ -147,7 +160,13 @@ struct FileLight {
     may_have_grown: bool,
 }
 
-pub fn light(view: &View, layout: &Layout, period: Period, file: Option<view::Light>) -> Light {
+pub fn light(
+    view: &View,
+    layout: &Layout,
+    period: Period,
+    file: Option<view::Light>,
+    kind: Option<Category>,
+) -> Light {
     let lights = view.light(layout, period);
     let marked = lights
         .iter()
@@ -166,6 +185,13 @@ pub fn light(view: &View, layout: &Layout, period: Period, file: Option<view::Li
             arrived: light.arrived.into(),
             may_have_grown: light.may_have_grown,
         }),
+        of_kind: kind.map(|kind| {
+            let (total, blocks) = view.light_of_category(layout, period, kind);
+            KindLight {
+                total: total.into(),
+                arrived: blocks.into_iter().map(|sum| sum.bytes).collect(),
+            }
+        }),
     }
 }
 
@@ -180,6 +206,8 @@ pub struct Lists {
 #[derive(Serialize)]
 struct Arrived {
     total: Amount,
+    /// What kind of files these are. Together they are exactly the total.
+    kinds: Vec<ArrivedKind>,
     places: Vec<ArrivedPlace>,
     /// What is in places that are not in the list, and how many those are.
     others: Amount,
@@ -189,6 +217,26 @@ struct Arrived {
     /// The files that are not in the list.
     other_files: Amount,
     in_future: Amount,
+}
+
+#[derive(Serialize)]
+struct ArrivedKind {
+    /// In the words that the page shows.
+    kind: &'static str,
+    #[serde(flatten)]
+    sum: Amount,
+}
+
+/// The largest first, but what is not clear always last. Without those that have no files.
+fn kinds(view: &View, period: Period) -> Vec<ArrivedKind> {
+    let mut kinds = view.by_category(period).to_vec();
+    kinds.retain(|(_, sum)| sum.files > 0);
+    kinds.sort_by_key(|&(kind, sum)| (kind == Category::Other, Reverse(sum.bytes)));
+    let kinds = kinds.into_iter().map(|(kind, sum)| ArrivedKind {
+        kind: kind.words(),
+        sum: sum.into(),
+    });
+    kinds.collect()
 }
 
 #[derive(Serialize)]
@@ -290,6 +338,7 @@ pub fn lists(view: &View, period: Period) -> Lists {
     Lists {
         arrived: Arrived {
             total: arrived.total.into(),
+            kinds: kinds(view, period),
             places: places.collect(),
             others: sum.into(),
             other_places,
@@ -316,6 +365,9 @@ pub struct Info<'a> {
     paths: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     label: Option<&'static str>,
+    /// What kind of file it is. Left out for folders.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kind: Option<&'static str>,
     #[serde(flatten)]
     sum: Amount,
     arrived: Option<i64>,
@@ -335,8 +387,13 @@ pub fn details(view: &View, item: Item, details: Details) -> Info<'_> {
         item: folder.into(),
         name: name(view, folder),
     });
+    let kind = match item {
+        Item::At(at) => view.category(at).map(Category::words),
+        _ => None,
+    };
     Info {
         folders: folders.collect(),
+        kind,
         item: item.into(),
         is_folder: details.is_folder,
         label: details.paths.iter().find_map(|path| label(path)),

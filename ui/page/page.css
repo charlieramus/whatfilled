@@ -69,8 +69,8 @@ h2 + .quiet { margin-top: 0.4rem; }
 #trail li { display: flex; align-items: center; max-width: 100%; }
 #trail li + li::before { content: "›"; margin: 0 0.4rem; color: var(--soft); }
 #trail span, #trail button { overflow: hidden; max-width: 16rem; text-overflow: ellipsis; white-space: nowrap; }
-#trail button { min-height: 2rem; padding: 0.1rem 0.3rem; border: 0; text-decoration: underline; text-underline-offset: 3px; }
-.keys { display: flex; align-items: center; gap: 0.4rem; font-size: 0.875rem; }
+#trail button, #all { min-height: 2rem; padding: 0.1rem 0.3rem; border: 0; text-decoration: underline; text-underline-offset: 3px; }
+.keys { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.875rem; }
 .key { flex: none; width: 1rem; height: 1rem; }
 .keys .old { margin-left: 0.75rem; }
 .key.new { background: var(--new); }
@@ -141,6 +141,14 @@ button:disabled { color: var(--soft); border-style: dashed; cursor: default; }
 #lists small { color: var(--soft); font-size: 0.8125rem; line-height: 1.5rem; white-space: nowrap; }
 #lists ul + button { margin-bottom: 0.5rem; }
 #views { margin-top: 0.5rem; }
+#lists #kinds { border: 0; }
+#lists #kinds li { display: block; padding: 0; border: 0; }
+/* As wide as the list, with the words in its columns. */
+#lists #kinds button { display: grid; grid-template-columns: 5.25rem 1fr; gap: 0 0.75rem; width: calc(100% + 1rem); margin: 0 -0.5rem; padding: 0.2rem 0.5rem; text-decoration: none; }
+#kinds span { text-decoration: underline; text-underline-offset: 3px; }
+/* The share of what arrived. The size beside it says the same, so nothing depends on the colour. */
+#kinds i { grid-column: 2; height: 0.375rem; background: linear-gradient(var(--new), var(--new)) 0 / var(--share) 100% no-repeat var(--quiet); }
+#about-kinds { margin-bottom: 1.25rem; }
 #lists li button { min-height: 0; padding: 0; border: 0; text-align: left; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 #as-text { margin-top: 1.5rem; }
 #gaps { margin-top: 2rem; padding: 1rem; border: 1px solid var(--control); }
@@ -163,10 +171,11 @@ button:disabled { color: var(--soft); border-style: dashed; cursor: default; }
 /* Windows replaces all colours here, and takes away backgrounds. */
 @media (forced-colors: active) {
   :root { --ground: Canvas; --ink: CanvasText; --quiet: Canvas; --old: LinkText; --new: Highlight; --on-new: HighlightText; --control: GrayText; }
-  .block, .part, .name, .key, #bars i, button[aria-pressed="true"] { forced-color-adjust: none; }
+  .block, .part, .name, .key, #bars i, #kinds i, button[aria-pressed="true"] { forced-color-adjust: none; }
   .block:not(.grown) { border-color: GrayText; }
   .name { color: var(--ink); }
   button[aria-pressed="true"] { background: Highlight; color: HighlightText; }
+  #kinds [aria-pressed="true"] i { --new: HighlightText; --quiet: Highlight; }
   .slider input::-webkit-slider-thumb { forced-color-adjust: none; }
   .slider input::-moz-range-thumb { forced-color-adjust: none; }
 }

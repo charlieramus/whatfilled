@@ -3,7 +3,7 @@
 
 import { draw, light, nextBlock } from "./map.js";
 import { report } from "./report.js";
-import { count, date, dates, gaps, group, number, path, place, safe, size } from "./text.js";
+import { count, date, dates, filesOf, gaps, group, number, path, place, safe, size } from "./text.js";
 import { bars, biggestOf, dayStarts, daysIn, last, moved, position, words } from "./time.js";
 
 /** Lists start with this many lines, and the rest comes after a click. */
@@ -47,13 +47,19 @@ export async function show(ask, reveal) {
   let trail = [{ item: "drive", name: `${letter}:` }];
   let map = null;
   let drawn = [];
+  /** The last light of the map, and the kind that it is for. */
   let lit = null;
+  /** Only files of this kind are lit on the map. Null for all of them. Nothing else on the page goes
+   * by it: the answer, the lists and the text stay about everything. */
+  let kind = null;
   let chosen = null;
   /** The block that the details are about: the chosen one, or 0 for the folder that fills the map. */
   let told = null;
   /** The file that the details are about if it is too small for a block, and its light. */
   let alone = null;
   let aloneLit = null;
+  /** What kind of file the details are about, or undefined if it is not one file. */
+  let toldKind;
   /** What is chosen again when the map is drawn again. `isHere` is true for a file in the folder that
    * fills the map, which is chosen even if it has no block. */
   let wanted = null;
@@ -220,28 +226,57 @@ export async function show(ask, reveal) {
     try {
       while (again) {
         again = false;
-        const [asked, during, file] = [map, period, alone];
+        const [asked, during, file, only] = [map, period, alone, kind];
         const { from, until } = during;
         let answer = null;
         try {
-          answer = await ask({ ask: "light", map: asked.map, from, until, file });
+          answer = await ask({ ask: "light", map: asked.map, from, until, file, kind: only });
         } catch (error) {
           // Fine if there is a new map now, or one on its way, which then asks for its own light.
           if (asked === map && shown === maps) throw error;
         }
         if (asked !== map) again = true;
         if (asked !== map || !answer) continue;
-        lit = answer;
+        lit = { ...answer, kind: only };
         aloneLit = { of: file, ...lit.file };
         light(drawn, map, lit);
         const { files } = lit.total;
         $("answer").textContent = headline(lit.total, during);
         $("files").textContent = files > 0 ? `On ${letter}:, in ${count(files, "file")}.` : "";
+        showWhatIsLit(during);
         showArrivedInChosen();
       }
     } finally {
       busy = false;
     }
+  }
+
+  /** With a kind chosen: what that lights, for the line above the map and for a screen reader. */
+  function onlyLit(kind, { files, bytes }, during) {
+    const what = filesOf(kind);
+    if (files === 0) return `Nothing is lit, because no ${what} arrived ${words(during, now)}`;
+    return `Only ${what} that arrived are lit: ${size(bytes)} on ${letter}:`;
+  }
+
+  /** What orange means on the map, above it. */
+  function showWhatIsLit(during) {
+    $("lit").textContent = lit.kind ? onlyLit(lit.kind, lit.of_kind.total, during) : "Arrived";
+    $("all").hidden = lit.kind === null;
+  }
+
+  function pressKind() {
+    for (const row of $("kinds").querySelectorAll("button")) {
+      row.setAttribute("aria-pressed", String(row.value === kind));
+    }
+  }
+
+  function setKind(next) {
+    kind = next;
+    pressKind();
+    // Only here, because the line above the map changes with every step of the slider.
+    const only = kind && `Only ${filesOf(kind)} that arrived are lit on the map.`;
+    $("spoken").textContent = only ?? "Everything that arrived is lit on the map.";
+    run(showLight);
   }
 
   function showTrail() {
@@ -326,6 +361,13 @@ export async function show(ask, reveal) {
     const isNew = alone === null ? bytes > 0 : aloneLit.arrived.files > 0;
     const hasGrown = alone === null ? lit.may_have_grown.includes(told) : aloneLit.may_have_grown;
     let text = `${isNew ? size(bytes) : "Nothing"} arrived ${words(period, now)}`;
+    if (lit.kind && isNew) {
+      const of = lit.of_kind.arrived[told];
+      const what = filesOf(lit.kind);
+      const part = of === bytes ? "all" : of > 0 ? size(of) : "none";
+      if (!isFile) text += `, ${part} of it ${what}`;
+      else if (toldKind !== lit.kind) text += `. It is not lit, because only ${what} are`;
+    }
     if (hasGrown) text += isFile ? ". It may have grown" : ". A large file in it may have grown";
     line.textContent = `${text}.`;
   }
@@ -351,6 +393,7 @@ export async function show(ask, reveal) {
     const isSame = () => asked === map && told === at && item === (alone ?? block.item);
     const info = item === null ? null : await ask({ ask: "details", item });
     if (!isSame()) return;
+    toldKind = info?.kind;
 
     let title = "Many small files and folders together";
     if (info?.paths.length) title = info.paths.map((text) => path(letter, text)).join(" and ");
@@ -364,6 +407,8 @@ export async function show(ask, reveal) {
     }
     const arrived = element("p");
     arrived.id = "arrived-in";
+    // Read out with the rest when something is chosen, but not at every step of the slider.
+    arrived.setAttribute("aria-live", "off");
     const texts = element("div");
     texts.append(element("p", title, "title"));
     if (info?.label) texts.append(element("p", info.label, "quiet"));
@@ -462,6 +507,38 @@ export async function show(ask, reveal) {
     };
   }
 
+  /** What kind of files arrived: the same total as the list below, told in another way. */
+  function fillKinds({ kinds, total }) {
+    const focused = $("kinds").contains(document.activeElement) && document.activeElement.value;
+    const rows = kinds.map(({ kind: name, bytes }) => {
+      const row = button(undefined, () => {
+        setKind(kind === name ? null : name);
+        if (kind) scrollToMap();
+      });
+      row.value = name;
+      row.title = "Light only these on the map";
+      row.append(element("b", size(bytes)), " ", element("span", name));
+      // A single one is all of it, and a full bar would say nothing.
+      if (kinds.length > 1) {
+        const share = element("i");
+        // Never too small to see, as on the map.
+        const width = bytes > 0 ? `max(2px, ${(100 * bytes) / total.bytes}%)` : "0";
+        share.style.setProperty("--share", width);
+        row.append(share);
+      }
+      return row;
+    });
+    const lines = rows.map((row) => {
+      const line = element("li");
+      line.append(row);
+      return line;
+    });
+    $("kinds").replaceChildren(...lines);
+    pressKind();
+    rows.find((row) => row.value === focused)?.focus({ preventScroll: true });
+    $("kinds").hidden = $("about-kinds").hidden = kinds.length === 0;
+  }
+
   function fillArrived() {
     for (const choice of $("views").children) {
       choice.setAttribute("aria-pressed", String(choice.value === view));
@@ -501,6 +578,7 @@ export async function show(ask, reveal) {
     const { files, bytes } = arrived.total;
     const total = `${size(bytes)} in ${count(files, "file")}`;
     $("arrived-total").textContent = files > 0 ? total : "nothing";
+    fillKinds(arrived);
 
     const many = grown.files.length + grown.others;
     const large = many > 0 ? count(many, "large file") : "no large files";
@@ -525,7 +603,12 @@ export async function show(ask, reveal) {
     $("gap-list").replaceChildren(...missing.map((text) => element("li", text)));
     $("lists").removeAttribute("aria-busy");
     // Not what is on the page, because the map can still be on its way to this period.
-    $("spoken").textContent = `${headline(arrived.total, asked)}. ${$("also").textContent}`;
+    const texts = [`${headline(arrived.total, asked)}.`, $("also").textContent];
+    if (kind) {
+      const amount = arrived.kinds.find((one) => one.kind === kind);
+      texts.push(onlyLit(kind, amount ?? { files: 0, bytes: 0 }, asked));
+    }
+    $("spoken").textContent = texts.join(" ");
   }
 
   // The answer as text
@@ -594,6 +677,11 @@ export async function show(ask, reveal) {
       fillArrived();
     });
   }
+  $("all").addEventListener("click", () => {
+    // Before the button is gone.
+    $("map").focus({ preventScroll: true });
+    setKind(null);
+  });
   $("span").addEventListener("change", () => run(showDays));
 
   $("drive").hidden = false;

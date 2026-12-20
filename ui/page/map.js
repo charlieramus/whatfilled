@@ -47,7 +47,9 @@ export function draw(box, { blocks }) {
 
 /** Shows what arrived. Changes only classes, heights and texts, so it is quick enough to follow the
  * slider. */
-export function light(drawn, { blocks }, { arrived, may_have_grown: grown }) {
+export function light(drawn, { blocks }, { arrived: all, may_have_grown: grown, of_kind: ofKind }) {
+  // With a kind chosen, only that is lit, and the texts must not sound like all that arrived.
+  const [arrived, what] = ofKind ? [ofKind.arrived, "lit"] : [all, "arrived"];
   const marked = new Set(grown);
   drawn.forEach((block, at) => {
     if (!block) return;
@@ -64,10 +66,10 @@ export function light(drawn, { blocks }, { arrived, may_have_grown: grown }) {
     }
     if (!block.more) return;
     if (block.isOpen) {
-      block.more.textContent = arrived[at] > 0 ? ` · ${size(arrived[at])} arrived` : "";
+      block.more.textContent = arrived[at] > 0 ? ` · ${size(arrived[at])} ${what}` : "";
     } else {
       const isPart = share > 0 && share < 0.995;
-      block.more.textContent = isPart ? `${size(arrived[at])} arrived` : size(bytes);
+      block.more.textContent = isPart ? `${size(arrived[at])} ${what}` : size(bytes);
     }
   });
 }

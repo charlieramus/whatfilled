@@ -446,6 +446,57 @@ fn sorted_by_date_gives_the_same_answers() {
 }
 
 #[test]
+fn the_categories_add_up_to_the_total() {
+    let names = [
+        "a.mp4", "b.MKV", "c.jpg", "d.mp3", "e.pdf", "f.zip", "g.exe", "h.vhdx", "i", ".mp4", "j.",
+    ];
+    let mut drive = Drive::new();
+    for at in 0..1100_u64 {
+        let name = names[at as usize % names.len()];
+        drive.file(name, 0, at % 30, at);
+    }
+    // Neither a folder nor a name that is not the first one counts as a video.
+    drive.folder("folder.mp4", 0);
+    let several = drive.file("first.pdf", 0, 3, 5);
+    let second = Name {
+        text: "second.mp4".into(),
+        created: 3,
+        parent: Some(0),
+    };
+    let first = drive.0.entries[several].names[0].clone();
+    drive.0.entries[several].names = [first, second].into();
+    let nameless = drive.file("a", 0, 4, u64::MAX);
+    drive.0.entries[nameless].names = [].into();
+
+    let sorted = ByDate::new(&drive.0);
+    assert_eq!(Category::of(&drive.0.entries[several]), Category::Documents);
+    assert_eq!(Category::of(&drive.0.entries[nameless]), Category::Other);
+    for from in 0..31 {
+        for until in [0, 3, from, 25, u64::MAX] {
+            let now = 28;
+            let period = Period { from, until, now };
+            // Counted plainly, file by file.
+            let mut expected = Category::ALL.map(|category| (category, Sum::default()));
+            for at in arrived(&drive.0, period).files {
+                let file = &drive.0.entries[at];
+                let name = file.names.first().map_or("", |name| &*name.text);
+                let category = Category::of_name(name);
+                let sum = expected.iter_mut().find(|(one, _)| *one == category);
+                sum.unwrap().1.add(file.on_disk);
+            }
+            let result = sorted.by_category(period);
+            assert_eq!(result, expected, "{period:?}");
+
+            let total = sorted.total(period);
+            let files: u64 = result.iter().map(|(_, sum)| sum.files).sum();
+            let bytes = result.iter().map(|(_, sum)| sum.bytes);
+            assert_eq!(files, total.files, "{period:?}");
+            assert_eq!(bytes.fold(0, u64::saturating_add), total.bytes);
+        }
+    }
+}
+
+#[test]
 fn well_known_places_have_a_label() {
     let mut drive = Drive::new();
     let windows = drive.folder("Windows", 0);

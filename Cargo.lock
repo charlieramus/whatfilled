@@ -70,6 +70,7 @@ dependencies = [
 name = "whatfilled-helper"
 version = "0.3.0"
 dependencies = [
+ "whatfilled-arrivals",
  "whatfilled-made-up",
  "whatfilled-ntfs",
  "windows-sys",

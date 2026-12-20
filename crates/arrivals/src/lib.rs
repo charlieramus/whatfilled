@@ -7,6 +7,7 @@
 //! grown is its full size, and nobody can tell how much of it is new.
 //!
 //! [`label`] says in a few words what some well-known files and folders are.
+//! [`Category`] says what kind of file something is, by the ending of its name.
 //!
 //! All dates count 100 ns units since 1601, in UTC, as NTFS does.
 
@@ -24,6 +25,7 @@
 )]
 
 mod by_date;
+mod categories;
 mod labels;
 mod places;
 
@@ -32,6 +34,7 @@ use std::cmp::Reverse;
 use whatfilled_ntfs::{Entry, Listing};
 
 pub use by_date::{ByDate, Dated};
+pub use categories::{Category, ending};
 pub use labels::{label, label_of};
 pub use places::{Place, Where};
 

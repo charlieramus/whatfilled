@@ -1,6 +1,9 @@
 use whatfilled_ntfs::Listing;
 
-use crate::{Arrived, Grown, Period, Sum, arrived_on, describe, files, grown_among, large};
+use crate::{
+    Arrived, Category, Grown, Period, Sum, arrived_on, categories, describe, files, grown_among,
+    large,
+};
 
 /// All files of one list, sorted by when they arrived. Making this once and then asking for many
 /// periods is much faster than [`arrived`](crate::arrived), and gives the same answers.
@@ -17,8 +20,18 @@ pub struct Dated {
     /// See [`arrived_on`].
     pub date: u64,
     pub bytes: u64,
+    /// Position in [`Listing::entries`]: see [`Self::at`].
+    at: u32,
+    /// Here because working it out needs the name, and going through all names takes long. Together
+    /// with `at`, it takes no more room than a `usize`.
+    pub category: Category,
+}
+
+impl Dated {
     /// Position in [`Listing::entries`].
-    pub at: usize,
+    pub fn at(&self) -> usize {
+        self.at as usize
+    }
 }
 
 impl ByDate {
@@ -28,7 +41,9 @@ impl ByDate {
         dated.extend(files(listing).map(|(at, file)| Dated {
             date: arrived_on(file),
             bytes: file.on_disk,
-            at,
+            // Every entry takes far more than 100 bytes, so there can't be 4 billion of them.
+            at: u32::try_from(at).unwrap_or(u32::MAX),
+            category: Category::of(file),
         }));
         dated.sort_unstable_by_key(|file| (file.date, file.at));
         ByDate {
@@ -52,12 +67,19 @@ impl ByDate {
         add_up(inside)
     }
 
+    /// What kind of files make up [`Self::total`], in the order of [`Category::ALL`]. Together they
+    /// are exactly that total.
+    pub fn by_category(&self, period: Period) -> [(Category, Sum); 8] {
+        let [_, inside, _] = self.split(period);
+        categories::add_up(inside.iter().map(|file| (file.category, file.bytes)))
+    }
+
     /// The same as [`arrived`](crate::arrived). `listing` must be the one that this was made from.
     pub fn arrived(&self, listing: &Listing, period: Period) -> Arrived {
         let [_, inside, _] = self.split(period);
         let now = self.files.partition_point(|file| file.date <= period.now);
         let in_future = add_up(self.files.get(now..).unwrap_or_default());
-        let files = inside.iter().map(|file| file.at).collect();
+        let files = inside.iter().map(Dated::at).collect();
         describe(listing, files, in_future)
     }
 

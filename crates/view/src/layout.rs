@@ -167,8 +167,6 @@ impl Layout {
 
     /// `files` are all files of the drive that arrived before, in and after the period.
     pub(crate) fn light(&self, files: [&[Dated]; 3], grown: &[usize]) -> Vec<Light> {
-        let block_of = |at: usize| self.block_of.get(at).map_or(NOWHERE, |&block| block) as usize;
-
         // Counting the files that are not in the period is as good, so never count more than half.
         let [before, inside, after] = files;
         let count_others = inside.len() > before.len() + after.len();
@@ -177,16 +175,10 @@ impl Layout {
         } else {
             [inside, &[]]
         };
-        let mut sums = vec![(0_u128, 0_u64); self.blocks.len()];
-        for file in counted.into_iter().flatten() {
-            if let Some(sum) = sums.get_mut(block_of(file.at)) {
-                sum.0 += u128::from(file.bytes);
-                sum.1 += 1;
-            }
-        }
+        let sums = self.add_up(counted.into_iter().flatten());
         let mut marks = vec![false; self.blocks.len()];
         for &file in grown {
-            if let Some(mark) = marks.get_mut(block_of(file)) {
+            if let Some(mark) = marks.get_mut(self.block_of(file)) {
                 *mark = true;
             }
         }
@@ -194,10 +186,6 @@ impl Layout {
         // From each block to the folder that it is in. Those come first, so this goes backwards.
         for (at, block) in self.blocks.iter().enumerate().rev() {
             let Some(folder) = block.inside else { continue };
-            let (bytes, files) = sums.get(at).copied().unwrap_or_default();
-            if let Some(sum) = sums.get_mut(folder) {
-                *sum = (sum.0 + bytes, sum.1 + files);
-            }
             if marks.get(at) == Some(&true)
                 && let Some(mark) = marks.get_mut(folder)
             {
@@ -217,6 +205,37 @@ impl Layout {
                 may_have_grown,
             })
             .collect()
+    }
+
+    /// How much of these files is in each block. Every one is counted, because the shortcut of
+    /// [`Self::light`] is only right for all files of a period.
+    pub(crate) fn sums<'a>(&self, files: impl Iterator<Item = &'a Dated>) -> Vec<Sum> {
+        let sums = self.add_up(files).into_iter();
+        sums.map(|(bytes, files)| sum(bytes, files)).collect()
+    }
+
+    /// The bytes and the number of these files in each block, with everything inside it.
+    fn add_up<'a>(&self, files: impl Iterator<Item = &'a Dated>) -> Vec<(u128, u64)> {
+        let mut sums = vec![(0_u128, 0_u64); self.blocks.len()];
+        for file in files {
+            if let Some(sum) = sums.get_mut(self.block_of(file.at())) {
+                sum.0 += u128::from(file.bytes);
+                sum.1 += 1;
+            }
+        }
+        // From each block to the folder that it is in. Those come first, so this goes backwards.
+        for (at, block) in self.blocks.iter().enumerate().rev() {
+            let Some(folder) = block.inside else { continue };
+            let (bytes, files) = sums.get(at).copied().unwrap_or_default();
+            if let Some(sum) = sums.get_mut(folder) {
+                *sum = (sum.0 + bytes, sum.1 + files);
+            }
+        }
+        sums
+    }
+
+    fn block_of(&self, at: usize) -> usize {
+        self.block_of.get(at).map_or(NOWHERE, |&block| block) as usize
     }
 }
 

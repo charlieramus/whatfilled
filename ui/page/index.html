@@ -35,7 +35,7 @@
 <section aria-label="Map">
 <div class="over">
 <nav aria-label="Folder on the map"><ol id="trail"></ol></nav>
-<p class="keys"><span class="key new"></span>Arrived <span class="key old"></span>May have grown</p>
+<p class="keys"><span class="key new"></span><span id="lit">Arrived</span> <button type="button" id="all" hidden>Show everything</button> <span class="key old"></span>May have grown</p>
 </div>
 <div id="map" tabindex="0" role="application" aria-label="Map of the drive. The lists below have the same answer." aria-describedby="help"><div id="blocks"></div><div id="mark" hidden></div></div>
 <p id="help" class="spoken">Click a folder to go into it, or a file to see its path, size and dates. With the keyboard: arrow keys, Enter to go in, Escape to go back out.</p>
@@ -64,6 +64,8 @@
 <section>
 <h3><span class="key new"></span>Arrived</h3>
 <p id="arrived-total"></p>
+<ul id="kinds" aria-label="What kind of files arrived" aria-describedby="about-kinds"></ul>
+<p class="quiet" id="about-kinds">The same files by kind. Click one to light only its files on the map. This goes by the endings of their names, so it can be wrong.</p>
 <div id="views" role="group" aria-label="What the list shows">
 <button type="button" value="folders" aria-pressed="true">Folders</button>
 <button type="button" value="files" aria-pressed="false">Files</button>

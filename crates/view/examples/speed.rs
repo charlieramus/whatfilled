@@ -10,7 +10,7 @@ use std::hint::black_box;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::time::Instant;
 
-use whatfilled_arrivals::Period;
+use whatfilled_arrivals::{Category, Period};
 use whatfilled_view::{Canvas, Item, View};
 
 use drive::{DAY, DAYS, drive};
@@ -80,6 +80,16 @@ fn main() {
         timed("  light and total", 9, || {
             (view.light(&layout, period), view.total(period))
         });
+        // Three of eight files are not clear, which is the most that one kind can be here.
+        for kind in [Category::Videos, Category::Other] {
+            let name = format!("  light and total, and the same for {}", kind.words());
+            timed(&name, 9, || {
+                (
+                    (view.light(&layout, period), view.total(period)),
+                    view.light_of_category(&layout, period, kind),
+                )
+            });
+        }
         timed("  both answers as lists", 3, || {
             (view.arrived(period), view.may_have_grown(period))
         });
