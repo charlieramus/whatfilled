@@ -27,6 +27,12 @@ admin, uses the standard library and our parser.
 |---|---|---|
 | *(none but our parser)* | runtime | It only counts and compares |
 
+## What the page draws (`crates/view`)
+
+| Dependency | Kind | Why |
+|---|---|---|
+| *(none but our own crates)* | runtime | Dividing a rectangle into blocks is a page of arithmetic |
+
 ## The command (`crates/cli`)
 
 | Dependency | Kind | Why |

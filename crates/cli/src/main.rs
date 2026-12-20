@@ -70,7 +70,7 @@ fn main() -> ExitCode {
                 Since::Ago(time) => now.saturating_sub(time),
                 Since::Date(date) => date,
             };
-            print(&report::report(&listing, letter, Period { from, now }))
+            print(&report::report(&listing, letter, Period::since(from, now)))
         }
         Err(error) => {
             eprintln!("{}", text::safe(&explain(&error, letter)));

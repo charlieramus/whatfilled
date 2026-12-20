@@ -216,10 +216,7 @@ mod tests {
     }
 
     fn week() -> Period {
-        Period {
-            from: day(12),
-            now: day(19),
-        }
+        Period::since(day(12), day(19))
     }
 
     #[test]
@@ -290,10 +287,7 @@ MAY HAVE GROWN: no large files
     #[test]
     fn a_short_period_shows_the_time() {
         let listing = listing(&[("a", day(19) - HOUR, 0, GB)]);
-        let period = Period {
-            from: day(18),
-            now: day(19),
-        };
+        let period = Period::since(day(18), day(19));
         let text = report(&listing, 'C', period);
         assert!(text.contains(r"1.0 GB  Dec 19 11:00  C:\a"), "{text}");
     }

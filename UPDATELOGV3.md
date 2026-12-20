@@ -160,7 +160,45 @@ wasm32 build. Report the time per step, the time to prepare and the extra memory
 
 ## Stage 2 Report
 
-_Pending._
+**Done by Claude. With 2 million files and folders, a new period takes at most 35 ms for the map. The limit was 50 ms.**
+
+**1. Periods with an end:** `Period` has `from`, `until` and `now`, and the command uses `Period::since`. Its tests pass unchanged, apart from how they build a period. The documentation of `may_have_grown` says that for a period in the past, files that changed again later are missing, and that nothing shows which ones those are.
+
+**2. `crates/view`** has no dependencies but our own crates and no unsafe code, and builds for wasm32. `View` takes a `Listing` once and then answers:
+- `timeline`: files and bytes per day. The caller says when each day starts, so days of 23 and 25 hours work.
+- `layout`: the blocks for a folder and a size in pixels. It does not depend on the period, so blocks stay where they are while the slider moves.
+- `light`: for each block, how much arrived in a period, and a mark if a large file in it may have grown. The mark is never a size.
+- `details`: paths, size on disk, number of files and dates. The size of the contents, which can differ, is not in it.
+- The two answers, passed on from `crates/arrivals`.
+
+Blocks under 40 square pixels are put together in one block per folder. Empty files have no block of their own, but count as files of their folder.
+
+**3. Sums:** tested for 98 periods on a made-up drive. The lit parts add up to "arrived", and the blocks in each folder to that folder. Files with several names count once, where `crates/arrivals` puts them. NTFS's own files and files in an unknown location are two groups of their own.
+
+**4. Speed** (release build, made-up list, 1920 x 1080 pixels with 22,820 blocks, longest of several tries)
+
+| | Files in the period | Map and total | Both answers as lists |
+|---|---|---|---|
+| 7 days of 1000 | 12,250 | 1 ms | 115 ms |
+| 30 days | 52,432 | 3 ms | 235 ms |
+| A quarter, in the middle | 438,156 | 15 ms | 700 ms |
+| Half | 874,387 | 35 ms | 1,028 ms |
+| All | 1,750,000 | 9 ms | 1,660 ms |
+
+- Preparing takes 1.3 s once, the timeline 10 ms, and the blocks for a new folder or window size 64 ms.
+- Memory: 101 MB beside the list's 283 MB, and 162 MB for a moment while preparing.
+- **The lists are too slow for every step of the slider.** The page should ask for them when the slider rests.
+- To repeat this: `cargo run --release -p whatfilled-view --example speed`.
+
+**Not in the plan:** the lists took 16 s for the whole made-up drive, because the places in "arrived" were looked up from every file. They are now worked out folder by folder. The old and the new code gave the same places in 2,000 periods on 400 random drives. That comparison was made once and is not in the repo, because it needed the old code.
+
+**5. Untrusted input:** folders 20,000 deep, sizes and dates up to the largest number, dates of zero and in the future, periods that end before they start, days in the wrong order, and canvases of 0, negative, infinite and no number at all. No panic and no endless loop. One thing is required, and the parser and the helper's reader both make sure of it: no folder is inside itself.
+
+**Tests:** 11 new ones, 2 for `crates/arrivals` and 9 for `crates/view`.
+
+**The CI result of Stage 1** (`e24fc81`): CI, with the two new jobs for `ui/`, and fuzzing were green.
+
+**Verify (local):** format, clippy, all tests, the wasm32 build and `cargo deny check` pass for the main workspace, and the checks of `ui/` too. Nothing has run the WebAssembly yet. The CI result of this commit is added with Stage 3.
 
 ---
 

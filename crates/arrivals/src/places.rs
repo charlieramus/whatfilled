@@ -1,5 +1,5 @@
 use std::cmp::Reverse;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use whatfilled_ntfs::{Entry, Listing};
 
@@ -36,6 +36,8 @@ pub enum Where {
 /// Where a file or folder belongs when it is not in any other place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Spot {
+    /// The top folder. Everything in it has a place of its own.
+    Top,
     At(usize),
     NtfsOwn,
     Unknown,
@@ -45,22 +47,45 @@ enum Spot {
 /// everything directly on the drive, and goes down:
 /// - into the one thing that holds more than half of what arrived in a folder, and
 /// - into every folder that holds at least a tenth of all that arrived.
+///
+/// `files` should be in the order of the list. Everything that can be is worked out once per folder,
+/// because there are millions of files, and looking up from each of them takes many seconds.
 pub(crate) fn places(listing: &Listing, files: &[usize], total: u64) -> Vec<Place> {
-    let on_disk = |at: usize| listing.entries.get(at).map_or(0, |file| file.on_disk);
+    let all = listing.entries.len();
 
-    // What arrived in each folder, with everything in it.
-    let mut bytes_in: HashMap<usize, u64> = HashMap::new();
-    for &file in files {
-        for at in up_from(listing, file) {
-            let bytes = bytes_in.entry(at).or_default();
-            *bytes = bytes.saturating_add(on_disk(file));
+    // What arrived directly in each folder, and then in each folder with everything in it.
+    let mut directly = vec![0_u64; all];
+    let mut arrived_in = vec![false; all];
+    let mut folders = Vec::new();
+    for entry in files.iter().filter_map(|&at| listing.entries.get(at)) {
+        let Some((folder, _)) = parent(listing, entry) else {
+            continue;
+        };
+        if let Some(bytes) = directly.get_mut(folder) {
+            *bytes = bytes.saturating_add(entry.on_disk);
+        }
+        mark(&mut arrived_in, folder, &mut folders);
+    }
+    let mut bytes_in = vec![0_u64; all];
+    let with_files = folders.len();
+    for number in 0..with_files {
+        let Some(&folder) = folders.get(number) else {
+            break;
+        };
+        let more = directly.get(folder).copied().unwrap_or(0);
+        for at in up_from(listing, folder) {
+            if let Some(bytes) = bytes_in.get_mut(at) {
+                *bytes = bytes.saturating_add(more);
+            }
+            mark(&mut arrived_in, at, &mut folders);
         }
     }
+    drop((directly, arrived_in));
 
     // Everything that becomes a place if the folder it is in is one too, and those folders.
-    let mut worth_it = HashSet::new();
-    let mut split = HashSet::new();
-    for (&at, &bytes) in &bytes_in {
+    let mut worth_it = vec![false; all];
+    let mut split = vec![false; all];
+    for &at in files.iter().chain(&folders) {
         let Some(entry) = listing.entries.get(at) else {
             continue;
         };
@@ -68,24 +93,34 @@ pub(crate) fn places(listing: &Listing, files: &[usize], total: u64) -> Vec<Plac
             continue;
         };
         if folder.reference.record == ROOT {
-            worth_it.insert(at);
+            set(&mut worth_it, at);
             continue;
         }
-        let in_parent = bytes_in.get(&parent).copied().unwrap_or(0);
+        let bytes = if entry.is_directory {
+            bytes_in.get(at).copied().unwrap_or(0)
+        } else {
+            entry.on_disk
+        };
+        let in_parent = bytes_in.get(parent).copied().unwrap_or(0);
         let most = bytes > in_parent / 2;
         let large = entry.is_directory && bytes >= total.div_ceil(10);
         if bytes > 0 && (most || large) {
-            worth_it.insert(at);
-            split.insert(parent);
+            set(&mut worth_it, at);
+            set(&mut split, parent);
         }
     }
 
     let mut found: HashMap<Spot, Vec<(u64, u64)>> = HashMap::new();
+    let mut spots = vec![None; all];
+    let mut way = Vec::new();
     for &file in files {
         let Some(entry) = listing.entries.get(file) else {
             continue;
         };
-        let spot = spot(listing, file, &worth_it);
+        let spot = match spot(listing, file, &worth_it, &mut spots, &mut way) {
+            Spot::Top => Spot::Unknown, // A file can't be the top folder.
+            spot => spot,
+        };
         let dates = found.entry(spot).or_default();
         dates.push((arrived_on(entry), entry.on_disk));
     }
@@ -97,12 +132,12 @@ pub(crate) fn places(listing: &Listing, files: &[usize], total: u64) -> Vec<Plac
                 entry.and_then(|entry| listing.paths(entry).next())
             };
             let location = match spot {
-                Spot::At(at) if split.contains(&at) => {
+                Spot::At(at) if split.get(at) == Some(&true) => {
                     Where::ElsewhereIn(path(at).unwrap_or_default())
                 }
                 Spot::At(at) => Where::In(path(at).unwrap_or_default()),
                 Spot::NtfsOwn => Where::NtfsOwn,
-                Spot::Unknown => Where::Unknown,
+                Spot::Unknown | Spot::Top => Where::Unknown,
             };
             place(location, dates)
         })
@@ -157,19 +192,56 @@ fn up_from(listing: &Listing, file: usize) -> impl Iterator<Item = usize> {
     })
 }
 
-/// Goes down from the top folder towards this file, as long as it is worth it.
-fn spot(listing: &Listing, file: usize, worth_it: &HashSet<usize>) -> Spot {
-    let record = |at: &usize| listing.entries.get(*at).map(|entry| entry.reference.record);
-    let mut way: Vec<usize> = up_from(listing, file).collect();
-    if way.iter().filter_map(record).any(is_ntfs_own) {
-        return Spot::NtfsOwn;
+/// Goes up from this file to the first folder whose spot is known, and then finds the spot of each
+/// one on the way back down. `way` is only there so that its memory is used again.
+fn spot(
+    listing: &Listing,
+    file: usize,
+    worth_it: &[bool],
+    spots: &mut [Option<Spot>],
+    way: &mut Vec<usize>,
+) -> Spot {
+    let (mut above, mut parent) = (None, None);
+    way.clear();
+    for at in up_from(listing, file) {
+        above = spots.get(at).copied().flatten();
+        if above.is_some() {
+            parent = Some(at);
+            break;
+        }
+        way.push(at);
     }
-    if way.pop().as_ref().and_then(record) != Some(ROOT) {
-        return Spot::Unknown;
+    for &at in way.iter().rev() {
+        let record = listing.entries.get(at).map(|entry| entry.reference.record);
+        let is_worth_it = worth_it.get(at) == Some(&true);
+        let here = match above {
+            _ if record.is_some_and(is_ntfs_own) => Spot::NtfsOwn,
+            None if record == Some(ROOT) => Spot::Top,
+            None => Spot::Unknown,
+            Some(Spot::Top) if is_worth_it => Spot::At(at),
+            Some(Spot::At(folder)) if is_worth_it && parent == Some(folder) => Spot::At(at),
+            Some(spot) => spot,
+        };
+        if let Some(known) = spots.get_mut(at) {
+            *known = Some(here);
+        }
+        (above, parent) = (Some(here), Some(at));
     }
-    let down = way.into_iter().rev();
-    let last = down.take_while(|at| worth_it.contains(at)).last();
-    last.map_or(Spot::Unknown, Spot::At)
+    above.unwrap_or(Spot::Unknown)
+}
+
+fn set(marks: &mut [bool], at: usize) {
+    if let Some(mark) = marks.get_mut(at) {
+        *mark = true;
+    }
+}
+
+/// Adds `at` to the list if it is not marked yet.
+fn mark(marks: &mut [bool], at: usize, list: &mut Vec<usize>) {
+    if marks.get(at) == Some(&false) {
+        set(marks, at);
+        list.push(at);
+    }
 }
 
 fn is_ntfs_own(record: u64) -> bool {

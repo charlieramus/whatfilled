@@ -1,0 +1,524 @@
+//! The blocks and the timeline, for made-up drives.
+
+use std::collections::HashSet;
+
+use whatfilled_arrivals::{LARGE, Period, Sum, arrived, may_have_grown};
+use whatfilled_ntfs::{Entry, FileReference, Listing, Name};
+use whatfilled_view::*;
+
+const MB: u64 = 1024 * 1024;
+const CANVAS: Canvas = Canvas {
+    width: 1000.0,
+    height: 600.0,
+    title: 0.0,
+    edge: 0.0,
+};
+const ALWAYS: Period = Period {
+    from: 0,
+    until: u64::MAX,
+    now: u64::MAX,
+};
+
+/// Starts with only the top folder.
+struct Drive(Listing);
+
+impl Drive {
+    fn new() -> Drive {
+        let mut drive = Drive(Listing {
+            entries: Vec::new(),
+            unreadable: Vec::new(),
+        });
+        drive.add(5, true, ".", None, 0, 0);
+        drive
+    }
+
+    fn add(
+        &mut self,
+        record: u64,
+        is_directory: bool,
+        name: &str,
+        parent: Option<usize>,
+        date: u64,
+        on_disk: u64,
+    ) -> usize {
+        self.0.entries.push(Entry {
+            reference: FileReference {
+                record,
+                sequence: 1,
+            },
+            is_directory,
+            created: date,
+            modified: date,
+            names: [Name {
+                text: name.into(),
+                created: date,
+                parent,
+            }]
+            .into(),
+            size: on_disk,
+            on_disk,
+            alternate_streams: Box::default(),
+        });
+        self.0.entries.len() - 1
+    }
+
+    fn folder(&mut self, name: &str, parent: usize) -> usize {
+        let record = 100 + self.0.entries.len() as u64;
+        self.add(record, true, name, Some(parent), 0, 0)
+    }
+
+    fn file(&mut self, name: &str, parent: usize, date: u64, on_disk: u64) -> usize {
+        let record = 100 + self.0.entries.len() as u64;
+        self.add(record, false, name, Some(parent), date, on_disk)
+    }
+}
+
+/// Always the same numbers.
+struct Random(u64);
+
+impl Random {
+    fn below(&mut self, end: u64) -> u64 {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1);
+        (self.0 >> 33) % end
+    }
+}
+
+/// A drive with everything that can be on one: sizes from nothing to very large, NTFS's own files, and
+/// files without a folder.
+fn mixed(files: u64) -> Listing {
+    let mut random = Random(1);
+    let mut drive = Drive::new();
+    drive.add(0, false, "$MFT", Some(0), 3, 300 * MB);
+    let extend = drive.add(11, true, "$Extend", Some(0), 1, 0);
+    drive.file("$UsnJrnl", extend, 7, 40 * MB);
+    let lost = drive.add(90, true, "lost", None, 1, 0);
+    drive.file("in a lost folder", lost, 5, 30 * MB);
+    drive.add(91, false, "lost file", None, 6, 20 * MB);
+    let mut folders = vec![0];
+    for at in 0..files {
+        let parent = folders[random.below(folders.len() as u64) as usize];
+        if at % 15 == 0 {
+            folders.push(drive.folder(&format!("folder {at}"), parent));
+            continue;
+        }
+        let size = match random.below(20) {
+            0 => LARGE + random.below(LARGE),
+            1..5 => random.below(20 * MB),
+            5..8 => 0,
+            _ => random.below(64 * 1024),
+        };
+        let file = drive.file(&format!("file {at}"), parent, random.below(40), size);
+        drive.0.entries[file].modified = random.below(40);
+    }
+    drive.0
+}
+
+fn periods() -> impl Iterator<Item = Period> {
+    let edges = [0, 1, 7, 20, 33, 39, u64::MAX];
+    edges.into_iter().flat_map(move |from| {
+        edges.into_iter().flat_map(move |until| {
+            [30, u64::MAX]
+                .into_iter()
+                .map(move |now| Period { from, until, now })
+        })
+    })
+}
+
+/// Everything that is true for all layouts.
+fn check(layout: &Layout, canvas: Canvas) {
+    let first = &layout.blocks[0];
+    assert_eq!(first.inside, None);
+    let side = |length: f64| if length > 0.0 { length } else { 0.0 };
+    assert_eq!(first.rect.width, side(canvas.width));
+    assert_eq!(first.rect.height, side(canvas.height));
+    let mut inside = vec![Vec::new(); layout.blocks.len()];
+    for (at, block) in layout.blocks.iter().enumerate().skip(1) {
+        let folder = block.inside.expect("only the first has none");
+        assert!(folder < at);
+        inside[folder].push(block);
+    }
+    for (folder, inside) in layout.blocks.iter().zip(inside) {
+        if inside.is_empty() {
+            continue;
+        }
+        assert!(matches!(folder.kind, Kind::Folder(_)));
+        let bytes: u128 = inside.iter().map(|block| u128::from(block.sum.bytes)).sum();
+        if folder.sum.bytes < u64::MAX {
+            assert_eq!(bytes, u128::from(folder.sum.bytes));
+        }
+        let files: u64 = inside.iter().map(|block| block.sum.files).sum();
+        assert!(files <= folder.sum.files); // Empty files may have no block.
+
+        let outer = folder.rect;
+        let near = 1e-6;
+        for (at, block) in inside.iter().enumerate() {
+            let rect = block.rect;
+            assert!(rect.width >= 0.0 && rect.height >= 0.0, "{rect:?}");
+            assert!(rect.x >= outer.x - near && rect.y >= outer.y - near);
+            assert!(rect.x + rect.width <= outer.x + outer.width + near);
+            assert!(rect.y + rect.height <= outer.y + outer.height + near);
+            for other in inside.iter().skip(at + 1) {
+                let other = other.rect;
+                let wide = (rect.x + rect.width).min(other.x + other.width) - rect.x.max(other.x);
+                let high = (rect.y + rect.height).min(other.y + other.height) - rect.y.max(other.y);
+                assert!(wide <= near || high <= near, "{rect:?} {other:?}");
+            }
+        }
+        if canvas.edge == 0.0 && canvas.title == 0.0 {
+            let area: f64 = (inside.iter().map(|block| block.rect))
+                .map(|rect| rect.width * rect.height)
+                .sum();
+            let whole = outer.width * outer.height;
+            assert!(
+                (area - whole).abs() <= whole * 1e-6 + near,
+                "{area} {whole}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_sums_are_those_of_the_two_answers() {
+    let view = View::new(mixed(4000));
+    let layout = view.layout(Item::Drive, CANVAS).unwrap();
+    check(&layout, CANVAS);
+    assert!(layout.blocks.len() > 100);
+    assert_eq!(
+        layout.blocks[0].sum.bytes,
+        view.listing().total_on_disk(),
+        "the whole drive"
+    );
+    let entries = &view.listing().entries;
+    for period in periods() {
+        let (arrived, grown) = (
+            arrived(view.listing(), period),
+            may_have_grown(view.listing(), period),
+        );
+        assert_eq!(view.total(period), arrived.total, "{period:?}");
+        assert_eq!(view.arrived(period).files, arrived.files);
+        assert_eq!(view.may_have_grown(period).files, grown.files);
+
+        let lights = view.light(&layout, period);
+        assert_eq!(lights.len(), layout.blocks.len());
+        assert_eq!(lights[0].arrived, arrived.total, "{period:?}");
+        assert_eq!(lights[0].may_have_grown, !grown.files.is_empty());
+        // What is in each block, added up.
+        let mut inside = vec![(0, false, false); layout.blocks.len()];
+        for (block, light) in layout.blocks.iter().zip(&lights).skip(1) {
+            let (bytes, marked, any) = &mut inside[block.inside.unwrap()];
+            *bytes += light.arrived.bytes;
+            *marked |= light.may_have_grown;
+            *any = true;
+        }
+        let arrived: HashSet<_> = arrived.files.into_iter().collect();
+        for ((block, light), (bytes, marked, any)) in layout.blocks.iter().zip(&lights).zip(inside)
+        {
+            assert!(light.arrived.bytes <= block.sum.bytes);
+            assert!(light.arrived.files <= block.sum.files);
+            if any {
+                assert_eq!(bytes, light.arrived.bytes, "{period:?}");
+                assert_eq!(marked, light.may_have_grown);
+            }
+            if let Kind::File(file) = block.kind {
+                assert_eq!(block.sum.bytes, entries[file].on_disk);
+                assert_eq!(light.arrived.files == 1, arrived.contains(&file));
+                assert_eq!(light.may_have_grown, grown.files.contains(&file));
+            }
+        }
+    }
+}
+
+#[test]
+fn every_folder_can_be_opened() {
+    let view = View::new(mixed(1500));
+    let whole = view.layout(Item::Drive, CANVAS).unwrap();
+    let period = Period {
+        from: 10,
+        until: 20,
+        now: 39,
+    };
+    let canvas = Canvas {
+        width: 320.0,
+        height: 500.0,
+        title: 18.0,
+        edge: 2.0,
+    };
+    let mut opened = 0;
+    let places = view.arrived(period).files;
+    for (at, entry) in view.listing().entries.iter().enumerate() {
+        let layout = view.layout(Item::At(at), canvas);
+        assert_eq!(layout.is_some(), entry.is_directory);
+        let Some(layout) = layout else { continue };
+        opened += 1;
+        check(&layout, canvas);
+        // Compared with the paths, which are worked out in another way.
+        let path = |at: usize| {
+            view.listing()
+                .paths(&view.listing().entries[at])
+                .next()
+                .unwrap()
+        };
+        let folder = path(at);
+        let is_inside = |file: usize| at == 0 || path(file).starts_with(&format!("{folder}\\"));
+        let files = places.iter().filter(|&&file| is_inside(file));
+        let light = view.light(&layout, period)[0].arrived;
+        assert_eq!(light.files, files.count() as u64, "{folder}");
+    }
+    assert!(opened > 90);
+    let groups: Vec<_> = (whole.blocks.iter())
+        .filter(|block| block.inside == Some(0))
+        .filter(|block| {
+            matches!(
+                block.kind,
+                Kind::Folder(Item::NtfsOwn) | Kind::Folder(Item::Unknown)
+            )
+        })
+        .map(|block| (block.kind, block.sum.bytes / MB))
+        .collect();
+    assert_eq!(
+        groups,
+        [
+            (Kind::Folder(Item::NtfsOwn), 340),
+            (Kind::Folder(Item::Unknown), 50)
+        ]
+    );
+    assert!(view.layout(Item::NtfsOwn, canvas).is_some());
+    assert!(view.layout(Item::At(usize::MAX), canvas).is_none());
+}
+
+#[test]
+fn small_files_are_put_together() {
+    let mut drive = Drive::new();
+    let folder = drive.folder("folder", 0);
+    let large = drive.file("large", folder, 1, 1000 * MB);
+    for at in 0..500 {
+        drive.file(&format!("small {at}"), folder, at, 1024);
+    }
+    let one = drive.folder("with one", 0);
+    let only = drive.file("only", one, 1, 10);
+    let view = View::new(drive.0);
+    let layout = view.layout(Item::At(folder), CANVAS).unwrap();
+    let kinds: Vec<_> = layout.blocks.iter().map(|block| block.kind).collect();
+    let folder = Kind::Folder(Item::At(folder));
+    assert_eq!(kinds, [folder, Kind::File(large), Kind::Small]);
+    let small = layout.blocks[2].sum;
+    assert_eq!(
+        small,
+        Sum {
+            files: 500,
+            bytes: 500 * 1024
+        }
+    );
+    let period = Period {
+        from: 100,
+        until: 199,
+        now: 1000,
+    };
+    assert_eq!(view.light(&layout, period)[2].arrived.files, 100);
+
+    // A single one is shown as what it is.
+    let layout = view.layout(Item::At(one), CANVAS).unwrap();
+    assert_eq!(layout.blocks[1].kind, Kind::File(only));
+    let layout = view.layout(Item::Drive, CANVAS).unwrap();
+    let folders = layout.blocks.iter().filter(|block| block.inside == Some(0));
+    let kinds: Vec<_> = folders.map(|block| block.kind).collect();
+    assert_eq!(kinds, [folder, Kind::Folder(Item::At(one))]);
+}
+
+#[test]
+fn days_of_the_timeline() {
+    let mut drive = Drive::new();
+    for (date, bytes) in [
+        (0, 1),
+        (99, 2),
+        (100, 4),
+        (199, 8),
+        (200, 16),
+        (350, 32),
+        (351, 64),
+    ] {
+        drive.file("a", 0, date, bytes);
+    }
+    let view = View::new(drive.0);
+    let sum = |files, bytes| Sum { files, bytes };
+    let timeline = view.timeline(&[100, 200, 300], 350);
+    assert_eq!(timeline.earlier, sum(2, 3));
+    assert_eq!(timeline.days, [sum(2, 12), sum(1, 16), sum(1, 32)]);
+    // A day can be 23 or 25 hours long, so the caller says where each one starts.
+    assert_eq!(view.timeline(&[], 350).earlier, sum(6, 63));
+    assert_eq!(view.timeline(&[0], 350).days, [sum(6, 63)]);
+    assert_eq!(view.timeline(&[0], 350).earlier, sum(0, 0));
+    // Days that make no sense give no files twice in a day, and no panic.
+    let odd = view.timeline(&[300, 100, 0, 0, u64::MAX], 350);
+    assert_eq!(odd.days.len(), 5);
+    assert_eq!(odd.days[0], sum(0, 0));
+
+    let view = View::new(mixed(3000));
+    let days: Vec<u64> = (5..40).collect();
+    for now in [0, 20, 39, u64::MAX] {
+        let timeline = view.timeline(&days, now);
+        let all = timeline.days.iter().chain([&timeline.earlier]);
+        let files: u64 = all.map(|day| day.files).sum();
+        let period = Period { now, ..ALWAYS };
+        assert_eq!(files, arrived(view.listing(), period).total.files);
+        for (&day, &found) in days.iter().zip(&timeline.days).take(34) {
+            let period = Period {
+                from: day,
+                until: day,
+                now,
+            };
+            assert_eq!(found, arrived(view.listing(), period).total, "{day}");
+        }
+    }
+}
+
+#[test]
+fn details_of_a_block() {
+    let mut drive = Drive::new();
+    let one = drive.folder("one", 0);
+    let two = drive.folder("two", 0);
+    let file = drive.file("first", one, 7, 10);
+    drive.0.entries[file].modified = 9;
+    drive.0.entries[file].names = [("first", one), ("second", two)]
+        .map(|(text, parent)| Name {
+            text: text.into(),
+            created: 8,
+            parent: Some(parent),
+        })
+        .into();
+    let view = View::new(drive.0);
+    let sum = Sum {
+        files: 1,
+        bytes: 10,
+    };
+    let details = view.details(Item::At(file)).unwrap();
+    assert_eq!(details.paths, [r"one\first", r"two\second"]);
+    assert!(!details.is_folder);
+    assert_eq!(details.sum, sum);
+    let dates = details.dates.unwrap();
+    assert_eq!((dates.arrived, dates.modified), (8, 9));
+    // It is in the folder of its first name only.
+    assert_eq!(view.details(Item::At(one)).unwrap().sum, sum);
+    assert_eq!(view.details(Item::At(two)).unwrap().sum, Sum::default());
+    // The top folder is the drive.
+    assert_eq!(view.details(Item::At(0)).unwrap().sum, sum);
+    assert_eq!(view.details(Item::Drive).unwrap().sum, sum);
+    assert_eq!(view.details(Item::At(99)), None);
+}
+
+#[test]
+fn folders_thousands_deep() {
+    let mut drive = Drive::new();
+    let mut parent = 0;
+    for _ in 0..20_000 {
+        parent = drive.folder("a", parent);
+        drive.file("b", parent, 1500, MB);
+    }
+    let view = View::new(drive.0);
+    for edge in [0.0, 1.0] {
+        let canvas = Canvas { edge, ..CANVAS };
+        for folder in [Item::Drive, Item::At(1), Item::At(parent)] {
+            let layout = view.layout(folder, canvas).unwrap();
+            check(&layout, canvas);
+            assert_eq!(view.light(&layout, ALWAYS)[0].arrived, layout.blocks[0].sum);
+        }
+    }
+    // The same, with nothing beside each folder, so that none of them is smaller than the last.
+    let mut drive = Drive::new();
+    let mut parent = 0;
+    for _ in 0..20_000 {
+        parent = drive.folder("a", parent);
+    }
+    drive.file("b", parent, 1500, MB);
+    let view = View::new(drive.0);
+    let layout = view.layout(Item::Drive, CANVAS).unwrap();
+    assert_eq!(layout.blocks.len(), 20_002);
+    assert_eq!(view.light(&layout, ALWAYS)[0].arrived.bytes, MB);
+}
+
+#[test]
+fn sizes_and_dates_that_make_no_sense() {
+    let mut drive = Drive::new();
+    let folder = drive.folder("folder", 0);
+    for (at, date) in [0, 1, 1500, u64::MAX, u64::MAX - 1].into_iter().enumerate() {
+        drive.file(&format!("{at}"), folder, date, u64::MAX);
+    }
+    drive.file("small", 0, 0, 1);
+    drive.0.entries[folder].on_disk = 5; // Folders do not count, whatever they say.
+    let view = View::new(drive.0);
+    let layout = view.layout(Item::Drive, CANVAS).unwrap();
+    check(&layout, CANVAS);
+    assert_eq!(layout.blocks[0].sum.bytes, u64::MAX);
+    assert_eq!(layout.blocks[0].sum.files, 6);
+    for period in [
+        ALWAYS,
+        Period::since(u64::MAX, u64::MAX),
+        Period::since(1500, 0),
+        Period {
+            from: 9,
+            until: 3,
+            now: 5,
+        },
+        Period {
+            from: 1,
+            until: 1500,
+            now: u64::MAX,
+        },
+    ] {
+        let light = view.light(&layout, period)[0].arrived;
+        assert_eq!(light, arrived(view.listing(), period).total, "{period:?}");
+        view.timeline(&[0, 1, u64::MAX, u64::MAX, 3], period.now);
+    }
+}
+
+#[test]
+fn canvases_that_make_no_sense() {
+    let view = View::new(mixed(300));
+    let odd = [0.0, -1.0, 0.5, 7.0, 1e-300, 1e300, f64::INFINITY, f64::NAN];
+    for width in odd {
+        for height in odd {
+            for extra in odd {
+                let canvas = Canvas {
+                    width,
+                    height,
+                    title: extra,
+                    edge: extra,
+                };
+                let layout = view.layout(Item::Drive, canvas).unwrap();
+                for block in &layout.blocks {
+                    let Rect {
+                        x,
+                        y,
+                        width,
+                        height,
+                    } = block.rect;
+                    assert!([x, y, width, height].iter().all(|side| side.is_finite()));
+                    assert!(width >= 0.0 && height >= 0.0);
+                }
+                assert_eq!(view.light(&layout, ALWAYS).len(), layout.blocks.len());
+            }
+        }
+    }
+    let nothing = Canvas {
+        width: 0.0,
+        height: 0.0,
+        ..CANVAS
+    };
+    assert_eq!(view.layout(Item::Drive, nothing).unwrap().blocks.len(), 1);
+}
+
+#[test]
+fn an_empty_list() {
+    let view = View::new(Listing {
+        entries: Vec::new(),
+        unreadable: Vec::new(),
+    });
+    let layout = view.layout(Item::Drive, CANVAS).unwrap();
+    assert_eq!(layout.blocks.len(), 1);
+    assert_eq!(view.light(&layout, ALWAYS), [Light::default()]);
+    assert_eq!(view.timeline(&[1, 2], 3).days.len(), 2);
+    assert_eq!(view.total(ALWAYS), Sum::default());
+}

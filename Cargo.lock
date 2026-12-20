@@ -82,6 +82,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "whatfilled-view"
+version = "0.1.0"
+dependencies = [
+ "whatfilled-arrivals",
+ "whatfilled-ntfs",
+]
+
+[[package]]
 name = "windows-link"
 version = "0.101.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
