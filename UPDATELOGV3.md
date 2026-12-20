@@ -594,7 +594,41 @@ and why.
 
 ## Stage 8 Report
 
-_Pending._
+**Done by Claude, except for item 2, which Charlie put off, and items 6 and 7, which wait for Charlie's word. Nothing is published: no merge, no tag, no release, no demo page, no request to winget.**
+
+**1. The full check set from a fresh clone** of `0b19517`:
+
+| | Main workspace | `ui` |
+|---|---|---|
+| Format and clippy | pass | pass |
+| Rust tests | 146 pass | 13 pass |
+| `cargo deny check` | pass | pass |
+| Other | WebAssembly build and the fuzzer's seeds | the demo builds, and the 12 tests of the demo and the page pass |
+
+The changes of this stage came after that clone. For them, format, clippy, the 33 tests of the helper and the 10 of the page ran again, and CI runs everything on this commit.
+
+**2. The test with a second person: not done.** Charlie put it off. It is the first point under "Next" in `NOW.md`, before publishing. So it is not shown yet that somebody else finds the answer without help, and no other person's computer was tried. The only other computers so far are GitHub's.
+
+**3. The promises against the code:**
+
+| Promise | Result |
+|---|---|
+| Read-only | The helper opens the drive for reading only, and nothing in our code changes a user's file. But the README said "It never changes the drive it looks at", and the window said "It changes nothing on the drive". **That was no longer exact:** WebView2 needs a folder for temporary files, which is on C: for most people. Both now say that your files are never changed, and the README and `PLAN.md` name the folder |
+| Offline | No network code in ours. `PLAN.md` had been corrected before. The README now says that WebView2 can contact Microsoft by itself, that we switch it off, and that an update can change that |
+| Small | The window brings 123 crates with it. `PLAN.md` says so now. The program that runs as admin uses two, for calling Windows |
+| Little code with admin rights | Still true. The helper is built from the main workspace alone. Started by hand, it only named `whatfilled.exe`. Now it names the window too |
+| No accounts, no telemetry | Still true |
+
+**4. The documents:**
+- **`README.md`:** the window first, with a picture of the made-up disk for light and dark mode, the link to the demo, the download steps, and then the command. It uses the safe claim, and never "first" or "only" about other tools. The pictures were made again, because the hint below the map changed in Stage 6.
+- **`LIMITS.md`:** new are periods in the past, and files with a date in the future.
+- The README already links to the demo and names v0.2.0. Until both are published, that link and the name in the command for the attestation lead nowhere. So merging and publishing belong close together.
+
+**5. `NOW.md`:** the window and the demo are in the working list, with the open problems and the steps that are left. It says that v1 is complete, and that v0.2.0 is not published.
+
+**Skipped, from "Verify":** the published zip can't be checked, because there is none. The private trial release passed its checksum and `gh attestation verify` in Stage 7. The published demo can't be tried either. Built from the fresh clone it works, and it links to the releases page.
+
+**The CI result of Stage 7** (`0b19517`): CI and fuzzing are green.
 
 ---
 

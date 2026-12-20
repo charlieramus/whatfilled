@@ -1,8 +1,56 @@
 # WhatFilled
 
-Your C: drive lost 40 GB and you don't know why. WhatFilled shows what arrived on a Windows drive
-and when, on the first run, with no earlier scan. It reads the index of files that NTFS already
-keeps.
+Your C: drive lost 40 GB and you don't know why. WhatFilled shows when every file on a Windows drive
+arrived, on the first run, with no earlier scan. It reads the index of files that NTFS already keeps.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="ui/demo/still-dark.webp">
+  <img src="ui/demo/still-light.webp" alt="WhatFilled's window: 115.9 GB arrived in the last 7 days. A map of the drive shows in orange what arrived, and striped in blue what may have grown. Below it is a timeline of 90 days with the last 7 chosen.">
+</picture>
+
+**[Try it in your browser](https://charlieramus.github.io/whatfilled/).** That is the same parser and
+the same page, on the made-up disk in the picture.
+
+- **Orange** arrived in the period that you choose on the timeline.
+- **Striped blue** are large files that were there before and changed since. They may have grown, but by
+  how much can't be measured from one scan.
+- Click a folder to go into it, or a file to see its dates and to show it in Explorer.
+
+## Download
+You need 64-bit Windows on an Intel or AMD processor, and a drive that uses NTFS, as C: does.
+
+1. Get the zip and `SHA256SUMS.txt` from
+   [Releases](https://github.com/charlieramus/whatfilled/releases).
+2. **Check it.** WhatFilled is **not signed**, so Windows can't tell you who made it. In PowerShell, in
+   the download folder:
+   ```
+   Get-FileHash whatfilled-*-windows-x64.zip
+   ```
+   The result must be the same as in `SHA256SUMS.txt`, but capitals don't matter. That only shows that
+   the download is complete. With the [GitHub CLI](https://cli.github.com), and a GitHub account to sign
+   in with, you can also check that this repo's own release workflow built it:
+   ```
+   gh attestation verify whatfilled-v0.2.0-windows-x64.zip --repo charlieramus/whatfilled
+   ```
+3. Right-click the zip, choose Properties, tick **Unblock**, and then extract it. Keep the programs in
+   the same folder. Without "Unblock", Windows first shows a blue window, "Windows protected your PC",
+   which it does for every unsigned program from the internet. There, "More info" and "Run anyway" go on.
+4. Start `whatfilled-window.exe` and choose a drive.
+
+Windows then asks whether to run `whatfilled-helper.exe` as admin, and says **"Unknown publisher"**,
+because it is not signed. Before you accept, check that the name is right and that the file is in the
+folder where you put it ("Show more details").
+
+A drive with 1.5 to 2 million files took between half a minute and a minute and a half. While it is read,
+all parts together need up to about 900 MB of memory.
+
+The window needs Microsoft's WebView2, which is a part of Windows 11 and of most Windows 10 PCs. If it is
+missing, the window says where to get it. The command doesn't need it.
+
+## The command
+`whatfilled.exe` gives the same answers as text. Right-click an empty spot in the folder, choose "Open in
+Terminal", and run `.\whatfilled C: --since 7d`. `--since` also takes hours (`24h`) or a date
+(`2026-12-01`).
 
 ```
 > whatfilled C: --since 7d
@@ -22,52 +70,23 @@ These are full sizes and last changes. How much a file grew can't be measured.
 
 (A made-up example.)
 
-## Download
-You need 64-bit Windows on an Intel or AMD processor, and a drive that uses NTFS, as C: does.
-
-1. Get the zip and `SHA256SUMS.txt` from
-   [Releases](https://github.com/charlieramus/whatfilled/releases).
-2. **Check it.** WhatFilled is **not signed**, so Windows can't tell you who made it. In PowerShell, in
-   the download folder:
-   ```
-   Get-FileHash whatfilled-*-windows-x64.zip
-   ```
-   The result must be the same as in `SHA256SUMS.txt`, but capitals don't matter. That only shows that the download is
-   complete. With the [GitHub CLI](https://cli.github.com), and a GitHub account to sign in with, you
-   can also check that this repo's own release workflow built it:
-   ```
-   gh attestation verify whatfilled-v0.1.0-windows-x64.zip --repo charlieramus/whatfilled
-   ```
-3. Right-click the zip, choose Properties, tick **Unblock**, and then extract it. Keep both programs
-   in the same folder. Without "Unblock", Windows first shows a blue window, "Windows protected your
-   PC", which it does for every unsigned program from the internet. There, "More info" and "Run
-   anyway" go on.
-4. Right-click an empty spot in that folder, choose "Open in Terminal", and run:
-   ```
-   .\whatfilled C: --since 7d
-   ```
-
-Windows then asks whether to run `whatfilled-helper.exe` as admin, and says **"Unknown publisher"**,
-because it is not signed. Before you accept, check that the name is right and that the file is in the
-folder where you put it ("Show more details"). A drive with 1.9 million files took about half a minute, and up to 800 MB of
-memory.
-
-`--since` also takes hours (`24h`) or a date (`2026-12-01`).
-
 ## What runs as admin
-`whatfilled.exe` runs as a normal user. Only `whatfilled-helper.exe` asks for admin, because
+The window and the command run as a normal user. Only `whatfilled-helper.exe` asks for admin, because
 Windows lets nobody else read the index. It opens the drive for reading only, sends back names, sizes and
-dates, and exits. It never sends what is in your files. Its
-[source](crates/helper/src/main.rs) is short enough to read first.
+dates, and exits. It never sends what is in your files. Its [source](crates/helper/src/main.rs) is short
+enough to read before you use it.
 
 ## Promises
-- Read-only. It never changes the drive it looks at.
-- No deleting or moving files.
+- Read-only. It never changes, deletes or moves your files.
 - No accounts.
-- No telemetry.
+- No telemetry. What was read stays on your PC.
 
-It is not always right. The known ways the answer can be wrong are in
-[LIMITS.md](LIMITS.md).
+Two things about the window, because of WebView2:
+- It needs a folder for temporary files, and removes it when the window closes.
+- WebView2 can contact Microsoft by itself. We switch that off, and then saw no connections in our
+  tests, but an update of WebView2 can change that. The command doesn't use WebView2.
+
+It is not always right. The known ways the answer can be wrong are in [LIMITS.md](LIMITS.md).
 
 ## Won't do
 - Deleting or moving files
@@ -84,12 +103,13 @@ It is not always right. The known ways the answer can be wrong are in
   data stream, with the same sizes, sizes on disk, dates and number of names. To repeat that:
   `cargo test --test list`.
 - **On one real drive**, with 2 million names, paths, sizes and dates were compared with Windows, except
-  in 8 folders that even an admin can't open. Nothing was missing or invented. 39 files, nearly all open in a program, had a newer modified date in
-  Windows than on the disk.
+  in 8 folders that even an admin can't open. Nothing was missing or invented. 39 files, nearly all
+  open in a program, had a newer modified date in Windows than on the disk.
 - **The total on that drive** was within 0.1% of WinDirStat's, once files with several names are
   counted once. WinDirStat counts every name, and showed 7% more.
 
-That is one drive in one computer. If it is wrong on yours, please
+Those checks were made with the command. The window and the demo use the same code for the answers. The
+real drive was one drive in one computer. If it is wrong on yours, please
 [say so](https://github.com/charlieramus/whatfilled/issues).
 
 ## Build it yourself
@@ -102,8 +122,12 @@ cargo build --release
 target\release\whatfilled C: --since 7d
 ```
 
-`cargo test` runs all tests. `scripts\package.ps1` makes the same zip as a release. The parser is a
-library of its own, and also reads images of NTFS volumes. This prints everything in one:
+The window is a workspace of its own, in `ui`. It looks for the helper in its own folder, so
+`scripts\package.ps1` is the easiest way to get all three programs. How the demo is built is in
+[docs/demo.md](docs/demo.md).
+
+`cargo test` runs the tests of a workspace. `scripts\package.ps1` makes the same zip as a release. The
+parser is a library of its own, and also reads images of NTFS volumes. This prints everything in one:
 
 ```
 cargo run -p whatfilled-ntfs --example list -- crates/ntfs/tests/fixtures/basic.ntfs.gz

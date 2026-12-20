@@ -26,7 +26,7 @@ async function chooseDrive(problem) {
   const list = element("ul");
   start.replaceChildren(
     element("h2", "What arrived on your drive?"),
-    element("p", "WhatFilled reads the index of files that Windows keeps. It changes nothing on the drive."),
+    element("p", "WhatFilled reads the index of files that Windows keeps. It never changes your files."),
     list,
     element("p", "Windows then asks for admin rights, which reading the index needs. It says “Unknown publisher”, because WhatFilled is not signed. Check that the program is whatfilled-helper.exe."),
   );

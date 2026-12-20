@@ -23,7 +23,9 @@ fn main() -> ExitCode {
     let arguments: Vec<_> = std::env::args_os().skip(1).collect();
     let arguments: Option<Vec<&str>> = arguments.iter().map(|text| text.to_str()).collect();
     let Some((letter, id)) = arguments.as_deref().and_then(request) else {
-        eprintln!("This program is a part of WhatFilled. Run whatfilled.exe instead.");
+        eprintln!(
+            "This program is a part of WhatFilled. Start whatfilled-window.exe or whatfilled.exe instead."
+        );
         return ExitCode::from(2);
     };
     match open_pipe(id).and_then(|pipe| answer(letter, pipe)) {
