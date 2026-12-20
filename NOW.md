@@ -13,12 +13,12 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | `UPDATELOGV4.md` | v0.3.0 1/3: say what things are | Done, all 3 stages |
 | `UPDATELOGV5.md` | v0.3.0 2/3: the biggest day | Done, both stages |
 | `UPDATELOGV6.md` | v0.3.0 3/3: copy the answer as text, and the release | Done, all 4 stages. **v0.3.0 is published** |
-| `UPDATELOGV7.md` | v0.4.0 1/3: from the answer to the file | Done, all 3 stages. Not released |
-| `UPDATELOGV8.md` | v0.4.0 2/3: what kind of files | Done, all 4 stages. Not released |
-| `UPDATELOGV9.md` | v0.4.0 3/3: how full the drive is, and the release | Stage 1 of 4 done. It is merged together with V8 |
+| `UPDATELOGV7.md` | v0.4.0 1/3: from the answer to the file | Done, all 3 stages |
+| `UPDATELOGV8.md` | v0.4.0 2/3: what kind of files | Done, all 4 stages |
+| `UPDATELOGV9.md` | v0.4.0 3/3: how full the drive is, and the release | Done, all 4 stages, except for the release itself: `v0.4.0` waits for Charlie's word |
 
 ## Working
-**The window.** `whatfilled-window.exe` reads a drive and shows a map and a timeline. Dragging over the timeline lights up what arrived, a click goes into a folder, and a file can be shown in Explorer. Charlie tried it on C: and it told them what filled the drive. It is usable after about half a second, and needs up to about 900 MB of memory while it reads, all parts together. Reading C: took 40 s the last time, and 23 to 25 s before that, with the same parser.
+**The window.** `whatfilled-window.exe` reads a drive and shows a map and a timeline. Dragging over the timeline lights up what arrived, a click goes into a folder, and a file can be shown in Explorer. Charlie tried it on C: and it told them what filled the drive. It is usable after about half a second, and needs up to about 950 MB of memory while it reads, all parts together. From the click to the answer, C: took between 23 and 40 s, and 29 s the last time.
 
 **The demo** is the same page and the same parser in the browser, on a made-up disk. It is online at https://charlieramus.github.io/whatfilled/ since 2026-12-19, and every push to `main` that passes CI updates it. `docs/demo.md` says how to build it and how to put it into another page.
 
@@ -27,11 +27,11 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 - **The biggest day.** Under the large answer, the window and the demo say on which day of the chosen period the most arrived. A click chooses that day, and the same line leads back. It is about what arrived only, and the command doesn't have it.
 - **Copy as text.** A box shows the answer as the command writes it. It can be changed there and then copied. `crates/cli/tests/report.txt` keeps both the same.
 
-**New since v0.3.0, not released.** Tried on the made-up disk only. V9 tries it on C:.
+**New in v0.4.0.** Charlie tried all of it on C: on 2026-12-20: it works, and feels pretty good. It is not bare any more, and almost too crowded with text, but fine for the people that it is made for.
 - **Rows lead to the map.** A click on a row of either list shows that folder or file on the map, with its details and "Show in Explorer", and "Back to the list" returns to the row. It works for files that are too small for a block too.
-- **The biggest new files.** "Files" above the arrived list shows the 100 largest files that arrived, as another view of the same total. "Folders" comes first.
-- **What kind of files.** "Arrived" says how much of it is videos, programs and games, and so on, in eight kinds by the ending of the name. A click lights only that kind on the map, and nothing else changes. The list of endings is `crates/arrivals/src/categories.rs`. On C:, "Other" was 34.7% of what arrived in 7 days, 36.2% in 30 and 33.9% in 90. Four endings came after that, so it should be about a quarter now.
-- **How full each drive is,** on the first screen of the window, such as "44.3 GB free of 459.9 GB". The answer doesn't have it yet: that is V9's Stage 2.
+- **The biggest new files.** "Files" above the arrived list shows the 100 largest files that arrived, as another view of the same total. "Folders" comes first. On C:, 7 of the first 8 files are in one of the first 8 folders, but Charlie finds that the list shows something different.
+- **What kind of files.** "Arrived" says how much of it is videos, programs and games, and so on, in eight kinds by the ending of the name. A click lights only that kind on the map, and nothing else changes. The list of endings is `crates/arrivals/src/categories.rs`. On C:, "Other" is 22.4% of what arrived in 7 days, 25.9% in 30 and 26.5% in 90.
+- **How full the drive is,** as Windows says it: beside each drive on the first screen, in the line under the answer, and as the second line of the command and of the copied text. It is left out if Windows doesn't know it.
 
 **It keeps nothing.** The window's temporary folder was searched for names from C:, while it was open and after it was ended by force, and had none. The exception is a crash of WebView2 itself: it saves a piece of its memory, which Windows can send to Microsoft if its settings allow that. Tauri has no way to switch this off. `LIMITS.md` and `README.md` say so.
 
@@ -74,8 +74,8 @@ Not proven yet:
 - An admin prompt answered by another account was not tried. The pipe is made for it.
 - A real screen reader, a real phone and Safari were not tried.
 - From the top of the page, nothing says that the lists below can be clicked, or that there is a view of files. With the keyboard, they are 11 and 12 Tabs away. Watch the second person for this before changing it.
-- The kinds on Charlie's C: with the four new endings, and how fast one kind follows the slider there. Both are in V9's Stage 3. On a made-up drive with 1.75 million files, it took 59 ms at worst, and 44 ms without a kind.
-- Charlie has not yet looked at the decision that a click on a kind lights the map and changes nothing else.
+- After a click on a kind, it was somewhat unclear to Charlie that the whole map changes. The note above the map now looks like the pressed button. Charlie has not seen that yet, nor the new place of the free space. Watch the second person for this too.
+- A card reader without a card, a locked BitLocker drive and a network drive were not tried on the first screen, because the PC here has only C:.
 - The demo in a frame that is higher than the screen: after a click on a row, the top of the map can be out of sight, because the frame doesn't move the page around it.
 - The command shows a percentage while it reads, but nobody has watched it in a real terminal.
 - WebView2's own connections are switched off, mostly with undocumented switches. An update can bring them back, so the window is never called "offline". Measure it again now and then.
@@ -86,8 +86,8 @@ Could be better:
 - Not signed, so Windows warns about it. Applying to SignPath Foundation is planned after the release.
 
 ## Next
-1. The test with a second person, now and with `v0.3.0`. It can be over a call with a shared screen. What stops them comes before everything else.
-2. `v0.4.0`: V7, V8 and V9's Stage 1 are done. V9's Stages 2 to 4 are next.
+1. The release of `v0.4.0`, when Charlie says so: merge, tag, publish the draft, and check the public zip and the demo.
+2. The test with a second person, with `v0.4.0`. It can be over a call with a shared screen. What stops them is fixed before `v0.5.0` starts.
 3. `v0.5.0`, not written yet: read again and compare (in memory only), then an installer with an entry in the Start menu.
 4. The winget request, with the installer of `v0.5.0` and on Charlie's word. Only Charlie can accept Microsoft's contributor agreement. The manifest of `v0.3.0` in `scripts/winget` is not sent: it is for a zip, and changing the kind of installer later can stop updates.
 

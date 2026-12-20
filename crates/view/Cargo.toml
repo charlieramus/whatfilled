@@ -10,5 +10,5 @@ publish.workspace = true
 
 # Only our own crates, on purpose. See DEPENDENCIES.md.
 [dependencies]
-whatfilled-arrivals = { path = "../arrivals", version = "0.3.0" }
-whatfilled-ntfs = { path = "../ntfs", version = "0.3.0" }
+whatfilled-arrivals = { path = "../arrivals", version = "0.4.0" }
+whatfilled-ntfs = { path = "../ntfs", version = "0.4.0" }

@@ -240,7 +240,31 @@ Verify: the full check set; CI green; the published zip passes the checksum and
 
 ## Stage 4 Report
 
-_Pending._
+**Done, except for items 7 and 8: the release waits for Charlie's word, and the second person for a person with time. Nothing is merged, tagged or published. The trial `v0.4.0-rc.1` is a draft that only Charlie can see.**
+
+**1. The full check set from a fresh clone** of the trial commit (`b2f8348`): format, clippy and `cargo deny check` for both workspaces, the WebAssembly build, 190 tests with Rust, the demo build, 26 tests with `node --test`, and the browser test in Chrome. All pass. After that clone, only this report changed.
+
+**2. Version 0.4.0** in both workspaces, and in all three lock files. In those, only our own 16 entries changed.
+
+**3. The documents**
+- **`README.md`:** the lists that lead to the map, the biggest new files, the kinds, how full the drive is, the new line in the example of the command, and the name of the zip. The memory is now "up to about 950 MB", because Stage 3 measured 924.
+- **`LIMITS.md`:** where the free space comes from, that it is from the moment of reading, and what a limit for each user does to it. "Other" is about a quarter now, and not a third.
+
+**4. The two pictures** are new, and their descriptions name the free space. They have the same size as before.
+
+**5. `NOW.md`** has V7 to V9 as done, what Charlie said, and what is open. `PLAN.md` didn't have to change.
+
+**6. The trial of the release**
+- All of CI ran first and is green, with the browser test in Firefox and Chrome.
+- **Start test** on GitHub's Windows: the window read that PC's C: and had the answer after 20 s. Without WebView2, the message came at once.
+- **Downloaded again:** the checksum is right, `gh attestation verify` passes and names the trial commit, and Defender finds nothing. The zip has 131 files and 3.3 MB. The window from it starts and closes here, and has the same size and free space as Explorer.
+- **WebView2 was updated** since v0.3.0, from 159.0.4402.55 to 159.0.4402.72. So its connections were measured again, with two times 8 windows that nobody clicked in, for 10 minutes each, the second time with the program of the trial: none made a connection. This looks at the open TCP connections about once a second, so a very short one could be missed. No window in this test had read a drive.
+
+**7. The release, 8. the second person: not done yet.** Nothing went to winget, as planned.
+
+**Skipped:** the published zip and the public demo can't be checked before they are published. Charlie has not seen the two changes from the end of Stage 3 in the window. A real screen reader, a phone and Safari were not tried. `/verify` fails in one test, `the_real_helper_stops_when_nobody_wants_the_list`: it sets `CI`, and with that this test wants admin rights. Without `CI`, it passes but tests nothing. On GitHub it has the rights, and passes.
+
+**CI of Stage 3** (`84ee684`): CI and fuzzing are green. The CI result of this commit is not in here, but the trial commit has the same code. The temporary branch for the trial is deleted.
 
 ---
 

@@ -52,14 +52,14 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 
 [[package]]
 name = "whatfilled-arrivals"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "whatfilled-ntfs",
 ]
 
 [[package]]
 name = "whatfilled-cli"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "whatfilled-arrivals",
  "whatfilled-helper",
@@ -68,7 +68,7 @@ dependencies = [
 
 [[package]]
 name = "whatfilled-helper"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "whatfilled-arrivals",
  "whatfilled-made-up",
@@ -78,7 +78,7 @@ dependencies = [
 
 [[package]]
 name = "whatfilled-made-up"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "whatfilled-arrivals",
  "whatfilled-ntfs",
@@ -86,7 +86,7 @@ dependencies = [
 
 [[package]]
 name = "whatfilled-ntfs"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "flate2",
  "whatfilled-made-up",
@@ -94,7 +94,7 @@ dependencies = [
 
 [[package]]
 name = "whatfilled-view"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "whatfilled-arrivals",
  "whatfilled-ntfs",

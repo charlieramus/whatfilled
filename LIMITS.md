@@ -23,6 +23,9 @@ The known ways WhatFilled's answer can be wrong.
   database, shows only as "may have grown", with no amount. Files under 100 MB are not shown.
 - **Not all used space is counted.** The space that folders and NTFS's own bookkeeping inside
   files take is left out, so the total is less than the used space that Windows shows.
+- **How full the drive is comes from Windows,** at the moment when the drive was read. It doesn't change while
+  the window is open. If an administrator limits how much each user may store, Windows can give that limit
+  as the size of the drive.
 - **Hard links count once.** Tools that count every name of a file show a higher total. On the
   drive we tested, WinDirStat showed 29 GB more for this reason. Such a file is in the lists and on the
   map only under its first name. Its details have all of them.
@@ -53,5 +56,5 @@ The known ways WhatFilled's answer can be wrong.
   `.mp4`, and nothing looks into the file. A file with another ending than it should have is counted as the
   wrong kind, and a part of a game can count as sound or as a picture. Endings that are used for many things,
   such as `.bin` and `.dat`, are in "Other", and so are large files of Windows, such as the hibernation file.
-  "Other" says only that the name doesn't tell. On the one drive we measured, it was about a third.
+  "Other" says only that the name doesn't tell. On the one drive we measured, it was about a quarter.
 - **NTFS drives only.**

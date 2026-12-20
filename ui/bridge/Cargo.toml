@@ -11,6 +11,6 @@ publish.workspace = true
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-whatfilled-arrivals = { path = "../../crates/arrivals", version = "0.3.0" }
-whatfilled-ntfs = { path = "../../crates/ntfs", version = "0.3.0" }
-whatfilled-view = { path = "../../crates/view", version = "0.3.0" }
+whatfilled-arrivals = { path = "../../crates/arrivals", version = "0.4.0" }
+whatfilled-ntfs = { path = "../../crates/ntfs", version = "0.4.0" }
+whatfilled-view = { path = "../../crates/view", version = "0.4.0" }
