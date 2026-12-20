@@ -13,6 +13,9 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | `UPDATELOGV4.md` | v0.3.0 1/3: say what things are | Done, all 3 stages |
 | `UPDATELOGV5.md` | v0.3.0 2/3: the biggest day | Done, both stages |
 | `UPDATELOGV6.md` | v0.3.0 3/3: copy the answer as text, and the release | Done, all 4 stages. **v0.3.0 is published** |
+| `UPDATELOGV7.md` | v0.4.0 1/3: from the answer to the file | Planned, 3 stages |
+| `UPDATELOGV8.md` | v0.4.0 2/3: what kind of files | Planned, 4 stages |
+| `UPDATELOGV9.md` | v0.4.0 3/3: how full the drive is, and the release | Planned, 4 stages |
 
 ## Working
 **The window.** `whatfilled-window.exe` reads a drive and shows a map and a timeline. Dragging over the timeline lights up what arrived, a click goes into a folder, and a file can be shown in Explorer. Charlie tried it on C: and it told them what filled the drive. It is usable after about half a second, and needs up to about 900 MB of memory while it reads, all parts together. Reading C: took 40 s the last time, and 23 to 25 s before that, with the same parser.
@@ -50,7 +53,8 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 - Claude writes the parser as well as its tests. Charlie changed this on 2026-12-18; the first plan was for Charlie to write it by hand.
 - "Arrived" and "may have grown" are separate answers and are never merged into one number.
 - The USN journal is out of v1.
-- It stays temporary: no saved scans and no history (2026-12-19).
+- It stays temporary: no saved scans and no history (2026-12-19). Two readings in memory, to compare them while the window is open, are fine (2026-12-20).
+- First more to use, then winget, then SignPath (2026-12-20). This replaces "no new features until people have used it".
 - Staying small is the point. New features go on the "Won't do" list unless they help answer "what filled this drive, and when?"
 
 ## Open
@@ -72,7 +76,9 @@ Could be better:
 - Not signed, so Windows warns about it. Applying to SignPath Foundation is planned after the release.
 
 ## Next
-1. The test with a second person. It can be over a call with a shared screen. What stops them is fixed in `v0.3.1`.
-2. The winget request, on Charlie's word. `scripts/winget` has v0.3.0 and the checksum of the published zip. Only Charlie can accept Microsoft's contributor agreement.
+1. The test with a second person, now and with `v0.3.0`. It can be over a call with a shared screen. What stops them comes before everything else.
+2. `v0.4.0`: V7 to V9.
+3. `v0.5.0`, not written yet: read again and compare (in memory only), then an installer with an entry in the Start menu.
+4. The winget request, with the installer of `v0.5.0` and on Charlie's word. Only Charlie can accept Microsoft's contributor agreement. The manifest of `v0.3.0` in `scripts/winget` is not sent: it is for a zip, and changing the kind of installer later can stop updates.
 
-After that: no new features until people have used it. Apply to SignPath Foundation, after asking them about Microsoft's `WebView2LoaderStatic.lib` in the window, and fix what the first users report. The USN journal and the backup checker stay deferred (see `PLAN.md`).
+After that, once some people use it: apply to SignPath Foundation, after asking them about Microsoft's `WebView2LoaderStatic.lib` in the window, and fix what the first users report. The USN journal and the backup checker stay deferred (see `PLAN.md`).

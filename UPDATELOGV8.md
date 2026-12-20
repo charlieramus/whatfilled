@@ -1,0 +1,161 @@
+charlie
+
+# WhatFilled — v0.4.0 2/3: What Kind of Files
+# Work on one stage at a time. Do NOT combine stages.
+
+---
+
+## Context
+Read `NOW.md` first, then `PLAN.md`. V7 made the rows clickable and added the biggest new files. **The window says where something arrived, but not what it is.** The labels of V4 were meant to help, but on Charlie's C: only 1 of 26 places had one for 7 days (Stage 3 Report of V6), because most of what arrives is in places that no maker describes. The ending of a file's name says something about nearly every file, and it is in the list already. This log is 2 of the v0.4.0 set (V7 from the answer to the file → V8 what kind of files → V9 how full the drive is, and the release).
+
+**A kind = one of a few plain groups, such as "Videos", that a file belongs to by the ending of its name.**
+
+This log builds only the kinds of what arrived, and a click that lights one kind on the map. It does **not** build free space or a release (V9), kinds for the whole drive, or a list of kinds that people can change. It never looks into a file.
+
+## Decisions
+Proposed by Claude. Charlie chose the features and their order on 2026-12-20, and has not reviewed the details yet.
+
+- **By the ending only.** Nothing is read from inside files, and the place does not count. So it can be wrong, and `LIMITS.md` says it.
+- **About eight kinds,** in plain words. The first proposal: Videos, Pictures, Music and sound, Documents, Archives and disk images, Programs and games, Virtual disks, and Other.
+- **"Games" can't be a kind of its own.** An ending can't tell a game from another program: `.pak` is in games and in browsers. So it is "Programs and games". In the chat of 2026-12-20, Claude had promised "games 59 GB". This is what is possible instead.
+- **What is not clear goes to "Other".** For example, `.ts` is a video or source code. "Other" is always shown with its size and never hidden, also when it is the largest.
+- **Measured before it is shown.** If "Other" is more than half of what arrived on Charlie's C:, for 7 and for 30 days, the list says too little. Then Stage 1 stops and asks, before anything is built on it.
+- **Only what arrived.** "May have grown" gets no kinds, because the two answers stay apart.
+- **A click lights one kind on the map, and changes nothing else.** The large answer, the bars, the lists and the copied text stay about everything, and a line above the map says what is lit and how to go back. A filter for the whole page would put a second number beside every first one. **This is the decision to look at first.**
+- **No new colours.** Orange still means "arrived". Kinds are told apart by words and by the length of a bar.
+- **Not in the command** and not in "Copy as text". The report has no room for eight more lines.
+- Medium feature: four stages.
+
+---
+
+## Before Stage 1 (Charlie, once)
+- Look at what a click on a kind does, above.
+- V7 is merged. Create `updatelog/v8` from `main`.
+
+**Stage 1 needs Charlie at the PC for one admin prompt.** The other stages don't.
+
+---
+
+# Stage 1 — The Kinds, and Whether They Say Enough
+
+```
+Build the list of kinds as pure logic, and measure it on Charlie's drive. Nothing is shown yet.
+
+1. A module in crates/arrivals, beside labels.rs: the name of a file in, a kind out. Always an answer,
+   "Other" if nothing fits. The same lints apply: no panics, no unsafe. crates/view has an enum `Kind`
+   for blocks already, so find a name that can't be mixed up.
+2. Choose the endings. Only take one if nearly every file with it is of that kind. Write down which
+   ones were left out because they are not clear. No long catalogue: endings that are rare or always
+   small change nothing.
+3. Capitals don't matter. Names without an ending, names that start with a dot, names that end in a
+   dot, and names that are only an ending must all give "Other" and never an error. A file with several
+   names goes by the first one.
+4. It is asked for every file on the drive, 1.5 to 2 million of them, so measure it. If it is worked
+   out once, one byte for each file is enough.
+5. The sum for each kind in a period, for all files that ByDate has in it. Together they are exactly
+   the total of what arrived.
+6. Measure on C:, with a probe beside the ones in crates/helper/examples/probe: for 7, 30 and 90 days,
+   the share of each kind. Show Charlie the ten largest endings in "Other" on the screen only. The
+   report gets shares and no names from the drive.
+7. Apply the rule from the Decisions: if "Other" is more than half for 7 and for 30 days after one
+   round of better endings, stop, report the numbers, and ask Charlie.
+
+Verify: cargo fmt --check; cargo clippy --all-targets -- -D warnings; cargo test; the wasm32 build;
+cargo deny check. New tests: capitals, the strange names from 3, several names, every ending only once
+in the list, and that the kinds add up to the total. Report the list, the shares and the time.
+```
+
+## Stage 1 Report
+
+_Pending._
+
+---
+
+# Stage 2 — Show Them
+
+```
+Show what kind of files arrived in the chosen period.
+
+1. ui/bridge: the kinds with their files and bytes, in the answer to `lists`, largest first. Kinds
+   without any files are left out, and "Other" is always last.
+2. ui/page: a short section for them, as rows with the size, the words and a flat orange bar for the
+   share. Decide with a look at the page whether it stands above the two lists or inside "Arrived".
+   It must be clear that this is the same total as "Arrived", told in another way.
+3. One quiet sentence says that this goes by the endings of names.
+4. It follows the period as the lists do: after the slider rests, and never for an old period.
+5. Nothing arrived: no section. Only one kind: it must not look silly.
+6. crates/made-up: check what the demo shows. Its game is made of .pak files and its photos are .tif.
+   Only change the disk if a kind can't be seen at all, because answers.json and the pictures depend
+   on it.
+7. Look at it in light, dark, a contrast theme and at 360 pixels, and with a screen reader's view of
+   the page (names and roles).
+
+Verify: the full check set for both workspaces, the demo build, and node --test for
+ui/demo/tests/demo.test.mjs and ui/page-tests/*.test.mjs. New tests: the order, "Other" last, the sum,
+nothing arrived. crates/cli/tests/report.txt must still fit all sides, and the text of the command must
+not change.
+```
+
+## Stage 2 Report
+
+_Pending._
+
+---
+
+# Stage 3 — Light One Kind on the Map
+
+```
+A click on a kind lights only its files on the map.
+
+1. The `light` question gets an optional kind. Without one, the answers are the same as before.
+   Layout::light counts the files outside of the period when those are fewer. That shortcut gives the
+   wrong answer for one kind, so it needs its own way.
+2. It has to follow the slider as before. Stage 3 of V6 measured 17 ms in the middle and 53 ms at
+   worst on C:. Measure with crates/view/examples/speed.rs, for 1.5 million files and 5 years.
+3. ui/page: the row of the kind is a button that stays pressed. A line above the map says what is lit
+   and how much, such as "Only videos are lit: 38.7 GB", with a button to show everything again. A
+   second click on the row does the same.
+4. The large answer, the bars, the lists, the biggest day and the copied text don't change. The blue
+   stripes of "may have grown" stay too.
+5. The texts in the blocks say how much arrived. With a kind chosen, they must not be read as the
+   whole. Find the words for this, also for "arrived" in the details.
+6. If the period changes, the kind stays chosen. If nothing of it arrived then, the line says so.
+7. Colour is not the only sign, the focus is not lost, and a screen reader hears the change once.
+
+Verify: the full check set as in Stage 2. New tests: one kind in short and in long periods against a
+plain count of every file, a kind with nothing in the period, and no kind gives the old answers. Add
+the click to the browser test, which runs on CI. Report the times, before and after.
+```
+
+## Stage 3 Report
+
+_Pending._
+
+---
+
+# Stage 4 — Coherence + Verify
+
+```
+Check that the kinds agree with everything else, and write them down.
+
+1. Run the full check set for both workspaces, and wait for CI and fuzzing.
+2. Walk through the demo with the mouse and with the keyboard only: choose a kind, go into a folder,
+   click a row, move the slider, choose the biggest day, copy as text, and go back. Every number on
+   the page must say what it is about.
+3. LIMITS.md: kinds go by the ending of the name only, and what that means.
+4. docs/design.md: the place of the section, the pressed row and the line above the map.
+5. README.md waits for V9. NOW.md: V8 is done, with the shares from Stage 1 and what is open.
+
+Verify: the full check set; CI green. Report anything that was skipped and why.
+```
+
+## Stage 4 Report
+
+_Pending._
+
+---
+
+# After These Stages
+- The window answers "what filled it?" in words that need no path, such as "Videos 38.7 GB".
+- V9 adds how full the drive is, tries all of v0.4.0 on a real drive, and releases it.
+- Not planned: kinds for the whole drive, own kinds, and a look inside of files.
