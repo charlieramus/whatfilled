@@ -10,4 +10,4 @@ publish.workspace = true
 
 # Only our own parser, on purpose. See DEPENDENCIES.md.
 [dependencies]
-whatfilled-ntfs = { path = "../ntfs", version = "0.1.0" }
+whatfilled-ntfs = { path = "../ntfs", version = "0.2.0" }

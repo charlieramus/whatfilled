@@ -514,7 +514,54 @@ of each program.
 
 ## Stage 7 Report
 
-_Pending._
+**Done by Claude. Charlie answered the admin prompts and clicked through the blue window. `v0.2.0-rc.1` is a draft that only Charlie can see. Nothing is published.**
+
+**1. The package:** `scripts/package.ps1` now also builds `whatfilled-window.exe`, from its own workspace, and all versions are 0.2.0. If the two workspaces have different versions, it stops.
+
+| | Size |
+|---|---|
+| `whatfilled-window.exe` | 8.4 MB |
+| `whatfilled.exe` | 398 KB |
+| `whatfilled-helper.exe` | 332 KB |
+| The zip, with 131 files | 3.2 MB |
+
+**2. Licences:** one file for each of the 123 crates that end up in the window, with its licence and a link to its source. That link is what MPL-2.0 asks for, and only `option-ext` has that licence. The other four MPL crates that Stage 1 named only run while the window is built. Two crates come without a text. One of them contains Microsoft's `WebView2LoaderStatic.lib`, which has a licence of its own. Its text comes from Microsoft's package 1.0.3800.47, whose file is the same as the one in the crate. If a crate has no licence, the script stops.
+
+**3. The helper** is still built from the main workspace alone, before the window.
+
+**4. The start test** in the release workflow has a new script, `scripts/try-window.ps1`:
+- **With WebView2:** on GitHub's Windows the programs run as admin, so there is no prompt. The window started, read that PC's C:, and showed a total and the list of places, 19 to 27 s after the click. This is the first other computer that the window ran on.
+- **Without WebView2:** in a Windows Server Core container. The message "Could not find the WebView2 Runtime", with the address to get it, came at once, and the program ended with code 1.
+
+**5. The draft:** `workflow_dispatch` takes a tag now, so a trial needs no public tag. Downloaded again, it passes the checksum and `gh attestation verify`. Defender finds nothing in the zip or the programs. Like every attestation, the one for this trial is in a public log.
+
+**6. The blue window:** a copy of the window with the mark of a download shows it at once when it is started from Explorer. After "More info" and "Run anyway" it starts. For the command it only comes before the admin prompt (Stage 6 of V2).
+
+**7. winget: does it find the helper?**
+
+| How | Started from | The helper |
+|---|---|---|
+| v0.1.0, as winget does it by itself, for all users | a link in `Program Files\WinGet\Links` | **not found:** "whatfilled-helper.exe is missing" |
+| v0.1.0, as winget does it by itself, for one user, without admin | winget made no link here, and put the program's folder on the PATH | not tried on its own, because the first copy was found first |
+| v0.2.0-rc.1 with `ArchiveBinariesDependOnPath: true`, for one user | the program's own folder | **found.** The command and the window read C: |
+
+- So the manifest has `ArchiveBinariesDependOnPath`, and the code did not change. The folder with links is shared by all packages, so it would also be the wrong place to start a program as admin from.
+- The program's folder is in the user's own `AppData`. Other programs of the same user can write there, as they can in Downloads. That is no worse than with the zip, but no better.
+- winget makes no entry in the Start menu. The window starts with `whatfilled-window` in a terminal or with Windows+R.
+- **Uninstalling** the clean copy removed the program and its entry in Windows' list, but **left the PATH entry** of its folder behind. That is a known bug of winget with this setting ([winget-cli 6160](https://github.com/microsoft/winget-cli/issues/6160)). The entry points to a folder that is gone, so it does nothing. I took it off Charlie's PATH.
+- winget could not uninstall it by name, only by product code (`winget uninstall --product-code CharlieRamus.WhatFilled__DefaultSource`). It only knows names that are in its public list. This can only be tried again once the package is there.
+
+**What went wrong:** my first trial uninstalled by name, which found nothing. That left v0.1.0 in `Program Files` and two entries on the PATH for a while. All of it is removed, and winget's setting is off again. Charlie agreed before each step.
+
+**8. The manifest** is in `scripts/winget`, in format 1.28, which the repo of winget asks for now. `winget validate` accepts it. Its checksum is zeros until v0.2.0 is published. Programs that are not signed are not forbidden, as far as the rules of `microsoft/winget-pkgs` and Microsoft's pages say. But they are scanned, and Microsoft can refuse any package. The manifest names WebView2 as something that has to be installed.
+
+**9. Left over from Stage 6:** the window of the trial release read C: and stayed open for 5 minutes. It made no connection. Nobody clicked in it during that time.
+
+**Found on the way:** the lock file of the fuzzer also has our version, and fuzzing failed on the trial branch until it was updated.
+
+**Verify (local):** format, clippy, all tests (146 and 13) and `cargo deny check` pass for both workspaces. The release workflow ran all of CI before it built. The temporary branch for these trials is deleted.
+
+**The CI result of Stage 6** (`f53d0f1`): CI and fuzzing were green. The test that the real helper stops when nobody listens ran there as admin. The CI result of this commit is added with Stage 8.
 
 ---
 

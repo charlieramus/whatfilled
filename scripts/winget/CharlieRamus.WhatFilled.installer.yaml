@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: CharlieRamus.WhatFilled
+PackageVersion: 0.2.0
+Platform:
+- Windows.Desktop
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+- RelativeFilePath: whatfilled-window.exe
+  PortableCommandAlias: whatfilled-window
+- RelativeFilePath: whatfilled.exe
+  PortableCommandAlias: whatfilled
+# The folder itself goes on the PATH. Without this, winget puts links to the programs into a folder
+# that all packages share, and the helper would not be beside the program that looks for it.
+ArchiveBinariesDependOnPath: true
+Dependencies:
+  PackageDependencies:
+  - PackageIdentifier: Microsoft.EdgeWebView2Runtime
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/charlieramus/whatfilled/releases/download/v0.2.0/whatfilled-v0.2.0-windows-x64.zip
+  # Filled in from SHA256SUMS.txt when v0.2.0 is published.
+  InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
+ManifestType: installer
+ManifestVersion: 1.28.0

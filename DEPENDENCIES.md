@@ -81,6 +81,11 @@ command, the parser, or the helper that runs as admin. CI checks its licences an
 `cssparser`, `cssparser-macros`, `dtoa-short`, `option-ext` and `selectors`. Whoever ships a program
 with them has to say how to get the source of those files, and has to publish changes to them. We change nothing, so
 the release has to include the licence and a link to the source of each, at the version that we use.
+Only `option-ext` ends up in the program. The other four run while it is built.
+
+`scripts/package.ps1` puts the licence of every crate in the program into the zip, each with a link to
+its source. Two crates come without a text, so theirs are in `scripts/licences`. One of them,
+`webview2-com-sys`, contains Microsoft's `WebView2LoaderStatic.lib`, which has a licence of its own.
 
 ## Fuzzing (`crates/ntfs/fuzz`)
 
