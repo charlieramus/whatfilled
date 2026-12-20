@@ -149,6 +149,26 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.equal(await page.run(`return document.querySelectorAll("#trail li").length`), 2);
       });
 
+      await t.test("a click chooses the biggest day, and another one goes back", async () => {
+        await page.open(DEMO);
+        await page.wait(READY);
+        const text = (id) => page.run(`return document.getElementById("${id}").textContent`);
+        const answer = await text("answer");
+        const line = await text("biggest");
+        const [, day, bytes] = /^The biggest day was (.+): (.+)\.$/.exec(line);
+        await page.run(`const line = document.getElementById("biggest"); line.focus(); line.click()`);
+        await page.wait(`document.getElementById("answer").textContent.startsWith("${bytes} arrived ")`);
+        await page.wait(`document.getElementById("arrived-total").textContent.startsWith("${bytes} in ")`);
+        // "since" if it is today.
+        assert.match(await text("answer"), new RegExp(` (on|since) ${day}( after \\d\\d:\\d\\d)?$`));
+        assert.equal(await text("biggest"), "Back to what arrived in the last 7 days");
+        assert.equal(await page.run(`return document.activeElement.id`), "biggest");
+        await page.run(`document.getElementById("biggest").click()`);
+        await page.wait(`document.getElementById("answer").textContent === ${JSON.stringify(answer)}`);
+        assert.equal(await text("biggest"), line);
+        assert.equal(await page.run(`return document.activeElement.id`), "biggest");
+      });
+
       await t.test("inside another page", async () => {
         await page.open("/embed");
         await page.frame();

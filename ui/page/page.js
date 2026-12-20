@@ -2,8 +2,8 @@
 // answer. Where it comes from is up to start.js: the window or the demo.
 
 import { draw, light, nextBlock } from "./map.js";
-import { count, dates, gaps, group, number, path, place, safe, size } from "./text.js";
-import { bars, dayStarts, last, moved, position, words } from "./time.js";
+import { count, date, dates, gaps, group, number, path, place, safe, size } from "./text.js";
+import { bars, biggestOf, dayStarts, daysIn, last, moved, position, words } from "./time.js";
 
 /** Lists start with this many lines, and the rest comes after a click. */
 const LINES = 8;
@@ -32,6 +32,10 @@ export async function show(ask, reveal) {
   const { now, letter } = drive;
   let period = last(7 * 24, now);
   let days = [];
+  /** The biggest day of the period, or null if there is none or it is not known yet. */
+  let biggest = null;
+  /** After a click on the biggest day: the period from before, and its biggest day. */
+  let before = null;
   /** What the map shows: the folders from the drive down to this one. */
   let trail = [{ item: "drive", name: `${letter}:` }];
   let map = null;
@@ -101,9 +105,50 @@ export async function show(ask, reveal) {
     showPeriod();
   }
 
+  /** The whole answer about what arrived, as one sentence. */
+  function headline({ files, bytes }, about) {
+    const what = files > 0 ? `${size(bytes)} arrived` : "Nothing arrived";
+    return `${what} ${words(about, now)}`;
+  }
+
+  /** The line under the answer. It is always the same button, so that it keeps the focus. */
+  function showBiggest() {
+    let text = "";
+    if (before) {
+      text = `Back to what arrived ${words(before.period, now)}`;
+    } else if (biggest) {
+      const day = date(biggest.day.from, new Date(now).getFullYear(), false);
+      text = `The biggest day was ${day}: ${size(biggest.bytes)}.`;
+    }
+    $("biggest").textContent = text;
+    $("biggest").title = biggest && !before ? "Show only this day" : "";
+  }
+
+  async function findBiggest({ from, until }) {
+    const starts = daysIn({ from, until }, now);
+    if (starts.length === 0) return null;
+    // The last day that is asked for goes on until now, so one more ends the period.
+    const asked = until === null ? starts : [...starts, until];
+    const timeline = await ask({ ask: "timeline", days: asked });
+    return biggestOf(starts, timeline.days.slice(0, starts.length), until);
+  }
+
+  /** If the slider starts later than this day, it gets the shortest length that has the day. */
+  function reach(day) {
+    if (day.from >= days[0]) return;
+    const lengths = [...$("span").options].map((option) => option.value);
+    const enough = lengths.find((many) => dayStarts(now, Number(many))[0] <= day.from);
+    $("span").value = enough ?? lengths.at(-1);
+    run(showDays);
+  }
+
   let resting = 0;
-  function setPeriod(next) {
+  /** `known` is the biggest day of the new period, if it was found before. */
+  function setPeriod(next, known = null, back = null) {
     period = next;
+    biggest = known;
+    before = back;
+    showBiggest();
     showPeriod();
     run(showLight);
     $("lists").setAttribute("aria-busy", "true");
@@ -154,10 +199,9 @@ export async function show(ask, reveal) {
         }
         lit = answer;
         light(drawn, map, lit);
-        const { files, bytes } = lit.total;
-        const what = files > 0 ? `${size(bytes)} arrived` : "Nothing arrived";
-        $("answer").textContent = `${what} ${words(wanted, now)}`;
-        $("files").textContent = files > 0 ? `On ${letter}:, in ${count(files, "file")}. ` : "";
+        const { files } = lit.total;
+        $("answer").textContent = headline(lit.total, wanted);
+        $("files").textContent = files > 0 ? `On ${letter}:, in ${count(files, "file")}.` : "";
         showArrivedInChosen();
       }
     } finally {
@@ -331,8 +375,13 @@ export async function show(ask, reveal) {
 
   async function showLists() {
     const asked = period;
-    const lists = await ask({ ask: "lists", from: asked.from, until: asked.until });
+    const [lists, found] = await Promise.all([
+      ask({ ask: "lists", from: asked.from, until: asked.until }),
+      findBiggest(asked),
+    ]);
     if (asked !== period) return;
+    biggest = found;
+    showBiggest();
     const { arrived, may_have_grown: grown } = lists;
     const { one, range } = dates(asked.from, now);
 
@@ -372,7 +421,8 @@ export async function show(ask, reveal) {
     $("gaps").hidden = missing.length === 0;
     $("gap-list").replaceChildren(...missing.map((text) => element("li", text)));
     $("lists").removeAttribute("aria-busy");
-    $("spoken").textContent = `${$("answer").textContent}. ${$("also").textContent}`;
+    // Not what is on the page, because the map can still be on its way to this period.
+    $("spoken").textContent = `${headline(arrived.total, asked)}. ${$("also").textContent}`;
   }
 
   // Everything else
@@ -385,6 +435,12 @@ export async function show(ask, reveal) {
   $("bars").addEventListener("click", (event) => {
     const { first, end } = event.target.dataset;
     if (first) setPeriod({ from: days[first], until: days[end] ?? null });
+  });
+  $("biggest").addEventListener("click", () => {
+    if (before) return setPeriod(before.period, before.biggest);
+    const { day } = biggest;
+    reach(day);
+    setPeriod(day, null, { period, biggest });
   });
   for (const length of $("lengths").children) {
     length.addEventListener("click", () => setPeriod(last(Number(length.value), now)));

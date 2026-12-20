@@ -9,7 +9,9 @@ process.env.TZ = "Europe/Berlin";
 
 const { nextBlock } = await import("../page/map.js");
 const { count, date, dates, gaps, place, safe, size } = await import("../page/text.js");
-const { bars, dayStarts, last, moved, position, words } = await import("../page/time.js");
+const { bars, biggestOf, dayStarts, daysIn, last, moved, position, words } = await import(
+  "../page/time.js"
+);
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const HOUR = 3_600_000;
@@ -108,6 +110,54 @@ test("handles never cross, and leave the other end alone", () => {
   // A start before the slider stays where it is while the end moves.
   const all = { from: 0, until: null };
   assert.deepEqual(moved(all, "until", 2, days, NOW), { from: 0, until: days[2] });
+  // All of it is before the slider.
+  const old = { from: days[0] - 48 * HOUR, until: days[0] - 24 * HOUR };
+  assert.deepEqual(moved(old, "from", 5, days, NOW), old);
+});
+
+test("the days of a period", () => {
+  const at = (...time) => new Date(2026, ...time).getTime();
+  // "The last 7 days" starts in the middle of a day, and so does what is counted.
+  const week = daysIn(last(7 * 24, NOW), NOW);
+  assert.deepEqual(week, [NOW - 7 * 24 * HOUR, ...dayStarts(NOW, 7)]);
+  // An end in the middle of a day cuts the last day.
+  const cut = { from: at(11, 3, 9), until: at(11, 5, 18) };
+  assert.deepEqual(daysIn(cut, NOW), [at(11, 3, 9), at(11, 4), at(11, 5)]);
+  // An end at midnight does not begin another day.
+  assert.deepEqual(daysIn({ from: at(11, 3), until: at(11, 5) }, NOW), [at(11, 3), at(11, 4)]);
+  const years = dayStarts(NOW, 1826);
+  assert.deepEqual(daysIn({ from: years[0], until: null }, NOW), years);
+});
+
+test("days of 23 and 25 hours are one day", () => {
+  for (const [month, day, hours] of [[2, 29, 23], [9, 25, 25]]) {
+    const [before, from, until, after] = [-1, 0, 1, 2].map((more) =>
+      new Date(2026, month, day + more).getTime(),
+    );
+    assert.equal(until - from, hours * HOUR);
+    assert.deepEqual(daysIn({ from: before, until: after }, NOW), [before, from, until]);
+    assert.deepEqual(daysIn({ from, until }, NOW), []);
+  }
+});
+
+test("one day has no biggest day", () => {
+  const today = new Date(2026, 11, 19).getTime();
+  assert.deepEqual(daysIn(last(24, NOW), NOW), []);
+  assert.deepEqual(daysIn({ from: today, until: null }, NOW), []);
+  assert.deepEqual(daysIn({ from: today - 24 * HOUR, until: today }, NOW), []);
+});
+
+test("the biggest day", () => {
+  const starts = dayStarts(NOW, 4);
+  const find = (bytes, until = null) => biggestOf(starts, bytes.map((bytes) => ({ bytes })), until);
+  assert.deepEqual(find([1, 9, 3, 0]), { bytes: 9, day: { from: starts[1], until: starts[2] } });
+  // The later one of two.
+  assert.equal(find([9, 1, 9, 2]).day.from, starts[2]);
+  // The last day goes on until the period ends.
+  assert.deepEqual(find([0, 0, 0, 5]).day, { from: starts[3], until: null });
+  assert.deepEqual(find([0, 0, 0, 5], NOW - HOUR).day, { from: starts[3], until: NOW - HOUR });
+  assert.equal(find([0, 0, 0, 0]), null);
+  assert.equal(biggestOf([], [], null), null);
 });
 
 test("the period in words", () => {
@@ -117,6 +167,10 @@ test("the period in words", () => {
   assert.equal(words({ from: day(3), until: null }, NOW), "since Dec 3");
   assert.equal(words({ from: day(3), until: day(10) }, NOW), "from Dec 3 to Dec 9");
   assert.equal(words({ from: day(3), until: day(4) }, NOW), "on Dec 3");
+  const cut = new Date(2026, 11, 3, 14, 5).getTime();
+  assert.equal(words({ from: cut, until: day(4) }, NOW), "on Dec 3 after 14:05");
+  const before = [new Date(2025, 2, 30, 7, 30), new Date(2025, 2, 31)].map(Number);
+  assert.equal(words({ from: before[0], until: before[1] }, NOW), "on Mar 30 2025 after 07:30");
 });
 
 test("arrow keys go to the block beside", () => {
