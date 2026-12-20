@@ -27,7 +27,7 @@
 mod layout;
 mod tree;
 
-use whatfilled_arrivals::{Arrived, ByDate, Grown, Period, Sum, arrived_on};
+use whatfilled_arrivals::{Arrived, ByDate, Category, Grown, Period, Sum, arrived_on};
 use whatfilled_ntfs::Listing;
 
 pub use layout::{Block, Canvas, Kind, Layout, Light, Rect, SMALLEST};
@@ -134,6 +134,11 @@ impl View {
     /// The total of [`Self::arrived`] alone, which takes much less time.
     pub fn total(&self, period: Period) -> Sum {
         self.by_date.total(period)
+    }
+
+    /// What kind of files make up [`Self::total`]. See [`ByDate::by_category`].
+    pub fn by_category(&self, period: Period) -> [(Category, Sum); 8] {
+        self.by_date.by_category(period)
     }
 
     /// What arrived, and where. For a long period on a large drive, this is too slow to be asked at

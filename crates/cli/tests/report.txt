@@ -32,7 +32,14 @@ from the future.bin | 25 | 25 | 1073741824
 changed in the future.bin | 1 | 25 | 1073741824
 
 [answer]
-{"arrived": {"total": {"files": 11, "bytes": 55777431552}, "places": [
+{"arrived": {"total": {"files": 11, "bytes": 55777431552}, "kinds": [
+  {"kind": "Videos", "files": 2, "bytes": 45097156608},
+  {"kind": "Archives and disk images", "files": 1, "bytes": 3758096384},
+  {"kind": "Programs and games", "files": 1, "bytes": 157286400},
+  {"kind": "Music and sound", "files": 1, "bytes": 52428800},
+  {"kind": "Documents", "files": 2, "bytes": 1572864},
+  {"kind": "Other", "files": 4, "bytes": 6710890496}
+], "places": [
   {"kind": "in", "item": 2, "path": "film.mp4", "files": 1, "bytes": 42949672960, "mostly": [14, 14]},
   {"kind": "in", "item": 3, "path": "hiberfil.sys", "label": "Windows hibernation file", "files": 1, "bytes": 6442450944, "mostly": [16, 16]},
   {"kind": "in", "item": 4, "path": "photos.zip", "files": 1, "bytes": 3758096384, "mostly": [8, 8]},

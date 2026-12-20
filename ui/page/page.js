@@ -462,6 +462,25 @@ export async function show(ask, reveal) {
     };
   }
 
+  /** What kind of files arrived: the same total as the list below, told in another way. */
+  function fillKinds({ kinds, total }) {
+    const rows = kinds.map(({ kind, bytes }) => {
+      const row = element("li");
+      row.append(element("b", size(bytes)), element("span", kind));
+      // A single one is all of it, and a full bar would say nothing.
+      if (kinds.length > 1) {
+        const share = element("i");
+        // Never too small to see, as on the map.
+        const width = bytes > 0 ? `max(2px, ${(100 * bytes) / total.bytes}%)` : "0";
+        share.style.setProperty("--share", width);
+        row.append(share);
+      }
+      return row;
+    });
+    $("kinds").replaceChildren(...rows);
+    $("kinds").hidden = $("about-kinds").hidden = kinds.length === 0;
+  }
+
   function fillArrived() {
     for (const choice of $("views").children) {
       choice.setAttribute("aria-pressed", String(choice.value === view));
@@ -501,6 +520,7 @@ export async function show(ask, reveal) {
     const { files, bytes } = arrived.total;
     const total = `${size(bytes)} in ${count(files, "file")}`;
     $("arrived-total").textContent = files > 0 ? total : "nothing";
+    fillKinds(arrived);
 
     const many = grown.files.length + grown.others;
     const large = many > 0 ? count(many, "large file") : "no large files";

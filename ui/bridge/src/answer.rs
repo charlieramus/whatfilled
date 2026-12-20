@@ -1,7 +1,9 @@
 //! The answers, in the form that the page gets them.
 
+use std::cmp::Reverse;
+
 use serde::Serialize;
-use whatfilled_arrivals::{Period, Sum, Where, arrived_on, label, label_of};
+use whatfilled_arrivals::{Category, Period, Sum, Where, arrived_on, label, label_of};
 use whatfilled_view::{self as view, Details, Item, Kind, Layout, Rect, View};
 
 use crate::{Place, to_milliseconds};
@@ -180,6 +182,8 @@ pub struct Lists {
 #[derive(Serialize)]
 struct Arrived {
     total: Amount,
+    /// What kind of files these are. Together they are exactly the total.
+    kinds: Vec<ArrivedKind>,
     places: Vec<ArrivedPlace>,
     /// What is in places that are not in the list, and how many those are.
     others: Amount,
@@ -189,6 +193,26 @@ struct Arrived {
     /// The files that are not in the list.
     other_files: Amount,
     in_future: Amount,
+}
+
+#[derive(Serialize)]
+struct ArrivedKind {
+    /// In the words that the page shows.
+    kind: &'static str,
+    #[serde(flatten)]
+    sum: Amount,
+}
+
+/// The largest first, but what is not clear always last. Without those that have no files.
+fn kinds(view: &View, period: Period) -> Vec<ArrivedKind> {
+    let mut kinds = view.by_category(period).to_vec();
+    kinds.retain(|(_, sum)| sum.files > 0);
+    kinds.sort_by_key(|&(kind, sum)| (kind == Category::Other, Reverse(sum.bytes)));
+    let kinds = kinds.into_iter().map(|(kind, sum)| ArrivedKind {
+        kind: kind.words(),
+        sum: sum.into(),
+    });
+    kinds.collect()
 }
 
 #[derive(Serialize)]
@@ -290,6 +314,7 @@ pub fn lists(view: &View, period: Period) -> Lists {
     Lists {
         arrived: Arrived {
             total: arrived.total.into(),
+            kinds: kinds(view, period),
             places: places.collect(),
             others: sum.into(),
             other_places,

@@ -134,7 +134,27 @@ not change.
 
 ## Stage 2 Report
 
-_Pending._
+**Done. "Arrived" now says what kind of files arrived, such as "38.7 GB Videos", each with an orange bar for its share.**
+
+**Before this stage,** `main` with V7 was merged into this branch, and so was V9's Stage 1, because Charlie wanted to go on from both together. So merging V8 also brings V9's Stage 1 to `main`.
+
+**Where it stands:** inside "Arrived", between the total and the two views "Folders" and "Files". Above both lists, it would have looked like a third answer, beside what arrived and what may have grown. Under the total, it can only be read as that total. One quiet line below says "The same files by kind. This goes by the endings of their names, so it can be wrong."
+
+**How it works**
+- The answer to `lists` has `kinds`: the words, the files and the bytes, the largest first, "Other" always last, and none without files. The words come from `Category::words`, so they are written down once.
+- It comes with the lists, so it follows the period as they do.
+- The bar is the share of everything that arrived, on a grey track. It is never too small to see, as on the map.
+
+**The special cases**
+- **Nothing arrived:** no rows and no line.
+- **Only one kind:** the row has no bar, because a full one would say nothing.
+- **Only "Other":** it is shown too, because the Decisions say that it is never hidden.
+
+**The demo was not changed.** All eight kinds can be seen there, with all files chosen. For the last 7 days these are seven, all but "Virtual disks". The photos from the camera are `.raw`, so they are in "Other": that ending is one of those that are not clear.
+
+**Looked at** in Chrome, in light, dark, a contrast theme and at 360 pixels, also with one kind and with nothing. A screen reader gets a list with a name, "What kind of files arrived", and each row as its size and its kind. The bar has no text, because the size says it.
+
+**Checks:** the full check set for both workspaces with 187 tests in Rust, the demo build, `node --test`, and the browser test in Chrome. All pass. New tests: the order, "Other" last although it is the largest, the sum, only "Other", and nothing arrived. `report.txt` has the kinds in its answer, and its text is the same as before. CI has not run yet.
 
 ---
 

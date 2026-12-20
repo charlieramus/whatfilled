@@ -143,6 +143,19 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.deepEqual(outside, []);
       });
 
+      await t.test("what kind of files arrived", async () => {
+        const kinds = () => page.run(`return [...document.querySelectorAll("#kinds li")].map((row) =>
+          [row.querySelector("b").textContent, row.querySelector("span").textContent])`);
+        const week = await kinds();
+        assert.deepEqual(week[0][1], "Programs and games");
+        assert.deepEqual(week.at(-1)[1], "Other");
+        assert.ok(week.some(([size, kind]) => kind === "Videos" && / GB$/.test(size)));
+        // The bars are shares of the total, so together they are as long as one whole bar.
+        const bars = await page.run(`return [...document.querySelectorAll("#kinds i")].map((bar) =>
+          parseFloat(getComputedStyle(bar).getPropertyValue("--share").replace("max(2px,", "")))`);
+        assert.ok(Math.abs(bars.reduce((sum, share) => sum + share, 0) - 100) < 0.01, `${bars}`);
+      });
+
       await t.test("the slider and the map work", async () => {
         const answer = await page.run(`return document.getElementById("answer").textContent`);
         await page.run(`const from = document.getElementById("from"); from.value = 10;

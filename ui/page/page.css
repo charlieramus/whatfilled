@@ -141,6 +141,11 @@ button:disabled { color: var(--soft); border-style: dashed; cursor: default; }
 #lists small { color: var(--soft); font-size: 0.8125rem; line-height: 1.5rem; white-space: nowrap; }
 #lists ul + button { margin-bottom: 0.5rem; }
 #views { margin-top: 0.5rem; }
+#lists #kinds { border: 0; }
+#lists #kinds li { padding: 0.2rem 0; border: 0; }
+/* The share of what arrived. The size beside it says the same, so nothing depends on the colour. */
+#kinds i { grid-column: 2 / -1; height: 0.375rem; background: linear-gradient(var(--new), var(--new)) 0 / var(--share) 100% no-repeat var(--quiet); }
+#about-kinds { margin-bottom: 1.25rem; }
 #lists li button { min-height: 0; padding: 0; border: 0; text-align: left; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 #as-text { margin-top: 1.5rem; }
 #gaps { margin-top: 2rem; padding: 1rem; border: 1px solid var(--control); }
@@ -163,7 +168,7 @@ button:disabled { color: var(--soft); border-style: dashed; cursor: default; }
 /* Windows replaces all colours here, and takes away backgrounds. */
 @media (forced-colors: active) {
   :root { --ground: Canvas; --ink: CanvasText; --quiet: Canvas; --old: LinkText; --new: Highlight; --on-new: HighlightText; --control: GrayText; }
-  .block, .part, .name, .key, #bars i, button[aria-pressed="true"] { forced-color-adjust: none; }
+  .block, .part, .name, .key, #bars i, #kinds i, button[aria-pressed="true"] { forced-color-adjust: none; }
   .block:not(.grown) { border-color: GrayText; }
   .name { color: var(--ink); }
   button[aria-pressed="true"] { background: Highlight; color: HighlightText; }
