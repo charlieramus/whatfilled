@@ -156,6 +156,58 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.ok(Math.abs(bars.reduce((sum, share) => sum + share, 0) - 100) < 0.01, `${bars}`);
       });
 
+      await t.test("a click lights one kind, and nothing else changes", async () => {
+        const text = (css) => page.run(`return document.querySelector(${JSON.stringify(css)})?.textContent`);
+        const rest = () => page.run(`return ["answer", "files", "biggest", "also", "arrived-total", "arrived", "grown"]
+          .map((id) => document.getElementById(id).textContent)`);
+        const marks = () => page.run(`return document.querySelectorAll(".block.grown").length`);
+        const heights = () => page.run(`return [...document.querySelectorAll(".part")].map((part) => part.style.height)`);
+        const [before, all, grown] = [await rest(), await heights(), await marks()];
+        const videos = `#kinds [value="Videos"]`;
+        const size = await text(`${videos} b`);
+        assert.equal(await text("#lit"), "Arrived");
+        await page.click(videos);
+        await page.wait(`document.getElementById("lit").textContent.startsWith("Only")`);
+        assert.equal(await text("#lit"), `Only videos that arrived are lit: ${size} on C:`);
+        assert.equal(await text("#spoken"), "Only videos that arrived are lit on the map.");
+        assert.deepEqual([await rest(), await marks()], [before, grown]);
+        assert.notDeepEqual(await heights(), all);
+        const pressed = () => page.run(`return [...document.querySelectorAll("#kinds [aria-pressed=true]")].map((row) => row.value)`);
+        assert.deepEqual(await pressed(), ["Videos"]);
+        assert.equal(await page.run("return document.activeElement.value"), "Videos");
+        // All that the map says about one kind is said as such.
+        assert.doesNotMatch(await text("#blocks"), /arrived/);
+        assert.match(await text("#blocks"), / GB lit/);
+        const top = await page.run(`return document.getElementById("lit").getBoundingClientRect().top`);
+        assert.ok(top >= 0, `the line above the map is at ${top}`);
+        // It stays with another period, and when there is nothing of it.
+        await page.click("#lengths [value='24']");
+        await page.wait(`document.getElementById("lit").textContent.startsWith("Nothing")`);
+        assert.equal(await text("#lit"), "Nothing is lit, because no videos arrived in the last 24 hours");
+        await page.click("#lengths [value='168']");
+        await page.wait(`document.querySelector('${videos}[aria-pressed=true]')`);
+        // A folder says both: all that arrived in it, and how much of that is lit.
+        await page.click("#arrived li button");
+        await page.wait(`/arrived/.test(document.getElementById("arrived-in")?.textContent)`);
+        assert.match(await text("#arrived-in"), /^\d+\.\d GB arrived in the last 7 days, none of it videos\.$/);
+        await page.run(`document.querySelector(".block:not(.folder)").click()`);
+        await page.wait(`/not lit/.test(document.getElementById("arrived-in")?.textContent)`);
+        assert.match(await text("#arrived-in"), /arrived in the last 7 days\. It is not lit, because only videos are\.$/);
+        await page.click("#trail button");
+        await page.wait(`document.querySelectorAll("#trail li").length === 1`);
+        // The button above the map shows everything again, and so does a second click on the row.
+        await page.click("#all");
+        await page.wait(`document.getElementById("lit").textContent === "Arrived"`);
+        assert.equal(await page.run("return document.activeElement.id"), "map");
+        assert.deepEqual([await pressed(), await heights()], [[], all]);
+        await page.click(videos);
+        await page.wait(`document.getElementById("lit").textContent.startsWith("Only")`);
+        await page.click(videos);
+        await page.wait(`document.getElementById("lit").textContent === "Arrived"`);
+        assert.deepEqual([await pressed(), await heights(), await rest()], [[], all, before]);
+        assert.equal(await page.run(`return document.getElementById("all").hidden`), true);
+      });
+
       await t.test("the slider and the map work", async () => {
         const answer = await page.run(`return document.getElementById("answer").textContent`);
         await page.run(`const from = document.getElementById("from"); from.value = 10;

@@ -291,6 +291,52 @@ fn what_kind_of_files_arrived() {
 }
 
 #[test]
+fn one_kind_is_a_part_of_the_light() {
+    let mut session = session(&[
+        ("a.mp4", NOW - DAY, NOW - DAY, 3 * LARGE),
+        ("b.jpg", NOW - DAY, NOW - DAY, LARGE),
+        ("old.mp4", NOW - 20 * DAY, NOW - DAY, LARGE),
+    ]);
+    ask(&mut session, map(json!("drive")));
+    let mut light = |days: i64, kind: Value| {
+        let from = NOW - days * DAY;
+        let question = json!({"ask": "light", "map": 1, "from": from, "kind": kind});
+        ask(&mut session, question)
+    };
+    for days in [7, 30] {
+        let all = light(days, Value::Null);
+        assert!(all["ok"]["total"].is_object() && all["ok"].get("of_kind").is_none());
+        for kind in ["Videos", "Pictures", "Documents"] {
+            let mut with = light(days, json!(kind));
+            let of_kind = with["ok"].as_object_mut().unwrap().remove("of_kind");
+            // Everything else stays about all files.
+            assert_eq!(with, all);
+            let bytes = match (kind, days) {
+                ("Videos", 7) => 3 * LARGE,
+                ("Videos", _) => 4 * LARGE,
+                ("Pictures", _) => LARGE,
+                _ => 0,
+            };
+            let of_kind = of_kind.unwrap();
+            assert_eq!(of_kind["total"]["bytes"], bytes);
+            assert_eq!(of_kind["arrived"][0], bytes);
+            let blocks = of_kind["arrived"].as_array().unwrap().len();
+            assert_eq!(blocks, all["ok"]["arrived"].as_array().unwrap().len());
+        }
+    }
+    assert_eq!(
+        light(7, json!("videos")),
+        json!({"error": "There is no such kind."})
+    );
+    let mut kind = |item: usize| {
+        let details = ask(&mut session, json!({"ask": "details", "item": item}));
+        details["ok"].get("kind").cloned()
+    };
+    assert_eq!(kind(2), Some(json!("Videos")));
+    assert_eq!(kind(1), None);
+}
+
+#[test]
 fn a_file_without_a_block_has_light_too() {
     let mut session = session(&[
         ("large", NOW - 20 * DAY, NOW - 20 * DAY, 100_000 * LARGE),

@@ -23,7 +23,7 @@
 mod answer;
 
 use serde::{Deserialize, Serialize};
-use whatfilled_arrivals::Period;
+use whatfilled_arrivals::{Category, Period};
 use whatfilled_ntfs::Listing;
 use whatfilled_view::{Canvas, Item, Layout, View};
 
@@ -63,12 +63,14 @@ enum Question {
         edge: f64,
     },
     /// How much arrived in each block of this map, and in one file, if there is one. That is for a
-    /// file that is too small for a block.
+    /// file that is too small for a block. With a kind from the answer to `lists`, also how much of
+    /// that kind.
     Light {
         map: u32,
         from: i64,
         until: Option<i64>,
         file: Option<usize>,
+        kind: Option<String>,
     },
     /// The two answers.
     Lists { from: i64, until: Option<i64> },
@@ -189,6 +191,7 @@ impl Session {
                 from,
                 until,
                 file,
+                kind,
             } => {
                 let layout = self.map.as_ref().filter(|(number, _)| *number == map);
                 let (_, layout) = layout.ok_or("This is not the last map.")?;
@@ -201,7 +204,15 @@ impl Session {
                     ),
                     None => None,
                 };
-                Ok(ok(&answer::light(&self.view, layout, period, file)))
+                let kind = match kind {
+                    Some(words) => {
+                        let mut all = Category::ALL.into_iter();
+                        let found = all.find(|kind| kind.words() == words);
+                        Some(found.ok_or("There is no such kind.")?)
+                    }
+                    None => None,
+                };
+                Ok(ok(&answer::light(&self.view, layout, period, file, kind)))
             }
             Question::Lists { from, until } => {
                 let period = self.period(from, until);

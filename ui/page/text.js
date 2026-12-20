@@ -73,6 +73,9 @@ export const group = (kind) =>
     unknown: "files whose folder could not be found",
   })[kind];
 
+/** A kind of files inside of a sentence: "videos", "other files". */
+export const filesOf = (kind) => (kind === "Other" ? "other files" : kind.toLowerCase());
+
 /** Where something arrived. */
 export function place({ kind, path: text }, letter) {
   if (kind === "in") return path(letter, text);

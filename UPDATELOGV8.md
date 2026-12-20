@@ -185,7 +185,39 @@ the click to the browser test, which runs on CI. Report the times, before and af
 
 ## Stage 3 Report
 
-_Pending._
+**Done. A click on a kind lights only its files on the map. The line above the map says "Only videos that arrived are lit: 38.7 GB on C:", with "Show everything" beside it.**
+
+**How it works**
+- The `light` question takes a kind, in the words of the answer to `lists`. The answer then has `of_kind` in addition: the total on the drive, and the bytes in each block. Everything else in it is the same as without a kind, and a test compares the two.
+- The files of the kind are counted one by one, without the shortcut that counts the files outside of the period.
+- The kind of each file now stands beside its date, and not in a list of its own. So the files of one kind are found in one go, and it takes no more memory: 101 MB instead of 102.
+
+**What the page says**
+- **The line above the map** is the key of the map: where it said "Arrived" beside the orange square, it now says what orange means. So it needs no space of its own. At 360 pixels it takes one or two lines more, and the map moves down by that.
+- **If nothing of the kind arrived:** "Nothing is lit, because no videos arrived in the last 24 hours". The kind stays chosen.
+- **In the blocks** it says "38.7 GB lit", and not "arrived".
+- **In the details** both are there: "58.9 GB arrived in the last 7 days, none of it videos." A file of another kind says: "It is not lit, because only videos are."
+- **The large answer, the bars, the lists, the biggest day, the copied text and the blue stripes** don't change.
+
+**A click on a kind scrolls to the map** if a part of it can't be seen, as every row of a list does. Without that, nothing would seem to happen. The focus stays on the row. A second click on it, or "Show everything", lights all again. After "Show everything" the focus is on the map, because that button is gone.
+
+**A screen reader** gets the rows as buttons that are pressed or not, and hears one sentence after a click. The line above the map is not read out by itself, because it changes with every step of the slider. For the same reason, what arrived in the chosen block is now read out when the block is chosen, and no longer at every step. This was checked by the names, roles and states that Chrome gives, and not with a screen reader.
+
+**The times,** with `crates/view/examples/speed.rs`: 1.75 million files in 5 years, about 22,000 blocks, the longest of 9 times. The example now has five years, and names with endings. "Other" is three of eight files, the most that a kind can have there.
+
+| Period | Before | Without a kind | Videos | Other |
+|---|---|---|---|---|
+| 7 days | 1 ms | 1 ms | 2 ms | 2 ms |
+| 30 days | 2 ms | 2 ms | 3 ms | 4 ms |
+| A quarter of the time, in the middle | 23 ms | 23 ms | 29 ms | 35 ms |
+| Half of the time | 41 ms | 44 ms | 57 ms | 59 ms |
+| All | 8 ms | 8 ms | 35 ms | 55 ms |
+
+So at worst it takes about 15 ms more than before, and the page only ever asks for the newest period. The first version, without the kind beside the date, needed up to 93 ms. Not measured on C: yet: that is in V9's Stage 3.
+
+**Looked at** in Chrome, in light, dark, a contrast theme and at 360 pixels, with "Videos" chosen.
+
+**Checks:** the full check set for both workspaces with 189 tests in Rust, the demo build, `node --test`, and the browser test in Chrome, which now has the click. All pass. New tests: every kind in short and long periods against a plain count of every file and folder, a kind with nothing in the period, an unknown kind, and no kind. CI has not run yet.
 
 ---
 

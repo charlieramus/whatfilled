@@ -63,8 +63,8 @@ fn show_other(listing: &Listing, sorted: &ByDate, period: Period) {
     let [_, inside, _] = sorted.split(period);
     let mut sums: HashMap<String, Sum> = HashMap::new();
     for file in inside {
-        if sorted.category(file.at) == Category::Other {
-            let entry = listing.entries.get(file.at);
+        if file.category == Category::Other {
+            let entry = listing.entries.get(file.at());
             let name = entry.and_then(|entry| entry.names.first());
             let ending = name.and_then(|name| ending(&name.text));
             sums.entry(shown(ending)).or_default().add(file.bytes);

@@ -12,9 +12,6 @@ pub struct ByDate {
     files: Vec<Dated>,
     /// Positions in [`Listing::entries`].
     large: Vec<usize>,
-    /// For each of [`Listing::entries`]. One byte each, because working it out needs the name, and
-    /// going through all names takes long.
-    categories: Vec<Category>,
 }
 
 /// A file, and what most questions about it need.
@@ -23,8 +20,18 @@ pub struct Dated {
     /// See [`arrived_on`].
     pub date: u64,
     pub bytes: u64,
+    /// Position in [`Listing::entries`]: see [`Self::at`].
+    at: u32,
+    /// Here because working it out needs the name, and going through all names takes long. Together
+    /// with `at`, it takes no more room than a `usize`.
+    pub category: Category,
+}
+
+impl Dated {
     /// Position in [`Listing::entries`].
-    pub at: usize,
+    pub fn at(&self) -> usize {
+        self.at as usize
+    }
 }
 
 impl ByDate {
@@ -34,13 +41,14 @@ impl ByDate {
         dated.extend(files(listing).map(|(at, file)| Dated {
             date: arrived_on(file),
             bytes: file.on_disk,
-            at,
+            // Every entry takes far more than 100 bytes, so there can't be 4 billion of them.
+            at: u32::try_from(at).unwrap_or(u32::MAX),
+            category: Category::of(file),
         }));
         dated.sort_unstable_by_key(|file| (file.date, file.at));
         ByDate {
             files: dated,
             large: large(listing).collect(),
-            categories: listing.entries.iter().map(Category::of).collect(),
         }
     }
 
@@ -63,17 +71,7 @@ impl ByDate {
     /// are exactly that total.
     pub fn by_category(&self, period: Period) -> [(Category, Sum); 8] {
         let [_, inside, _] = self.split(period);
-        categories::add_up(
-            inside
-                .iter()
-                .map(|file| (self.category(file.at), file.bytes)),
-        )
-    }
-
-    /// What kind of file this is, by its position in [`Listing::entries`].
-    pub fn category(&self, at: usize) -> Category {
-        let category = self.categories.get(at).copied();
-        category.unwrap_or(Category::Other)
+        categories::add_up(inside.iter().map(|file| (file.category, file.bytes)))
     }
 
     /// The same as [`arrived`](crate::arrived). `listing` must be the one that this was made from.
@@ -81,7 +79,7 @@ impl ByDate {
         let [_, inside, _] = self.split(period);
         let now = self.files.partition_point(|file| file.date <= period.now);
         let in_future = add_up(self.files.get(now..).unwrap_or_default());
-        let files = inside.iter().map(|file| file.at).collect();
+        let files = inside.iter().map(Dated::at).collect();
         describe(listing, files, in_future)
     }
 

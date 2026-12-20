@@ -8,7 +8,7 @@ import { test } from "node:test";
 process.env.TZ = "Europe/Berlin";
 
 const { nextBlock } = await import("../page/map.js");
-const { count, date, dates, gaps, place, safe, size, space } = await import("../page/text.js");
+const { count, date, dates, filesOf, gaps, place, safe, size, space } = await import("../page/text.js");
 const { bars, biggestOf, dayStarts, daysIn, last, moved, position, words } = await import(
   "../page/time.js"
 );
@@ -171,6 +171,14 @@ test("the period in words", () => {
   assert.equal(words({ from: cut, until: day(4) }, NOW), "on Dec 3 after 14:05");
   const before = [new Date(2025, 2, 30, 7, 30), new Date(2025, 2, 31)].map(Number);
   assert.equal(words({ from: before[0], until: before[1] }, NOW), "on Mar 30 2025 after 07:30");
+});
+
+test("kinds inside of a sentence", () => {
+  assert.equal(filesOf("Music and sound"), "music and sound");
+  assert.equal(filesOf("Other"), "other files");
+  // The one kind with words of its own here is written as in Rust.
+  const words = read("../../crates/arrivals/src/categories.rs");
+  assert.ok(words.includes('Category::Other => "Other"'));
 });
 
 test("how full a drive is", () => {

@@ -1,8 +1,8 @@
 //! The blocks and the timeline, for made-up drives.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
-use whatfilled_arrivals::{LARGE, Period, Sum, arrived, may_have_grown};
+use whatfilled_arrivals::{Category, LARGE, Period, Sum, arrived, may_have_grown};
 use whatfilled_ntfs::{Entry, FileReference, Listing, Name};
 use whatfilled_view::*;
 
@@ -229,6 +229,70 @@ fn the_sums_are_those_of_the_two_answers() {
             }
         }
     }
+}
+
+#[test]
+fn one_kind_is_lit_alone() {
+    let mut listing = mixed(1500);
+    let endings = ["mp4", "JPG", "flac", "pdf", "zip", "dll", "vhdx", "unclear"];
+    for (at, entry) in listing.entries.iter_mut().enumerate() {
+        if !entry.is_directory {
+            entry.names[0].text = format!("{at}.{}", endings[at % 7]).into();
+        }
+    }
+    // None of them is a virtual disk, except for one.
+    let one = listing.entries.iter().position(|entry| !entry.is_directory);
+    listing.entries[one.unwrap()].names[0].text = "only.vhdx".into();
+    let view = View::new(listing);
+    let layout = view.layout(Item::Drive, CANVAS).unwrap();
+    let entries = &view.listing().entries;
+    let folders: Vec<Vec<Item>> = (0..entries.len())
+        .map(|at| view.details(Item::At(at)).unwrap().folders)
+        .collect();
+    let (mut with_nothing, mut with_most) = (0, 0);
+    for period in periods() {
+        let all = view.light(&layout, period);
+        let files = arrived(view.listing(), period).files;
+        with_most += usize::from(files.len() * 2 > entries.len());
+        let mut added = vec![(0, 0); layout.blocks.len()];
+        for category in Category::ALL {
+            // Counted plainly, file by file, for each file and for every folder that it is in.
+            let mut expected: HashMap<Item, Sum> = HashMap::new();
+            let is_of_kind = |at: &&usize| Category::of(&entries[**at]) == category;
+            for &at in files.iter().filter(is_of_kind) {
+                for &item in folders[at].iter().chain([&Item::At(at)]) {
+                    expected.entry(item).or_default().add(entries[at].on_disk);
+                }
+            }
+            let of = |item| expected.get(&item).copied().unwrap_or_default();
+            let (total, lit) = view.light_of_category(&layout, period, category);
+            assert_eq!(total, of(Item::Drive), "{period:?} {category:?}");
+            assert_eq!(lit.len(), layout.blocks.len());
+            for ((block, &lit), added) in layout.blocks.iter().zip(&lit).zip(&mut added) {
+                match block.kind {
+                    Kind::File(at) => assert_eq!(lit, of(Item::At(at))),
+                    Kind::Folder(item) => assert_eq!(lit, of(item), "{period:?} {category:?}"),
+                    Kind::Small => {}
+                }
+                *added = (added.0 + lit.files, added.1 + lit.bytes);
+            }
+            with_nothing += usize::from(total.files == 0 && !files.is_empty());
+        }
+        // Also for the blocks with many small files: all kinds together are all that arrived.
+        for (light, added) in all.iter().zip(added) {
+            assert_eq!((light.arrived.files, light.arrived.bytes), added);
+        }
+    }
+    assert!(with_nothing > 10 && with_most > 5);
+
+    // In another folder, the total is still about the whole drive.
+    let folder = entries.iter().rposition(|entry| entry.is_directory);
+    let layout = view.layout(Item::At(folder.unwrap()), CANVAS).unwrap();
+    let (total, lit) = view.light_of_category(&layout, ALWAYS, Category::Videos);
+    assert!(lit[0].bytes < total.bytes);
+    assert_eq!(view.category(0), None);
+    assert_eq!(view.category(usize::MAX), None);
+    assert_eq!(view.category(one.unwrap()), Some(Category::VirtualDisks));
 }
 
 #[test]

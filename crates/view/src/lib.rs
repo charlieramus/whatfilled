@@ -131,9 +131,30 @@ impl View {
         layout.light(self.by_date.split(period), &grown.files)
     }
 
+    /// What arrived of one kind: on the whole drive, and in each block of `layout`, which must come
+    /// from this view.
+    pub fn light_of_category(
+        &self,
+        layout: &Layout,
+        period: Period,
+        category: Category,
+    ) -> (Sum, Vec<Sum>) {
+        let [_, inside, _] = self.by_date.split(period);
+        let files = inside.iter().filter(|file| file.category == category);
+        let mut total = Sum::default();
+        let blocks = layout.sums(files.inspect(|file| total.add(file.bytes)));
+        (total, blocks)
+    }
+
     /// The total of [`Self::arrived`] alone, which takes much less time.
     pub fn total(&self, period: Period) -> Sum {
         self.by_date.total(period)
+    }
+
+    /// What kind of file this is. `None` for a folder, and if there is no such file.
+    pub fn category(&self, file: usize) -> Option<Category> {
+        let entry = self.listing.entries.get(file)?;
+        (!entry.is_directory).then(|| Category::of(entry))
     }
 
     /// What kind of files make up [`Self::total`]. See [`ByDate::by_category`].

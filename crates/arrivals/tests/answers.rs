@@ -469,9 +469,8 @@ fn the_categories_add_up_to_the_total() {
     drive.0.entries[nameless].names = [].into();
 
     let sorted = ByDate::new(&drive.0);
-    assert_eq!(sorted.category(several), Category::Documents);
-    assert_eq!(sorted.category(nameless), Category::Other);
-    assert_eq!(sorted.category(usize::MAX), Category::Other);
+    assert_eq!(Category::of(&drive.0.entries[several]), Category::Documents);
+    assert_eq!(Category::of(&drive.0.entries[nameless]), Category::Other);
     for from in 0..31 {
         for until in [0, 3, from, 25, u64::MAX] {
             let now = 28;

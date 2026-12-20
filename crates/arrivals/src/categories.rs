@@ -117,7 +117,7 @@ impl Category {
     }
 
     /// The same for a file on the drive. One with several names goes by the first.
-    pub(crate) fn of(file: &Entry) -> Category {
+    pub fn of(file: &Entry) -> Category {
         let name = file.names.first();
         name.map_or(Category::Other, |name| Category::of_name(&name.text))
     }
