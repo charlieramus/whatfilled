@@ -250,7 +250,7 @@ and without a comparison, and at most 30 lines in the longest report.
 
 **Looked at** in Chrome without a window, on the demo: after a second reading, after a third with no change, and the first page with the new button. In light, dark, a contrast theme of Windows and with more contrast, at 1100 and at 360 pixels. At 360 the views and the button wrap, and long paths go on in the next line.
 
-**Tests:** 9 new ones. In the browser: reading again in the demo, with every kind of change, both views, the rows and the way back, the names and the description that a screen reader gets, the copied text, and a third reading with no change. For the copied text: with and without a comparison, nothing changed, a date on another day, and at most 30 lines in the longest text. For the words: what changed, the time of the first reading, and the free space. In the window: that the progress screen knows it reads again, and what a failed or cancelled second reading says.
+**Tests:** 5 new ones. In the browser: reading again in the demo, with every kind of change, both views, the rows and the way back, the names and the description that a screen reader gets, the copied text, and a third reading with no change. For the copied text: with and without a comparison, nothing changed, a date on another day, and at most 30 lines in the longest text. For the words: what changed, the time of the first reading, and the free space. In the window: that the progress screen knows it reads again, and what a failed or cancelled second reading says.
 
 **Not tested in a browser: a failed second reading.** The demo's disk can't fail, so this is only tested in the window's own tests. The window was compiled and its tests ran, but it was not opened: that is Stage 5.
 
@@ -283,7 +283,48 @@ what Charlie said.
 
 ## Stage 5 Report
 
-_Pending._
+**Done. Charlie accepted five admin prompts. The second reading found all four changes to the byte, and the rename and move was no change. The files and Windows' free space agree within about 1 MB. No program code was changed.**
+
+**How:** the release programs from `scripts/package.ps1`, in a temporary folder. A script pressed the buttons through WebView2's debugging port, which is switched on by an environment variable for the test only, and read the answers from there. Another sampled the memory of the window, its WebView2 processes and the helper about every 0.2 s. Both print numbers only, and match paths only against the test folder.
+
+**The changes,** in a folder made for this test in Charlie's own files, and deleted at the end. Sizes in MB as Windows counts them (1 MB is 1,048,576 bytes).
+
+| Change | Made | Found |
+|---|---|---|
+| A new file | 2,048 MB | New, 2,048.0 MB |
+| A file that grew | 100 MB, then 600 MB | Grew by 500.0 MB, "now 600.0 MB" |
+| A deleted file | 300 MB | Gone, 1 file of 300.0 MB, by the test folder |
+| A file renamed and moved to another folder | 200 MB | In none of the lists, and not gone |
+
+The changes took 43 s. The moments of the two readings were 1 min 35 s apart. The large line said "Since 15:47: 2.5 GB new or grown, 751 MB gone".
+
+**What else changed in those minutes,** and it makes sense: 42 more new files of 9 MB in all, mostly temporary files of programs and Chrome's browsing data. 15 more files grew by 4 MB, and 1 file in Windows' folder shrank by 4 KB. Besides the test file, 971 files of 451 MB are gone. 957 files of 449 MB were in one folder of Charlie's own files, outside this repo, probably a build of another project. The rest are temporary files, Chrome's data, and the files of the Claude session that ran this test. No file was in a record that could not be read.
+
+**Windows' free space,** beside the files: 31.9 GB free before and 30.1 GB after, of 459.9 GB, so 1,899,638,784 bytes less. The files add up to 2.501 GB new or grown, minus 0.733 GB gone, which is 1.768 GB. That agrees within the rounding of these numbers, about 1 MB. The page said "1.8 GB less than at 15:47", and never puts the two side by side.
+
+**A third reading, with nobody doing anything,** a few minutes later. The prompt waited about a minute for Charlie. The large line said "Since 15:49: 11 MB new or grown, 992 KB gone". That was 30 new files of 6 MB and 14 that grew by 5 MB: temporary files (also this test's own scripts), Chrome's data, files in Windows' folders and in ProgramData, and 0.5 MB more of NTFS's own files. 3 files shrank by 336 KB in all, and 36 files of 1 MB are gone. The free space was 4.0 MB less, while the files were about 10 MB more. `LIMITS.md` says why these differ.
+
+**Measured,** beside Stage 3 of V9
+
+| | V9 | First reading | Second | Third |
+|---|---|---|---|---|
+| From the click to the answer, with the prompt | 29 s | 45.8 s | 39.2 s | 87.5 s |
+| The prompt was answered after | | 7.5 s | 7.8 s | 61.3 s |
+| From the answer to the prompt until the answer | | 38.3 s | 31.4 s | 26.2 s |
+| Of that, reading the index | | 33.9 s | 28.7 s | 24.7 s |
+| Most memory, everything together | 924 MB private, 1,084 MB working sets | 918 MB private, 1,109 MB working sets | 980 MB private, 1,184 MB working sets | 987 MB private, 1,175 MB working sets |
+| Most of each | helper 463, window 570, WebView2 288 MB | helper 470, window 547, WebView2 204 MB | helper 469, window 547, WebView2 201 MB | helper 469, window 555, WebView2 202 MB |
+| The window stopped responding | never, in 304 samples | never, in 245 | never, in 282 | never, in 646 |
+
+- **A second reading needs 62 to 69 MB more** of everything together than the first one. Stage 3 worked out 46 MB on paper for the first reading kept small. The window's own most was the same, because the first list is gone before the helper sends the second one.
+- **Reading took longer than in V9** the first time, and less each time after. This log changed nothing in the parser or the helper's reading, so it is probably the drive's cache and what else the PC was doing.
+- **The comparison** is made while the window says "Sorting it". That step and showing the page took 1.6 s after the first reading, 1.0 s after the second and 0.6 s after the third. So comparing did not make it slower that can be seen. **The answer to `compare`**, asked 7 times from the page, took a median of 10.3 ms right after the second reading and 4.5 ms later, with the debugging port in between. Stage 3 measured 1 ms in Rust.
+
+**What Charlie said:** asked whether this would have told them what filled the drive, if they had read it before the 40 GB went missing: **"Yes."**
+
+**Found: a window that didn't end.** After the third reading, the test script closed the window with `taskkill` and then `CloseMainWindow`. The page and WebView2 were gone, but the program went on, idle and with 495 MB, and its WebView2 folder stayed in the temporary files. It was ended by force. To find out whether a person can run into it, Charlie accepted two more prompts. A window without the debugging port read C:, read again, and was closed with its X, as a person does. It ended at once with code 0, and its folder was gone. `taskkill` alone closes a new window too, with and without the debugging port. So it came from that order of closing after readings, which nobody does by hand. It was not looked into further.
+
+**Verify:** format, clippy and `cargo deny check` for both workspaces, the WebAssembly build, 215 tests with Rust, the demo build, 29 tests with `node --test` for the demo and the page, and the browser test in Chrome with 12 that pass, with Google's chromedriver 159. All pass. CI and fuzzing are green for Stage 4 (`0807f4c`). Only this log changed. The fix of the number of new tests in the report of Stage 4, from 9 to 5, is in this commit too: Rust went from 214 to 215 tests, `node --test` from 26 to 29, and the browser test from 11 to 12.
 
 ---
 
