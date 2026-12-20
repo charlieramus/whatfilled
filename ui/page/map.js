@@ -1,0 +1,96 @@
+// The treemap. All names go in as text, never as HTML.
+
+import { safe, size } from "./text.js";
+
+/** Names are only useful in blocks of at least this size, in pixels, and sizes need more room. */
+const ROOM = { name: { width: 56, height: 19 }, size: { width: 76, height: 42 } };
+
+const element = (name, className) => {
+  const made = document.createElement(name);
+  made.className = className;
+  return made;
+};
+
+/** Puts the blocks into `box`, and gives what `light` needs. */
+export function draw(box, { blocks }) {
+  const open = new Set(blocks.map((block) => block.inside));
+  const drawn = blocks.map((block, at) => {
+    if (at === 0) return null;
+    const [left, top, width, height] = block.rect;
+    const outside = element("div", open.has(at) ? "block open" : "block");
+    Object.assign(outside.style, {
+      left: `${left}px`,
+      top: `${top}px`,
+      width: `${width}px`,
+      height: `${height}px`,
+    });
+    outside.dataset.at = at;
+    const part = element("i", "part");
+    if (!open.has(at)) outside.append(part);
+    let more = null;
+    const hasRoom = ({ width: least, height: low }) => width >= least && height >= low;
+    if (block.name !== undefined && hasRoom(ROOM.name)) {
+      const name = element("span", "name");
+      name.append(safe(block.name));
+      if (open.has(at) || hasRoom(ROOM.size)) {
+        more = element("small", "");
+        name.append(more);
+      }
+      outside.append(name);
+    }
+    return { outside, part, more, isOpen: open.has(at) };
+  });
+  box.replaceChildren(...drawn.flatMap((block) => (block ? [block.outside] : [])));
+  return drawn;
+}
+
+/** Shows what arrived. Changes only classes, heights and texts, so it is quick enough to follow the
+ * slider. */
+export function light(drawn, { blocks }, { arrived, may_have_grown: grown }) {
+  const marked = new Set(grown);
+  drawn.forEach((block, at) => {
+    if (!block) return;
+    const { bytes, rect } = blocks[at];
+    const share = bytes > 0 ? Math.min(1, arrived[at] / bytes) : 0;
+    const { classList } = block.outside;
+    if (!block.isOpen) {
+      // What arrived is never too small to see.
+      const height = share > 0 ? Math.max(2, share * rect[3]) : 0;
+      block.part.style.height = `${height}px`;
+      classList.toggle("full", height >= rect[3] - 1);
+      classList.toggle("some", height > 0 && height < rect[3] - 1);
+      classList.toggle("grown", marked.has(at));
+    }
+    if (!block.more) return;
+    if (block.isOpen) {
+      block.more.textContent = arrived[at] > 0 ? ` · ${size(arrived[at])} arrived` : "";
+    } else {
+      const isPart = share > 0 && share < 0.995;
+      block.more.textContent = isPart ? `${size(arrived[at])} arrived` : size(bytes);
+    }
+  });
+}
+
+/** The next block in the same folder, for the arrow keys. `null` if there is none that way. */
+export function nextBlock(blocks, at, key) {
+  const way = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [1, -1], ArrowDown: [1, 1] }[key];
+  if (!way) return null;
+  const [axis, sign] = way;
+  const side = 1 - axis;
+  const here = blocks[at].rect;
+  let best = null;
+  let shortest = Infinity;
+  blocks.forEach(({ inside, rect }, other) => {
+    if (other === at || other === 0 || inside !== blocks[at].inside) return;
+    const [first, second] = sign > 0 ? [here, rect] : [rect, here];
+    const gap = second[axis] - (first[axis] + first[axis + 2]);
+    if (gap < -0.5) return;
+    // One that is right beside this one, and not only further that way, comes first.
+    const start = Math.max(here[side], rect[side]);
+    const end = Math.min(here[side] + here[side + 2], rect[side] + rect[side + 2]);
+    const middles = here[side] + here[side + 2] / 2 - (rect[side] + rect[side + 2] / 2);
+    const distance = gap * 4 + (end > start ? 0 : 10_000) + Math.abs(middles);
+    if (distance < shortest) [best, shortest] = [other, distance];
+  });
+  return best;
+}

@@ -305,7 +305,34 @@ the time from moving the slider to the new picture, and what Charlie chose.
 
 ## Stage 4 Report
 
-_Pending._
+**Done by Claude, and the look was chosen by Charlie. The page is complete on the made-up disk. The new picture is there one frame after the slider moves.**
+
+**1. The look.** Charlie saw two, with the made-up disk, in light and dark: "Daylight" (a large answer, the map over the full width, grey blocks, orange for arrived, blue stripes for may have grown) and "Floor plan" (lists beside the map, outlines, violet and green). **Charlie chose Daylight.** It is written down in `docs/design.md`.
+
+**2. The parts** are in `ui/page`, as plain modules:
+- **The answer**, such as "115.9 GB arrived in the last 7 days".
+- **The map.** What arrived is filled from the bottom, as high as its part of the block. May have grown has stripes and a border.
+- **The slider** has two handles, the bytes per day behind it, and the buttons for 24 hours, 7 days and 30 days. It shows 90 days, 1 year or 5 years. A click on a bar chooses its days. Below it stands that deleted files are missing.
+- **The lists** have the command's sentences. They start with 8 lines, and the rest comes after a click. For a period in the past, the page says that files that changed again later are missing.
+- **The details** have the path, size, dates, and what arrived in the period. A button or a double click goes into a folder, and the path above the map goes back out.
+
+**3. Keyboard and screen readers.** The map works with the arrow keys, Enter and Escape, and the handles are normal sliders that say their date. Windows' contrast themes and the setting for more contrast have their own colours. There is no animation, so nothing has to change for less motion. **Not tested: a real screen reader.** That should happen before the release.
+
+**4. Names** are only put in as text. The page was opened with names that contain HTML, a script, marks that turn the direction, line breaks, 255 characters, and Arabic and Japanese. Nothing ran, and nothing left its place. A test makes sure that the page's files never use the ways to add HTML.
+
+**5. Narrow screens.** At 360 and 320 pixels and at 200% zoom, nothing has to be scrolled sideways.
+
+**6. The same words as the command.** `crates/cli/tests/words.txt` has examples of sizes, numbers, dates, names and sentences. Both the command and the page are tested with it. **It found a difference at once:** for 2.5 KB, the command writes 2 KB and the page wrote 3 KB, because JavaScript rounds halves up. The page now rounds like the command.
+
+**Found while walking through it, and fixed:** choosing a folder covered what is in it, titles were cut off in low blocks, the stripes had another colour than their key in contrast themes, and a new window size forgot the chosen block.
+
+**Measured** in Edge, without a visible window, with the demo: from moving the slider to the new picture 17 ms in the middle of 60 tries, which is one frame, and 63 ms at worst in the last run. This is for 4,333 files. The window on a real drive is measured in Stage 6.
+
+**Also changed:** the test page of Stage 3 is gone, because the demo now has the real page. The window still has only its button from Stage 1, in `ui/page/start.js`. It was compiled with the new page, but not opened.
+
+**Verify (local):** format, clippy, all tests (138 and 9) and `cargo deny check` pass for both workspaces, and the wasm32 build and 12 tests with `node --test` too. The walk in Edge was with mouse, keyboard only, light, dark, a contrast theme, 360 pixels and 200% zoom, and the console stayed empty. The walk was done by a script, with Claude looking at the pictures.
+
+**The CI result of Stage 3** (`32deb51`): CI, with the new job for the demo, and fuzzing were green. The CI result of this commit is added with Stage 5.
 
 ---
 

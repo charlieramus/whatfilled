@@ -80,6 +80,51 @@ pub fn date(time: Option<LocalTime>, this_year: u16, with_time: bool) -> String 
 mod tests {
     use super::*;
 
+    /// The page of the demo and the window checks the same examples: ui/page-tests.
+    #[test]
+    fn the_same_words_as_on_the_page() {
+        let mut checked = 0;
+        for line in include_str!("../tests/words.txt").lines() {
+            let Some((kind, rest)) = line.split_once(": ").filter(|_| !line.starts_with('#'))
+            else {
+                continue;
+            };
+            let (given, expected) = rest.split_once(" => ").unwrap_or((rest, ""));
+            let numbers = || given.split(' ').map(|part| part.parse::<u64>().unwrap());
+            let found = match kind {
+                "size" => size(given.parse().unwrap()),
+                "files" => count(given.parse().unwrap(), "file"),
+                "safe" => {
+                    let marks = given
+                        .split(' ')
+                        .map(|hex| u32::from_str_radix(hex, 16).unwrap());
+                    safe(
+                        &marks
+                            .map(|mark| char::from_u32(mark).unwrap())
+                            .collect::<String>(),
+                    )
+                }
+                "date" => {
+                    let parts: Vec<u16> = numbers().map(|part| part as u16).collect();
+                    let time = LocalTime {
+                        year: parts[0],
+                        month: parts[1],
+                        day: parts[2],
+                        hour: parts[3],
+                        minute: parts[4],
+                    };
+                    date(Some(time), parts[5], parts[6] == 1)
+                }
+                // Checked where the report is written.
+                "sentence" => continue,
+                _ => panic!("{line}"),
+            };
+            assert_eq!(found, expected, "{line}");
+            checked += 1;
+        }
+        assert!(checked > 20);
+    }
+
     #[test]
     fn names_cannot_change_the_screen() {
         for (name, expected) in [

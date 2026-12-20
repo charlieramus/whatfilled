@@ -247,6 +247,17 @@ NOT COMPLETE
   1 large file with a modified date in the future, not shown.
 "#;
         assert_eq!(report(&listing, 'C', week()), expected);
+
+        // The page has these sentences too, and checks the same list: ui/page-tests.
+        let on_one_line = expected.replace('\n', " ");
+        let words = include_str!("../tests/words.txt").lines();
+        let sentences: Vec<_> = words
+            .filter_map(|line| line.strip_prefix("sentence: "))
+            .collect();
+        assert_eq!(sentences.len(), 6);
+        for sentence in sentences {
+            assert!(on_one_line.contains(sentence), "{sentence}");
+        }
     }
 
     #[test]

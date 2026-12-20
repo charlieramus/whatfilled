@@ -7,7 +7,7 @@
 //     cargo install wasm-bindgen-cli --version 0.2.130 --locked
 
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
@@ -26,7 +26,9 @@ run("cargo", "build", "--locked", "--profile", "demo", "--target", target, "-p",
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 run("wasm-bindgen", "--target", "web", "--no-typescript", "--out-dir", out, `target/${target}/demo/whatfilled_demo.wasm`);
-copyFileSync("demo/test.html", `${out}/test.html`);
+// The page is the same as in the window. Only start.js is the demo's own.
+for (const name of readdirSync("page")) copyFileSync(`page/${name}`, `${out}/${name}`);
+copyFileSync("demo/start.js", `${out}/start.js`);
 
 for (const name of ["whatfilled_demo_bg.wasm", "whatfilled_demo.js"]) {
   const zipped = gzipSync(readFileSync(`${out}/${name}`)).length;

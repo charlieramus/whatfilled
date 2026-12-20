@@ -1,0 +1,24 @@
+# How the page looks
+
+Charlie chose this look, "Daylight", over a second one ("Floor plan", with outlines, violet and the lists beside the map) on 2026-12-19. The page is in `ui/page`, for the demo and the window.
+
+**In this order:** the answer as one large sentence, the map over the full width, the details of the chosen block, the slider, and the two answers as lists.
+
+**Colour has two jobs, and no others:**
+
+| | Light | Dark | Also |
+|---|---|---|---|
+| Arrived | `#f47230` | `#e76624` | Filled. The height of the fill is the part that arrived |
+| May have grown | `#257de0` | `#338ced` | Always stripes and a border, so that colour is not needed to tell them apart |
+
+Everything else is grey, white or near black. The pair was checked for the common kinds of colour blindness. The orange has less contrast with white than a mark should have (2.9 to 1, not 3), so it never carries anything alone: the sizes are there as text, and the lists have the same answer. The colours are darker if Windows asks for more contrast, and Windows' own in its contrast themes.
+
+**Type:** the font of Windows, Segoe UI, and the system's own font elsewhere. Nothing is downloaded.
+
+**Rules**
+- Flat: no gradients, shadows or animation.
+- The two answers never share a number, a list or a colour.
+- Words and numbers are the same as in the command. `crates/cli/tests/words.txt` has examples that both are tested with.
+- Names from the drive are only ever put in as text.
+- The map is a picture. Whatever it says, the lists or the details say too.
+- It has to work at 360 pixels, at 200% zoom, and with the keyboard alone.
