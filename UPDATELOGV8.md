@@ -239,7 +239,33 @@ Verify: the full check set; CI green. Report anything that was skipped and why.
 
 ## Stage 4 Report
 
-_Pending._
+**Done. The kinds agree with everything else on the page, and they are written down.**
+
+**The walk through the demo,** once with the mouse and once with the keyboard only, in Chrome, by a script that printed every number on the page after each step: chose a kind, went into a folder and out, clicked a row and went back to the list, moved the slider, chose the biggest day, opened the text, and lit everything again. The large answer, the lists and the copied text were about all files all the time, and the line above the map always said what was lit.
+
+**What it found, and what was changed**
+- "58.9 GB arrived in the last 7 days, 58.9 GB of it programs and games" now says "all of it programs and games".
+- With nothing of the kind in the period, a screen reader heard "lit on the map: 0 bytes". It now hears the same sentence as the one above the map: "Nothing is lit, because no videos arrived on Dec 15".
+
+**With the keyboard,** the kinds are 12 Tabs away from the top of the page. The rows below them are now 7 Tabs further away than before, one for each kind. After a click on a kind, the page shows the map, and the focus stays on the row, which can then be out of sight. The next Tab brings it back.
+
+**CI failed once, on Stage 3,** in two places of the browser test, both only in Chrome and both because the test was too fast:
+- The new test for the kinds clicked the next period before the lists of the last one were there.
+- The test for "Copy as text", which is from V6, read the box before the browser had said that it was closed.
+
+Both now wait for what they check. Nothing in the page was wrong. Fuzzing was green.
+
+**Written down**
+- `LIMITS.md`: kinds go by the ending of the name only, and what that means.
+- `docs/design.md`: the place of the kinds, the pressed row, and the key above the map.
+- `NOW.md`: V8 and V9's Stage 1, the shares from Stage 1, and what is open.
+
+**Skipped, and why**
+- `README.md` and the two pictures of the demo wait for V9, as planned.
+- The window itself was not opened with the kinds. It has the same page as the demo, and V9's Stage 3 tries it on C:.
+- Firefox runs on CI only.
+
+**Checks:** the full check set for both workspaces with 189 tests in Rust, the demo build, `node --test`, and the browser test in Chrome, several times in a row. All pass.
 
 ---
 

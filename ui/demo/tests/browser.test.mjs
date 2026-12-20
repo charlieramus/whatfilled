@@ -184,12 +184,17 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         await page.click("#lengths [value='24']");
         await page.wait(`document.getElementById("lit").textContent.startsWith("Nothing")`);
         assert.equal(await text("#lit"), "Nothing is lit, because no videos arrived in the last 24 hours");
+        await page.wait(`document.getElementById("spoken").textContent.endsWith(" Nothing is lit, because no videos arrived in the last 24 hours")`);
         await page.click("#lengths [value='168']");
         await page.wait(`document.querySelector('${videos}[aria-pressed=true]')`);
         // A folder says both: all that arrived in it, and how much of that is lit.
         await page.click("#arrived li button");
         await page.wait(`/arrived/.test(document.getElementById("arrived-in")?.textContent)`);
         assert.match(await text("#arrived-in"), /^\d+\.\d GB arrived in the last 7 days, none of it videos\.$/);
+        await page.click(`#kinds [value="Programs and games"]`);
+        await page.wait(`/ all of it programs and games\\.$/.test(document.getElementById("arrived-in").textContent)`);
+        await page.click(videos);
+        await page.wait(`/videos/.test(document.getElementById("arrived-in").textContent)`);
         await page.run(`document.querySelector(".block:not(.folder)").click()`);
         await page.wait(`/not lit/.test(document.getElementById("arrived-in")?.textContent)`);
         assert.match(await text("#arrived-in"), /arrived in the last 7 days\. It is not lit, because only videos are\.$/);
@@ -319,9 +324,9 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         const selected = `const text = document.getElementById("text");
           return document.activeElement === text && text.value.slice(text.selectionStart, text.selectionEnd)`;
         assert.equal(await page.run(selected), "changed");
-        // Escape closes the box, and the text is gone.
+        // Escape closes the box, and the text is gone. The browser says so a moment after it is closed.
         await page.escape();
-        await page.wait(`!document.getElementById("box").open`);
+        await page.wait(`!document.getElementById("box").open && !document.getElementById("text").value`);
         assert.equal(await page.run(`return document.getElementById("text").value`), "");
         assert.equal(await page.run(`return document.activeElement.id`), "as-text");
       });

@@ -14,8 +14,8 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | `UPDATELOGV5.md` | v0.3.0 2/3: the biggest day | Done, both stages |
 | `UPDATELOGV6.md` | v0.3.0 3/3: copy the answer as text, and the release | Done, all 4 stages. **v0.3.0 is published** |
 | `UPDATELOGV7.md` | v0.4.0 1/3: from the answer to the file | Done, all 3 stages. Not released |
-| `UPDATELOGV8.md` | v0.4.0 2/3: what kind of files | Planned, 4 stages |
-| `UPDATELOGV9.md` | v0.4.0 3/3: how full the drive is, and the release | Planned, 4 stages |
+| `UPDATELOGV8.md` | v0.4.0 2/3: what kind of files | Done, all 4 stages. Not released |
+| `UPDATELOGV9.md` | v0.4.0 3/3: how full the drive is, and the release | Stage 1 of 4 done. It is merged together with V8 |
 
 ## Working
 **The window.** `whatfilled-window.exe` reads a drive and shows a map and a timeline. Dragging over the timeline lights up what arrived, a click goes into a folder, and a file can be shown in Explorer. Charlie tried it on C: and it told them what filled the drive. It is usable after about half a second, and needs up to about 900 MB of memory while it reads, all parts together. Reading C: took 40 s the last time, and 23 to 25 s before that, with the same parser.
@@ -30,6 +30,8 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 **New since v0.3.0, not released.** Tried on the made-up disk only. V9 tries it on C:.
 - **Rows lead to the map.** A click on a row of either list shows that folder or file on the map, with its details and "Show in Explorer", and "Back to the list" returns to the row. It works for files that are too small for a block too.
 - **The biggest new files.** "Files" above the arrived list shows the 100 largest files that arrived, as another view of the same total. "Folders" comes first.
+- **What kind of files.** "Arrived" says how much of it is videos, programs and games, and so on, in eight kinds by the ending of the name. A click lights only that kind on the map, and nothing else changes. The list of endings is `crates/arrivals/src/categories.rs`. On C:, "Other" was 34.7% of what arrived in 7 days, 36.2% in 30 and 33.9% in 90. Four endings came after that, so it should be about a quarter now.
+- **How full each drive is,** on the first screen of the window, such as "44.3 GB free of 459.9 GB". The answer doesn't have it yet: that is V9's Stage 2.
 
 **It keeps nothing.** The window's temporary folder was searched for names from C:, while it was open and after it was ended by force, and had none. The exception is a crash of WebView2 itself: it saves a piece of its memory, which Windows can send to Microsoft if its settings allow that. Tauri has no way to switch this off. `LIMITS.md` and `README.md` say so.
 
@@ -45,7 +47,7 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | `crates/made-up` | Builds made-up NTFS disks, for the demo and the tests |
 | `crates/cli` | `whatfilled.exe`: arguments and the report. Runs as a normal user |
 | `crates/helper` | `whatfilled-helper.exe`, the only part that runs as admin, and the library that starts it and gets the list through a pipe. The window and the command both use it |
-| `crates/arrivals` | The two answers and the labels, as pure logic. Builds for WebAssembly |
+| `crates/arrivals` | The two answers, the labels and the kinds, as pure logic. Builds for WebAssembly |
 | `crates/ntfs` | The parser. Builds for WebAssembly |
 
 **Releases.** A tag that starts with `v` makes a draft with a checksum and a build attestation (`.github/workflows/release.yml`). It starts the window on Windows with WebView2, where it reads a real C:, and without WebView2. Only Charlie decides when to publish. [`v0.3.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.3.0) is out since 2026-12-20, and its public download passes its checksum and attestation. [`v0.2.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.2.0), the first one with the window, is out since 2026-12-19, and its public download passes its checksum and attestation. [`v0.1.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.1.0) is out since 2026-12-19, and the public download passes its checksum and attestation. The repo is public since the same day.
@@ -72,6 +74,8 @@ Not proven yet:
 - An admin prompt answered by another account was not tried. The pipe is made for it.
 - A real screen reader, a real phone and Safari were not tried.
 - From the top of the page, nothing says that the lists below can be clicked, or that there is a view of files. With the keyboard, they are 11 and 12 Tabs away. Watch the second person for this before changing it.
+- The kinds on Charlie's C: with the four new endings, and how fast one kind follows the slider there. Both are in V9's Stage 3. On a made-up drive with 1.75 million files, it took 59 ms at worst, and 44 ms without a kind.
+- Charlie has not yet looked at the decision that a click on a kind lights the map and changes nothing else.
 - The demo in a frame that is higher than the screen: after a click on a row, the top of the map can be out of sight, because the frame doesn't move the page around it.
 - The command shows a percentage while it reads, but nobody has watched it in a real terminal.
 - WebView2's own connections are switched off, mostly with undocumented switches. An update can bring them back, so the window is never called "offline". Measure it again now and then.
@@ -83,7 +87,7 @@ Could be better:
 
 ## Next
 1. The test with a second person, now and with `v0.3.0`. It can be over a call with a shared screen. What stops them comes before everything else.
-2. `v0.4.0`: V7 is done. V8 and V9 are next.
+2. `v0.4.0`: V7, V8 and V9's Stage 1 are done. V9's Stages 2 to 4 are next.
 3. `v0.5.0`, not written yet: read again and compare (in memory only), then an installer with an entry in the Start menu.
 4. The winget request, with the installer of `v0.5.0` and on Charlie's word. Only Charlie can accept Microsoft's contributor agreement. The manifest of `v0.3.0` in `scripts/winget` is not sent: it is for a zip, and changing the kind of installer later can stop updates.
 

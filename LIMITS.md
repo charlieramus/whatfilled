@@ -49,4 +49,9 @@ The known ways WhatFilled's answer can be wrong.
   "Windows hibernation file". It goes by the path alone and never looks into a file, so on an unusual
   setup a label can be wrong. It also covers everything in such a folder, whoever put it there. Most
   things have no label, and that says nothing about them.
+- **Kinds go by the ending of the name only.** "Videos" or "Programs and games" comes from an ending such as
+  `.mp4`, and nothing looks into the file. A file with another ending than it should have is counted as the
+  wrong kind, and a part of a game can count as sound or as a picture. Endings that are used for many things,
+  such as `.bin` and `.dat`, are in "Other", and so are large files of Windows, such as the hibernation file.
+  "Other" says only that the name doesn't tell. On the one drive we measured, it was about a third.
 - **NTFS drives only.**

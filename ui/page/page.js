@@ -251,16 +251,16 @@ export async function show(ask, reveal) {
     }
   }
 
+  /** With a kind chosen: what that lights, for the line above the map and for a screen reader. */
+  function onlyLit(kind, { files, bytes }, during) {
+    const what = filesOf(kind);
+    if (files === 0) return `Nothing is lit, because no ${what} arrived ${words(during, now)}`;
+    return `Only ${what} that arrived are lit: ${size(bytes)} on ${letter}:`;
+  }
+
   /** What orange means on the map, above it. */
   function showWhatIsLit(during) {
-    let text = "Arrived";
-    if (lit.kind) {
-      const { files, bytes } = lit.of_kind.total;
-      const what = filesOf(lit.kind);
-      const amount = `Only ${what} that arrived are lit: ${size(bytes)} on ${letter}:`;
-      text = files > 0 ? amount : `Nothing is lit, because no ${what} arrived ${words(during, now)}`;
-    }
-    $("lit").textContent = text;
+    $("lit").textContent = lit.kind ? onlyLit(lit.kind, lit.of_kind.total, during) : "Arrived";
     $("all").hidden = lit.kind === null;
   }
 
@@ -364,7 +364,8 @@ export async function show(ask, reveal) {
     if (lit.kind && isNew) {
       const of = lit.of_kind.arrived[told];
       const what = filesOf(lit.kind);
-      if (!isFile) text += `, ${of > 0 ? size(of) : "none"} of it ${what}`;
+      const part = of === bytes ? "all" : of > 0 ? size(of) : "none";
+      if (!isFile) text += `, ${part} of it ${what}`;
       else if (toldKind !== lit.kind) text += `. It is not lit, because only ${what} are`;
     }
     if (hasGrown) text += isFile ? ". It may have grown" : ". A large file in it may have grown";
@@ -604,8 +605,8 @@ export async function show(ask, reveal) {
     // Not what is on the page, because the map can still be on its way to this period.
     const texts = [`${headline(arrived.total, asked)}.`, $("also").textContent];
     if (kind) {
-      const bytes = arrived.kinds.find((one) => one.kind === kind)?.bytes ?? 0;
-      texts.push(`Only ${filesOf(kind)} are lit on the map: ${size(bytes)}.`);
+      const amount = arrived.kinds.find((one) => one.kind === kind);
+      texts.push(onlyLit(kind, amount ?? { files: 0, bytes: 0 }, asked));
     }
     $("spoken").textContent = texts.join(" ");
   }
