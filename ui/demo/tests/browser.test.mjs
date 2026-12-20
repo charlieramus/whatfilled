@@ -88,6 +88,15 @@ async function browser(path) {
       return call("POST", `${session}/url`, { url });
     },
     frame: () => call("POST", `${session}/frame`, { id: 0 }),
+    /** With the mouse, so that the browser knows that it was the user. */
+    click: async (css) => {
+      const found = await call("POST", `${session}/element`, { using: "css selector", value: css });
+      await call("POST", `${session}/element/${Object.values(found)[0]}/click`, {});
+    },
+    escape: () => {
+      const actions = ["keyDown", "keyUp"].map((type) => ({ type, value: "\uE00C" }));
+      return call("POST", `${session}/actions`, { actions: [{ type: "key", id: "keys", actions }] });
+    },
     wait: async (condition) => {
       for (let tries = 0; tries < 100; tries += 1) {
         if (await run(`return Boolean(${condition})`)) return;
@@ -169,10 +178,46 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.equal(await page.run(`return document.activeElement.id`), "biggest");
       });
 
+      await t.test("the answer as text", async () => {
+        await page.open(DEMO);
+        await page.wait(READY);
+        const said = () => page.run(`return document.getElementById("copied").textContent`);
+        const isSaid = `document.getElementById("copied").textContent`;
+        await page.click("#as-text");
+        await page.wait(`!document.getElementById("copy").disabled`);
+        const text = await page.run(`return document.getElementById("text").value`);
+        assert.match(text, /^C: since .+\n\nARRIVED: \d+\.\d GB in \d+ files\n/);
+        assert.match(text, /hiberfil\.sys \(Windows hibernation file\)\n/);
+        // What is copied is what is in the box, with the changes.
+        await page.run(`navigator.clipboard.writeText = async (text) => { window.copied = text };
+          document.getElementById("text").value = "changed"`);
+        await page.click("#copy");
+        await page.wait(isSaid);
+        assert.equal(await said(), "Copied.");
+        assert.equal(await page.run("return window.copied"), "changed");
+        // If the browser refuses, the text is selected.
+        await page.run(`navigator.clipboard.writeText = async () => { throw new Error() }`);
+        await page.click("#copy");
+        await page.wait(`${isSaid}.includes("Ctrl+C")`);
+        const selected = `const text = document.getElementById("text");
+          return document.activeElement === text && text.value.slice(text.selectionStart, text.selectionEnd)`;
+        assert.equal(await page.run(selected), "changed");
+        // Escape closes the box, and the text is gone.
+        await page.escape();
+        await page.wait(`!document.getElementById("box").open`);
+        assert.equal(await page.run(`return document.getElementById("text").value`), "");
+        assert.equal(await page.run(`return document.activeElement.id`), "as-text");
+      });
+
       await t.test("inside another page", async () => {
         await page.open("/embed");
         await page.frame();
         await page.wait(READY);
+        // Browsers differ in whether this page may copy, but it always says what happened.
+        await page.click("#as-text");
+        await page.wait(`!document.getElementById("copy").disabled`);
+        await page.click("#copy");
+        await page.wait(`/^Copied|Ctrl\\+C/.test(document.getElementById("copied").textContent)`);
       });
 
       await t.test("a picture if it can't run", async () => {

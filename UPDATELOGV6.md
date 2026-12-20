@@ -120,7 +120,29 @@ box to the browser test, which runs on CI. Report what WebView2 did.
 
 ## Stage 2 Report
 
-_Pending._
+**Done. "Copy as text" below the two lists opens a box with the whole text. It can be read and changed there, and "Copy" copies what is in it. WebView2 asks nothing, and no new right for the page was needed.**
+
+**How it works**
+- **The sentence above the text:** "Folder and file names can say private things, so read the text first and take out what nobody else should see."
+- **The period** is the one that is chosen when the box opens. If its lists are not there yet, the box opens empty, "Copy" can't be pressed, and the text comes with the lists. While the box is open, the page behind it can't be used, so the period stays the same. No question is asked for the text.
+- **After copying** it says "Copied.", also to a screen reader. A change in the text takes that away again, because it would not be true any more.
+- **If the browser refuses,** the text is selected, and it says: "The browser did not allow this. The text is selected, so press Ctrl+C."
+- **Closing,** with the button or Escape, empties the box, and the focus goes back to "Copy as text".
+- **Long paths go on in the next line** and are not cut off, so that everything can be read before it is sent. This changes only how it looks, not what is copied.
+- **Spelling check and writing suggestions are off in the box.** Some browsers send text to a server for them, and this text has names from the drive in it.
+
+**What WebView2 did** (159.0.4402.55). The real window was started without reading a drive, and the page got the answers of the made-up disk from outside, so no admin prompt was needed:
+- The permission to write to the clipboard is "granted" from the start, without a question. The page counts as secure, and the content security policy is not in the way.
+- A click on "Copy" passed the permission check. The test then stopped the copy on purpose, so that it did not replace what was on Charlie's clipboard. Windows' counter for the clipboard was the same before and after.
+- **So one step is not proven yet:** that the text really arrives on the clipboard. Stage 3 does that, when Charlie pastes it into Notepad.
+
+**The demo inside another page,** with the frame from `docs/demo.md`, in Edge: the frame has no right to copy, so the text gets selected and the box says to press Ctrl+C, as planned.
+
+**Looked at** in Edge without a window, with real key and mouse events: light, dark, a contrast theme, and 360 pixels. All 46 checks pass, with opening by Enter, Tab to "Copy", changes, Escape, a period whose lists are not there yet, closing before they are, and the biggest day of V5. At 360 pixels the box was 30 pixels too high at first. Now the text gets smaller instead. No errors of the page, and nothing is wider than it.
+
+`docs/design.md` has the place of the button and a rule for the box.
+
+**Verify:** format, clippy and `cargo deny check` pass for both workspaces, and the WebAssembly build and the demo build too. All tests pass: 157 and 15 with Rust, and 24 with `node --test`. CI and fuzzing are green for Stage 1 (`02a5d6c`). **Not run here:** the new steps in `browser.test.mjs`, which run on CI in Firefox and Chrome: copying a changed text, a refusal, Escape, and the box inside another page. A real screen reader and a phone were not tried.
 
 ---
 
