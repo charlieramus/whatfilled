@@ -1,0 +1,239 @@
+charlie
+
+# WhatFilled — v0.5.0 1/2: Read Again and Compare
+# Work on one stage at a time. Do NOT combine stages.
+
+---
+
+## Context
+Read `NOW.md` first, then `PLAN.md`. `v0.4.0` is published. **"May have grown" can only guess.** One reading shows that a large file was changed in the period, but not by how much, so a virtual disk that grew by 20 GB and one that grew by 2 KB look the same. A second reading of the same drive, while the window is still open, can measure it exactly. Right now it can't happen: `Reading::start` in `ui/app/src/reading.rs` drops the last `Session` before it reads, so that there is never memory for two lists. This log is 1 of the v0.5.0 set (V10 read again and compare → V11 an installer with an entry in the Start menu, the release, and winget).
+
+**A comparison = what changed on one drive between two readings in the same open window: what is new, what is gone, and what grew or shrank, measured to the byte.**
+
+This log builds only that, in the window and the demo. It does **not** build saved scans, a comparison after the window was closed, a comparison of two drives, reading again in the command, an installer, or a release. The installer and the release are V11. Saved scans are on the "Won't do" list.
+
+## Decisions
+Proposed by Claude on 2026-12-20. Charlie chose the feature and its place in v0.5.0, and has not reviewed the details yet.
+
+- **Memory only, and gone when the window closes,** as decided on 2026-12-20. Also gone when another drive is read, or on "Back to the start". Nothing is written to the disk, so "It keeps nothing" stays true.
+- **The first reading is kept small, not whole.** Before the second reading starts, the window keeps for each file only its record, its sequence number, its folder, and its sizes, and then drops the first list as now. That is about 32 bytes for each file, roughly 60 MB for C:, instead of a second list of about 450 MB. The names of the first reading are not kept.
+- **Files are matched by their record and its sequence number,** not by their path. So a file that was renamed or moved is not new or gone. A record that NTFS used again for another file has a new sequence number, and counts as gone and new.
+- **What is gone is shown by its folder,** such as "2.1 GB gone from C:\Users\me\Downloads", because its own name was not kept. If its folder is gone too, the nearest folder that is still there.
+- **A third answer, kept apart.** "Arrived" and "may have grown" stay as they are, and are never added to the comparison. The comparison is about the time between two readings, not the period of the slider, so it has its own place and its own words. **This is the decision to look at first.**
+- **Windows' free space before and after** stands beside it, such as "4.2 GB less free than at 14:02". The files and the free space won't match exactly. `LIMITS.md` says why already, and the page doesn't show the difference as if it were a discovery.
+- **Only the same drive.** The same letter is not enough: a USB stick can be swapped. The volume's serial number has to match too, or it is a new first reading.
+- **"Copy as text" gets a short block for it. The command does not,** because it reads once and ends. `crates/cli/tests/report.txt` keeps the rest the same on both sides.
+- **The demo** gets a second made-up disk, the first one with some changes, so that the comparison can be tried in the browser.
+- **What stops the second person comes first.** Stage 1 is for that, and can be empty.
+- Medium feature: six stages.
+
+---
+
+## Before Stage 1 (Charlie, once)
+- **The test with a second person, with `v0.4.0`,** if it has not happened yet. Write down what stopped them, or confused them, in `NOW.md`. Also watch for the two things in its "Not proven yet": that the lists can be clicked, and that a click on a kind changes the whole map.
+- Look at the decision about a third answer above.
+- The branch is `updatelog/v10`, from `main`. V11 gets its own branch after this one is merged.
+
+Stage 5 needs Charlie at the PC, for admin prompts and to change some files between two readings. No other stage needs admin rights.
+
+---
+
+# Stage 1 — What the Second Person Found
+
+```
+Fix what stopped the second person, or confused them, before anything new is built. NOW.md has the
+list, from the test with v0.4.0.
+
+1. Read what was written down. Nothing from their drive goes into a report or a test: no names, only
+   what happened and where on the page.
+2. For each point: what is the smallest change that would have helped them? Prefer a better word or a
+   better place to a new control. Follow docs/design.md.
+3. The two things that NOW.md said to watch for: that the lists can be clicked, and that a click on a
+   kind changes the whole map. Change them only if the person had trouble with them.
+4. What can't be fixed in a small change goes into NOW.md as open, with a reason.
+5. If nothing stopped them, change nothing, and say so in the report.
+
+If the test has not happened yet, stop here, report that, and ask Charlie whether to go on without it.
+
+Verify: the full check set for both workspaces, the demo build, node --test, and the browser test in
+Chrome. Look at every change in light, dark, a contrast theme and at 360 pixels. Report each point,
+what was changed for it, or why not.
+```
+
+## Stage 1 Report
+
+**Nothing changed: the test with a second person has not happened yet.** `NOW.md` still says "Nobody but Charlie has used it", and has no list of what stopped anyone. As the stage says, I stopped and asked Charlie, who chose to go on without it.
+
+- **No point to fix,** so no file of the app, the demo or the documents changed. Only this report did.
+- **The two things to watch for** stay as they are, and stay open in `NOW.md`: that the lists can be clicked (11 and 12 Tabs away), and that a click on a kind changes the whole map. They are changed only if a person has trouble with them.
+- **The test is still owed.** It is the first item of "Next" in `NOW.md`, and Stage 6 puts it and this stage in their places there. Whatever it finds later is fixed in its own change, before `v0.5.0` is released.
+- **Not looked at** in light, dark, a contrast theme or at 360 pixels, because nothing on the page changed.
+
+**Checks:** format, clippy and `cargo deny check` for both workspaces, the WebAssembly build, 190 tests with Rust, the demo build, 26 tests with `node --test`, and the browser test in Chrome (11 pass, with Google's chromedriver 159). All pass. CI has not run yet.
+
+---
+
+# Stage 2 — Compare, as Pure Logic
+
+```
+Work out what changed between two readings, without the window. No Windows calls and no page yet.
+
+1. A small form of a reading, "Before": for each file and folder, its record, sequence number, the
+   record of its folder, its size and its bytes on the disk. Made from a Listing, as small as it can be,
+   and without names. Put it with the other answers in crates/arrivals, or say why somewhere else is
+   better.
+2. Compare a Before with a new Listing: new, gone, grew and shrank, each with the bytes on the disk.
+   A file that kept its size and only changed its date is not in it. Alternate streams count with
+   their file, and a file with several names counts once, as everywhere else.
+3. Matched by record and sequence number only. A rename or a move is no change. A record that was used
+   again counts as gone and new.
+4. What is gone is grouped by its folder in the new reading. If that folder is gone too, the nearest
+   one that is still there, up to the top folder.
+5. The largest of each, for lists: about 100, as the biggest files. And the totals.
+6. Everything comes from the disk, so it must give errors, not panic, as the rest of crates/arrivals.
+   A Before and a Listing of different sizes, or with nonsense in them, give an answer or an error,
+   never a crash.
+
+Verify: the full check set for both workspaces, and the WebAssembly build. New tests with made-up
+disks from crates/made-up: a new file, a gone file, one that grew, one that shrank, a rename, a move, a
+record used again, a file with two names, an alternate stream, a gone folder with files in it, and no
+change at all. Measure the bytes for each file of a Before, and for C:'s 1.9 million records on paper.
+```
+
+## Stage 2 Report
+
+_Pending._
+
+---
+
+# Stage 3 — Read Again in the Window
+
+```
+Let the window read the same drive again and keep the first reading small while it does.
+
+1. ui/app/src/reading.rs: "read again" makes a Before from the Session, drops the Session, then reads
+   as now. There is never memory for two lists, only for one list and one Before. A comment says so, in
+   place of the one about memory for two.
+2. The Before is dropped when another drive is read, on "Back to the start", when the window closes,
+   and if the second reading fails or is cancelled. Then the next reading is a first one again.
+3. Only the same drive: the volume's serial number. The parser and the helper don't have it yet. Find
+   the smallest way: from the boot sector the helper already reads, or from Windows without admin
+   rights, beside the free space. The helper's messages change only if there is no other way, and the
+   report says why.
+4. ui/bridge: Session gets the Before from outside, or nothing, and a new question `compare` gives the
+   totals, the lists and, for each block of the map, how much is new or grew. `drive` says whether there
+   is something to compare with, and when the first reading was.
+5. The demo: a second made-up disk, the first one with changes in it, worked out from the first and not
+   written down twice. "Read again" in the demo reads that one.
+6. Measure on the made-up disk, and on paper for C:: the most memory during a second reading, beside
+   a first one.
+
+Verify: the full check set for both workspaces, the WebAssembly build, the demo build, and node --test.
+New tests: read again, read another drive (the Before is gone), cancel the second reading (the Before is
+gone), and a different serial number behind the same letter. Report that the helper program did not
+change, or exactly what did and why.
+```
+
+## Stage 3 Report
+
+_Pending._
+
+---
+
+# Stage 4 — Show the Comparison
+
+```
+Show what changed since the first reading, on the page and in "Copy as text". Follow docs/design.md.
+
+1. "Read again" near the answer, only after a drive was read. It says what it does in a few words:
+   that it compares with this reading, and keeps nothing.
+2. After the second reading: one large line, such as "Since 14:02: 6.4 GB new or grown, 2.1 GB gone",
+   and Windows' free space before and after under it. Not one net number: new and gone are not added
+   up, just as "arrived" and "may have grown" are not.
+3. A list, as the others: largest first, "New", "Grew", "Shrank" and "Gone", where gone is by folder.
+   Rows can be clicked, as in V7, except for what is gone, which has no place on the map.
+4. The map lights what is new or grew, in the same way as arrived. Decide what happens to the slider
+   and the two answers while the comparison is shown: they stay, they move below it, or there are two
+   views as "Folders" and "Files". They must never look as if they could be added to it.
+5. "Copy as text": a short block for the comparison, after the two answers. The longest report must
+   still fit on 30 lines. The command doesn't change, and crates/cli/tests/report.txt keeps both sides
+   the same for the rest.
+6. No change at all says so: "Nothing changed since 14:02." A failed second reading keeps nothing, and
+   says that the next one is a first reading.
+7. Look at it in light, dark, a contrast theme and at 360 pixels, with a screen reader's names checked
+   in the page's tests.
+
+Verify: the full check set for both workspaces, the demo build, node --test for
+ui/demo/tests/demo.test.mjs and ui/page-tests/*.test.mjs, and the browser test in Chrome. New tests: a
+comparison with changes of every kind, with none, after a failed second reading, the copied text with
+and without a comparison, and at most 30 lines in the longest report.
+```
+
+## Stage 4 Report
+
+_Pending._
+
+---
+
+# Stage 5 — Compare on a Real Drive
+
+```
+Charlie reads C:, changes some files on purpose, and reads again. Nothing from the drive goes into a
+report: no names and no copied text, only counts, sizes, times and what Charlie says.
+
+1. Build the release programs and start the window. Charlie accepts the prompt for the first reading.
+2. Between the readings, make changes whose sizes are known, in a folder of Charlie's own: a new file
+   of 2 GB, a file that grows by 500 MB, a file that is deleted, and a file that is renamed and moved.
+   Use only files that were made for this test. Delete them at the end.
+3. Read again. Is every change there, with the right size, and is the rename no change? What else
+   changed on C: in those minutes, and does it make sense?
+4. Windows' free space before and after, beside the files.
+5. Read again a third time, right away. How much changes on C: when nobody does anything?
+6. Measure as in Stage 3 of V9, and compare: from the click to the answer, for a first and a second
+   reading, the most memory of everything together during each, and the time of `compare`.
+7. Ask Charlie one question at the end: would this have told them what filled the drive, if they had
+   read it before the 40 GB went missing?
+
+Verify: the full check set. Report the numbers, every change that was made and whether it was found, and
+what Charlie said.
+```
+
+## Stage 5 Report
+
+_Pending._
+
+---
+
+# Stage 6 — Coherence + Verify
+
+```
+Check that the programs, the demo, the documents and the claims agree. No release in this log: v0.5.0
+is released in V11, with the installer.
+
+1. Run the full check set for both workspaces from a fresh clone.
+2. README.md: "Read again" in a few words, and the memory, if Stage 5 changed it. Say that both
+   readings are in memory only.
+3. LIMITS.md: what a comparison can't see. A file that came and went between two readings. Changes
+   during a reading. A drive with a new serial number. Files and free space that don't match. Read all
+   of LIMITS.md against what the app does now.
+4. PLAN.md: the "Won't do" entry for saved scans still holds, and says why comparing in memory is
+   different, as decided on 2026-12-20. Change it only if the words no longer fit.
+5. Make the two pictures of the demo again if the page changed where they show it, and their
+   descriptions.
+6. NOW.md: V10 is done, the comparison is in the list of what works, with what is open. The second
+   person's test and Stage 1 in their places.
+
+Verify: the full check set; CI and fuzzing green on the last commit; the demo build has the comparison.
+Report anything that was skipped and why.
+```
+
+## Stage 6 Report
+
+_Pending._
+
+---
+
+# After These Stages
+- The window can measure what grew, instead of only guessing that it may have. It is the answer for those who open WhatFilled before the drive fills, and for "what does this update really leave behind?".
+- **Next is V11, v0.5.0 2/2:** an installer with an entry in the Start menu, the release of v0.5.0, and then the winget request on Charlie's word. The kind of installer is decided there, before the first one is published, because changing it later can stop updates.
+- Still deferred: SignPath until people use it, the USN journal and the backup checker (see `PLAN.md`). Not planned: saved scans, or a comparison after the window was closed.
