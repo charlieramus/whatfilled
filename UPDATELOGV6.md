@@ -270,6 +270,8 @@ Verify: the full check set; CI green; the published zip passes the checksum and
 
 **CI of Stage 3** (`3605019`): CI and fuzzing are green. The CI result of this commit is not in here, but the trial commit has the same code.
 
+**Afterwards, on Charlie's word (item 7):** merged as `9e57163`, tagged, and v0.3.0 is published since 2026-12-20. Its public zip is the same as the checked draft, passes its checksum and `gh attestation verify`, and Defender finds nothing. `whatfilled.exe` from it says 0.3.0; the window from it was not opened. The public demo loads and its page has the code for the biggest day, but it was only fetched, not tried in a browser. CI and fuzzing on the Stage 4 commit (`4ab2780`) and on the merge are green. `scripts/winget` has v0.3.0 and the checksum of the published zip, and `winget validate` accepts it. Still open: item 8, the second person, and the request to winget from item 9.
+
 ---
 
 # After These Stages

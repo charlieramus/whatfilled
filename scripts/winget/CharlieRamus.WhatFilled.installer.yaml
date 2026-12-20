@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
 
 PackageIdentifier: CharlieRamus.WhatFilled
-PackageVersion: 0.2.0
+PackageVersion: 0.3.0
 Platform:
 - Windows.Desktop
 InstallerType: zip
@@ -19,7 +19,7 @@ Dependencies:
   - PackageIdentifier: Microsoft.EdgeWebView2Runtime
 Installers:
 - Architecture: x64
-  InstallerUrl: https://github.com/charlieramus/whatfilled/releases/download/v0.2.0/whatfilled-v0.2.0-windows-x64.zip
-  InstallerSha256: 5588235644E126D85B0FAF7D08441EC752A8BC254A251421F1B07A1D35F91ADE
+  InstallerUrl: https://github.com/charlieramus/whatfilled/releases/download/v0.3.0/whatfilled-v0.3.0-windows-x64.zip
+  InstallerSha256: 80087C9BE256603369D47CE3B5D20FF2E1B18881032DFA74DB0690C60A33FA04
 ManifestType: installer
 ManifestVersion: 1.28.0
