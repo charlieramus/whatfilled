@@ -23,7 +23,9 @@ function element(name, text, className) {
 function button(text, click) {
   const made = element("button", text);
   made.type = "button";
-  made.addEventListener("click", click);
+  // Most of these put something else in their place, and the second half of a double click would
+  // press that.
+  made.addEventListener("click", (event) => event.detail > 1 || click());
   return made;
 }
 
@@ -39,6 +41,8 @@ export async function show(ask, reveal) {
   let before = null;
   /** The last answer with the two lists, and the period that it is for. */
   let answered = null;
+  /** What the list of what arrived shows: `folders` or `files`. Both are all of the same total. */
+  let view = "folders";
   /** What the map shows: the folders from the drive down to this one. */
   let trail = [{ item: "drive", name: `${letter}:` }];
   let map = null;
@@ -47,6 +51,19 @@ export async function show(ask, reveal) {
   let chosen = null;
   /** The block that the details are about: the chosen one, or 0 for the folder that fills the map. */
   let told = null;
+  /** The file that the details are about if it is too small for a block, and its light. */
+  let alone = null;
+  let aloneLit = null;
+  /** What is chosen again when the map is drawn again. `isHere` is true for a file in the folder that
+   * fills the map, which is chosen even if it has no block. */
+  let wanted = null;
+  /** The line of a list that led to this map, and where it was on the screen. */
+  let cameFrom = null;
+  /** Both count up, so that only the newest click and the newest map go on. */
+  let clicks = 0;
+  let maps = 0;
+  /** The number of the map that is on the page. Another one is on its way if `maps` is higher. */
+  let shown = 0;
 
   /** For everything that starts with a click or a key. */
   const run = (what) =>
@@ -166,15 +183,31 @@ export async function show(ask, reveal) {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     const height = Math.round(Math.max(22 * rem, Math.min(30 * rem, width * 0.38)));
     const folder = trail.at(-1).item;
-    map = await ask({ ask: "map", folder, width, height, title: 1.25 * rem, edge: 3 });
-    chosen = told = null;
+    const asked = (maps += 1);
+    const answer = await ask({ ask: "map", folder, width, height, title: 1.25 * rem, edge: 3 });
+    if (asked !== maps) return;
+    map = answer;
+    shown = asked;
+    chosen = told = alone = null;
     $("mark").hidden = true;
     $("map").style.height = `${height}px`;
     drawn = draw($("blocks"), map);
     showTrail();
     $("details").replaceChildren(element("p", $("help").textContent, "quiet"));
     await showLight();
-    if (trail.length > 1) await tell(0);
+    if (asked !== maps) return;
+    const at = wanted ? blockOf(wanted) : null;
+    if (at !== null) await choose(at, wanted.item);
+    else if (trail.length > 1) await tell(0);
+  }
+
+  /** The block to mark for a file or folder: its own, or the one for many small files. 0 if there is
+   * none for a file in this folder, such as an empty one, and null if it is somewhere else. */
+  function blockOf({ item, isHere }) {
+    const own = map.blocks.findIndex((block) => block.item === item);
+    if (own > 0) return own;
+    const isSmall = (block) => block.inside === 0 && block.item === null;
+    return isHere ? Math.max(0, map.blocks.findIndex(isSmall)) : null;
   }
 
   /** One at a time: while the slider moves, only the newest period is asked for next. */
@@ -187,23 +220,22 @@ export async function show(ask, reveal) {
     try {
       while (again) {
         again = false;
-        const [asked, wanted] = [map, period];
-        const { from, until } = wanted;
+        const [asked, during, file] = [map, period, alone];
+        const { from, until } = during;
         let answer = null;
         try {
-          answer = await ask({ ask: "light", map: asked.map, from, until });
+          answer = await ask({ ask: "light", map: asked.map, from, until, file });
         } catch (error) {
-          // Fine if there is a new map now.
-          if (asked === map) throw error;
+          // Fine if there is a new map now, or one on its way, which then asks for its own light.
+          if (asked === map && shown === maps) throw error;
         }
-        if (asked !== map) {
-          again = true;
-          continue;
-        }
+        if (asked !== map) again = true;
+        if (asked !== map || !answer) continue;
         lit = answer;
+        aloneLit = { of: file, ...lit.file };
         light(drawn, map, lit);
         const { files } = lit.total;
-        $("answer").textContent = headline(lit.total, wanted);
+        $("answer").textContent = headline(lit.total, during);
         $("files").textContent = files > 0 ? `On ${letter}:, in ${count(files, "file")}.` : "";
         showArrivedInChosen();
       }
@@ -227,25 +259,57 @@ export async function show(ask, reveal) {
     $("trail").replaceChildren(...steps);
   }
 
-  async function leaveTo(at) {
-    trail = trail.slice(0, at + 1);
+  /** Makes the last of these folders fill the map. */
+  async function goTo(folders) {
+    trail = folders;
     await showMap();
     $("map").focus({ preventScroll: true });
   }
 
-  /** Makes a folder fill the map. */
-  async function enter(at) {
-    const info = await ask({ ask: "details", item: map.blocks[at].item });
-    const parts = (info.paths[0] ?? "").split("\\");
-    const steps = [];
-    for (let block = at; block; block = map.blocks[block].inside) {
-      const { item, name } = map.blocks[block];
-      const text = group(item) ?? name ?? parts.at(-1 - steps.length) ?? "";
-      steps.unshift({ item, name: safe(text) });
-    }
-    trail = [...trail, ...steps];
-    await showMap();
-    $("map").focus({ preventScroll: true });
+  function leaveTo(at) {
+    clicks += 1;
+    wanted = cameFrom = null;
+    return goTo(trail.slice(0, at + 1));
+  }
+
+  /** Shows something on the map: a folder fills it, and a file is chosen in its folder. `line` is the
+   * one of the lists that was clicked. */
+  async function showOnMap(item, line = null) {
+    const asked = (clicks += 1);
+    const info = await ask({ ask: "details", item });
+    if (asked !== clicks) return;
+    wanted = info.is_folder ? null : { item, isHere: true };
+    cameFrom = line && { line, top: line.getBoundingClientRect().top };
+    const itself = { item, name: info.paths[0]?.split("\\").at(-1) };
+    const folders = info.is_folder ? [...info.folders, itself] : info.folders;
+    await goTo(
+      folders.map(({ item, name }) => ({ item, name: group(item) ?? safe(name ?? `${letter}:`) })),
+    );
+    if (line && asked === clicks) scrollToMap();
+  }
+
+  const enter = (at) => showOnMap(map.blocks[at].item);
+
+  /** Only if a part of it can't be seen. This scrolls the page itself and nothing around it, so that
+   * another page with the demo in it stays where it is. */
+  function scrollToMap() {
+    const { top, bottom } = $("map").parentElement.getBoundingClientRect();
+    if (top < 0 || bottom > innerHeight) scrollBy(0, top - 8);
+  }
+
+  function backToList() {
+    const { line, top } = cameFrom;
+    line.focus({ preventScroll: true });
+    scrollBy(0, line.getBoundingClientRect().top - top);
+  }
+
+  /** When the line is gone, there is no way back to it. */
+  function forgetLine() {
+    cameFrom = null;
+    const back = $("back");
+    if (!back) return;
+    if (document.activeElement === back) $("map").focus({ preventScroll: true });
+    back.remove();
   }
 
   // The chosen block
@@ -254,30 +318,39 @@ export async function show(ask, reveal) {
 
   function showArrivedInChosen() {
     const line = $("arrived-in");
-    if (!line) return;
-    const bytes = lit.arrived[told];
-    let text = `${bytes > 0 ? size(bytes) : "Nothing"} arrived ${words(period, now)}`;
-    if (lit.may_have_grown.includes(told)) {
-      const { is_folder: isFolder, item } = map.blocks[told];
-      const isFile = !isFolder && item !== null;
-      text += isFile ? ". It may have grown" : ". A large file in it may have grown";
-    }
+    // The light of a file without a block comes a moment later.
+    if (!line || (alone !== null && aloneLit.of !== alone)) return;
+    const { is_folder: isFolder, item } = map.blocks[told];
+    const isFile = alone !== null || (!isFolder && item !== null);
+    const bytes = alone === null ? lit.arrived[told] : aloneLit.arrived.bytes;
+    const isNew = alone === null ? bytes > 0 : aloneLit.arrived.files > 0;
+    const hasGrown = alone === null ? lit.may_have_grown.includes(told) : aloneLit.may_have_grown;
+    let text = `${isNew ? size(bytes) : "Nothing"} arrived ${words(period, now)}`;
+    if (hasGrown) text += isFile ? ". It may have grown" : ". A large file in it may have grown";
     line.textContent = `${text}.`;
   }
 
-  async function choose(at) {
-    chosen = at;
-    const { left, top, width, height } = drawn[at].outside.style;
-    Object.assign($("mark").style, { left, top, width, height });
-    $("mark").hidden = false;
-    await tell(at);
+  /** `item` is a file without a block of its own if it is not what the block is. */
+  async function choose(at, item = map.blocks[at].item) {
+    const block = map.blocks[at];
+    const isFile = item !== block.item || !block.is_folder;
+    wanted = item === null ? null : { item, isHere: isFile && !(block.inside > 0) };
+    chosen = at || null;
+    $("mark").hidden = at === 0;
+    if (at > 0) {
+      const { left, top, width, height } = drawn[at].outside.style;
+      Object.assign($("mark").style, { left, top, width, height });
+    }
+    await tell(at, item);
   }
 
-  async function tell(at) {
-    told = at;
+  async function tell(at, item = map.blocks[at].item) {
     const [block, asked] = [map.blocks[at], map];
-    const info = block.item === null ? null : await ask({ ask: "details", item: block.item });
-    if (asked !== map || told !== at) return;
+    told = at;
+    alone = item === block.item ? null : item;
+    const isSame = () => asked === map && told === at && item === (alone ?? block.item);
+    const info = item === null ? null : await ask({ ask: "details", item });
+    if (!isSame()) return;
 
     let title = "Many small files and folders together";
     if (info?.paths.length) title = info.paths.map((text) => path(letter, text)).join(" and ");
@@ -295,6 +368,11 @@ export async function show(ask, reveal) {
     texts.append(element("p", title, "title"));
     if (info?.label) texts.append(element("p", info.label, "quiet"));
     texts.append(element("p", facts), arrived);
+    if (alone !== null) {
+      const isMarked = "It is one of the many small files in the marked block.";
+      const why = at > 0 ? isMarked : "It is too small to see on the map.";
+      texts.append(element("p", why, "quiet"));
+    }
     const actions = element("div", undefined, "actions");
     $("details").replaceChildren(texts, actions);
     if (at > 0 && canEnter(block)) {
@@ -302,13 +380,19 @@ export async function show(ask, reveal) {
     } else if (block.inside > 0) {
       actions.append(button("Go into its folder", () => run(() => enter(block.inside))));
     }
-    if (reveal && Number.isInteger(block.item)) {
+    if (reveal && Number.isInteger(item)) {
       const problem = element("p");
       texts.append(problem);
       const say = (error) => (problem.textContent = safe(String(error)));
-      actions.append(button("Show in Explorer", () => reveal(block.item).then(() => say(""), say)));
+      actions.append(button("Show in Explorer", () => reveal(item).then(() => say(""), say)));
+    }
+    if (cameFrom?.line.isConnected) {
+      const back = button("Back to the list", backToList);
+      back.id = "back";
+      actions.append(back);
     }
     showArrivedInChosen();
+    if (alone !== null) await showLight();
   }
 
   $("map").addEventListener("click", (event) => {
@@ -352,10 +436,12 @@ export async function show(ask, reveal) {
   // The two answers
 
   function fill(list, lines, rest) {
-    const rows = lines.map(([bytes, where, label, when]) => {
+    const rows = lines.map(([bytes, where, label, when, item]) => {
       const row = element("li");
       const what = element("div");
-      what.append(element("p", where));
+      const line = button(where, () => run(() => showOnMap(item, line)));
+      line.title = "Show on the map";
+      what.append(line);
       // What a well-known file or folder is.
       if (label) what.append(element("p", label, "quiet"));
       row.append(element("b", size(bytes)), what, element("small", when));
@@ -376,6 +462,26 @@ export async function show(ask, reveal) {
     };
   }
 
+  function fillArrived() {
+    for (const choice of $("views").children) {
+      choice.setAttribute("aria-pressed", String(choice.value === view));
+    }
+    if (!answered) return;
+    const { arrived } = answered.lists;
+    const { one, range } = dates(answered.period.from, now);
+    const isFiles = view === "files";
+    const lines = isFiles
+      ? arrived.files.map((file) => [path(letter, file.path), one(file.arrived), file])
+      : arrived.places.map((entry) => [place(entry, letter), range(entry.mostly), entry]);
+    const { bytes } = isFiles ? arrived.other_files : arrived.others;
+    const others = isFiles ? arrived.other_files.files : arrived.other_places;
+    fill(
+      $("arrived"),
+      lines.map(([where, when, { bytes, label, item }]) => [bytes, where, label, when, item]),
+      others > 0 ? `${size(bytes)} in ${count(others, isFiles ? "other file" : "other place")}` : "",
+    );
+  }
+
   async function showLists() {
     const asked = period;
     const [lists, found] = await Promise.all([
@@ -387,23 +493,14 @@ export async function show(ask, reveal) {
     showBiggest();
     answered = { lists, period: asked };
     fillBox();
+    forgetLine();
+    fillArrived();
     const { arrived, may_have_grown: grown } = lists;
-    const { one, range } = dates(asked.from, now);
+    const { one } = dates(asked.from, now);
 
     const { files, bytes } = arrived.total;
     const total = `${size(bytes)} in ${count(files, "file")}`;
     $("arrived-total").textContent = files > 0 ? total : "nothing";
-    const others = `${size(arrived.others.bytes)} in ${count(arrived.other_places, "other place")}`;
-    fill(
-      $("arrived"),
-      arrived.places.map((entry) => [
-        entry.bytes,
-        place(entry, letter),
-        entry.label,
-        range(entry.mostly),
-      ]),
-      arrived.other_places > 0 ? others : "",
-    );
 
     const many = grown.files.length + grown.others;
     const large = many > 0 ? count(many, "large file") : "no large files";
@@ -416,6 +513,7 @@ export async function show(ask, reveal) {
         path(letter, file.path),
         file.label,
         one(file.modified),
+        file.item,
       ]),
       grown.others > 0 ? `and ${number(grown.others)} more` : "",
     );
@@ -487,6 +585,15 @@ export async function show(ask, reveal) {
   for (const length of $("lengths").children) {
     length.addEventListener("click", () => setPeriod(last(Number(length.value), now)));
   }
+  for (const choice of $("views").children) {
+    choice.addEventListener("click", () => {
+      if (view === choice.value) return;
+      view = choice.value;
+      // Before the old lines are gone, because one of them can be the way back.
+      if ($("arrived").contains(cameFrom?.line)) forgetLine();
+      fillArrived();
+    });
+  }
   $("span").addEventListener("change", () => run(showDays));
 
   $("drive").hidden = false;
@@ -497,11 +604,8 @@ export async function show(ask, reveal) {
   await showLists();
 
   async function fitAgain() {
-    const item = map.blocks[chosen]?.item;
     await showDays();
     await showMap();
-    const same = map.blocks.findIndex((block) => block.item === item);
-    if (item && same > 0) await choose(same);
   }
   let width = $("map").clientWidth;
   let resized = 0;

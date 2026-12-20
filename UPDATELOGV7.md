@@ -69,7 +69,29 @@ crates/cli/tests/report.txt must still fit all three sides.
 
 ## Stage 1 Report
 
-_Pending._
+**Done. A click on a row of either list shows that file or folder on the map, with its details, and "Back to the list" returns to the same row.**
+
+**How it works**
+- **Every path is a button that looks like a link.** A folder fills the map, "elsewhere in" a folder goes into that folder, and a file is chosen in its folder. NTFS's own files and files in an unknown location can be clicked too, because the map has a group for each. Only the line for all the rest stays text.
+- **The page then scrolls to the map,** but only if a part of the map or the details can't be seen, and the map gets the focus.
+- **The way back** puts the row where it was on the screen, with the focus on it. It stays while other blocks of the same map are chosen, and goes away with another folder or with new lists.
+- **The period** stays as it is.
+
+**The smallest way to get the folders (item 2)** was more in the answer to `details`: `folders` has everything from the drive down, with item and name. No new question was needed. Going into a folder on the map uses the same answer now, so the trail is made in one place. The rule for which folder something is in was inside the tree of the map. It is one function now, and both use it.
+
+**Files without a block (item 4).** The map marks the block with the many small files, and the details are about the file and say so. An empty file can have no block at all, and then nothing is marked. Whether such a file arrived or may have grown can't be read off a block, so the question `light` can name one file, and the same rules as everywhere decide. This matters on a large drive: there, a file of more than 100 MB can be too small for a block.
+
+**Also changed**
+- The answer to `lists` has the `item` of each place, and so does the shared file `report.txt`. The text of the command and of "Copy as text" is the same.
+- **The second half of a double click does nothing** on the buttons that the page makes, because something else can be under the mouse by then.
+- If two maps are asked for quickly, only the newest is drawn.
+- After the window got narrower, a chosen file is chosen again even if it lost its block.
+
+**Looked at** in Chrome without a window, with real mouse and key events: light, dark, a contrast theme, 360 pixels, and with Tab, Enter and Space. The made-up disk has no tiny files in its lists, so the test put three rows there: a tiny file, NTFS's own files and a file at the top of the drive. All 69 checks pass. **In the demo inside another page,** only the frame scrolls, and the page around it stays where it is. So if the frame is higher than the screen, the top of the map can be out of sight after a click.
+
+**Verify:** format, clippy and `cargo deny check` pass for both workspaces, and the WebAssembly build and the demo build too. All tests pass: 158 and 17 with Rust, and 24 with `node --test`. New with Rust are 3: the folders lead to every file and folder of a made-up drive, every kind of place, and a file without a block. They cover a file with several names, a file at the top, an unknown location and items that don't exist. **The browser test ran here for the first time,** in Chrome with Google's chromedriver: 8 pass, with the click, the way back and the frame. Firefox runs on CI only.
+
+**`/verify` is red here, and not because of this stage:** it sets `CI`, and with that one test of the helper wants admin rights. Without `CI` the test passes, but says that it tested nothing, as before. On CI it has those rights. A real screen reader was not tried.
 
 ---
 
@@ -97,7 +119,34 @@ of the question, and how large the answer is now.
 
 ## Stage 2 Report
 
-_Pending._
+**Done. Above the "Arrived" list are two buttons, "Folders" and "Files". "Files" shows the 100 largest files that arrived, and the total above them stays the same.**
+
+**How it works**
+- **The answer to `lists`** has `files`: up to 100, largest first, each with item, path, label, size and the date it arrived. `other_files` has the number and size of the rest. Nothing new is worked out in `crates/arrivals`.
+- **A row works as in Stage 1:** it leads to the file on the map, and back.
+- **The choice stays** when the period changes. It is only in memory, so it is gone when the window closes.
+- **"Back to the list" goes away** when the other view is chosen, because the row is gone then.
+- "May have grown" has no buttons, and the command and "Copy as text" write the same as before.
+
+**It already shows something that the folders don't:** on the made-up disk, the game is the largest folder, but the largest single files are two videos from the phone.
+
+**Nothing, one and empty files:** "nothing" with an empty list, "2 KB in 1 file" with one row, and "0 bytes in 2 files" with two rows of "0 bytes". The buttons stay in all of these, so that nothing jumps.
+
+**A screen reader** gets the chosen view from the button, which says that it is pressed and keeps the focus. The list is not announced. This was checked in the page, and not with a real screen reader.
+
+**Measured** with `ui/bridge/examples/speed.rs`, which is new. It asks the whole question, as JSON, on the same made-up drive as `crates/view/examples/speed.rs`, with 2 million files and folders. Median of 9, and the higher one of two runs:
+
+| Period | Before | Now | Answer before | Answer now |
+|---|---|---|---|---|
+| 1 day | 95 ms | 73 ms | 7 KB | 36 KB |
+| 7 days | 169 ms | 146 ms | 5 KB | 33 KB |
+| 30 days | 294 ms | 282 ms | 5 KB | 34 KB |
+| 90 days | 523 ms | 501 ms | 5 KB | 32 KB |
+| all 1000 days | 2,125 ms | 2,087 ms | 12 KB | 35 KB |
+
+The differences in time are how much this computer varies, and not a gain. The answer is larger by about 30 KB, because it has up to 100 more paths. Its numbers can't be compared with those of C: in V6 (54 to 515 ms), where fewer files arrive in a day. V9 measures C: again.
+
+**Verify:** format, clippy and `cargo deny check` pass for both workspaces, and the WebAssembly build and the demo build too. All tests pass: 158 and 18 with Rust, 24 with `node --test`, and the browser test in Chrome with a new step for the two views. Firefox runs on CI only. The new test with Rust has the order, the limit, the rest, nothing, only one file, and the same total for both views. The label and the file with two names are in tests that were there before. **Looked at** in light, dark, a contrast theme and 360 pixels, with the mouse and the keyboard: 54 new checks, and the 69 of Stage 1 again. `/verify` has the same red as in Stage 1, the helper's test that wants admin rights.
 
 ---
 
@@ -121,7 +170,36 @@ Verify: the full check set; CI green. Report anything that was skipped and why.
 
 ## Stage 3 Report
 
-_Pending._
+**Done. Rows, map and details agree, also when answers come late and in another order. One old bug was found and fixed. The documents have the new rules.**
+
+**2. From the large answer to one file, and back,** in the demo. The button "Show in Explorer" was put in for this, because the demo has none.
+
+| | Steps |
+|---|---|
+| Mouse, a file in "Folders" or "May have grown" | 2 clicks: the row, "Show in Explorer" |
+| Mouse, the largest new file | 3 clicks: "Files", the row, "Show in Explorer" |
+| And back to the row | 1 more |
+| Keyboard, the largest new file | 12 Tabs to "Files", and 15 keys until the file is shown. 19 with Explorer and the way back |
+
+**Where it was not clear what to do next.** This is what Claude noticed. A second person can tell more.
+- **At the top of the page,** nothing says that the lists further down can be clicked. On a screen of 800 pixels, they are out of sight.
+- **"Files"** is only found by who scrolls to the list. Its best case is the question "which file was it?", and the page doesn't raise that at the top.
+- **With the keyboard,** the two links of the demo, the periods, the map and the slider come first.
+- None of it was changed, because it would move things on the page for a guess. It is in `NOW.md`, to be watched with the second person.
+
+**3. Trying to break it:** 54 checks, with answers that are late by up to 120 ms and come in another order.
+- **Found:** if the slider moved at the moment when a new map was on its way, the page said "That did not work: This is not the last map." Nothing else was wrong, but the message stayed. Going into a folder on the map could do this before this log too, so v0.3.0 has it. Now the page waits for the new map. No test in the repo has this case, because the browser test can't make an answer late.
+- **Held:** four rows at once, a row right after the trail and the other way round, a double click on a row, a row while the slider moves, a row right after the window got narrower, and while it does, wider again, and the other view while a row is on its way. The last click wins, and the trail, the details and the period fit together.
+- A double click never reaches "Show in Explorer", even if that button is under the mouse by then.
+- If "Back to the list" has the focus when it goes away, the map gets it.
+
+**4. and 5. Documents.** `docs/design.md` has five new rules. `LIMITS.md` says that a file with several names is in the lists and on the map only under the first. That is not new, but a click makes it visible now. `README.md` waits for V9.
+
+**6. `NOW.md`** has V7 as done, and what is open.
+
+**1. Verify:** format, clippy and `cargo deny check` pass for both workspaces, and the WebAssembly build and the demo build too. All tests pass: 158 and 18 with Rust, 24 with `node --test`, and the browser test in Chrome. The looks of Stages 1 and 2 were run again and pass. CI and fuzzing are green for Stage 1 (`d62cbef`) and Stage 2 (`c508bf1`), with the browser test in Firefox and Chrome. The result for this commit can't be in it.
+
+**Skipped:** the window itself was not started. It shows the same page, but "Show in Explorer" from a row was only tried with a stand-in. A real drive waits for V9, as planned. A real screen reader, a phone and Safari were not tried. `/verify` is red for the reason in the Stage 1 Report.
 
 ---
 

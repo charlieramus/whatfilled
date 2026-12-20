@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 use whatfilled_arrivals::{Period, Sum, Where, arrived_on, label, label_of};
-use whatfilled_view::{Details, Item, Kind, Layout, Rect, View};
+use whatfilled_view::{self as view, Details, Item, Kind, Layout, Rect, View};
 
 use crate::{Place, to_milliseconds};
 
@@ -136,9 +136,18 @@ pub struct Light {
     arrived: Vec<u64>,
     /// The blocks with a large file that may have grown. How much can't be known.
     may_have_grown: Vec<usize>,
+    /// Only if it was asked for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    file: Option<FileLight>,
 }
 
-pub fn light(view: &View, layout: &Layout, period: Period) -> Light {
+#[derive(Serialize)]
+struct FileLight {
+    arrived: Amount,
+    may_have_grown: bool,
+}
+
+pub fn light(view: &View, layout: &Layout, period: Period, file: Option<view::Light>) -> Light {
     let lights = view.light(layout, period);
     let marked = lights
         .iter()
@@ -153,6 +162,10 @@ pub fn light(view: &View, layout: &Layout, period: Period) -> Light {
             .into(),
         arrived: lights.iter().map(|light| light.arrived.bytes).collect(),
         may_have_grown: marked.map(|(at, _)| at).collect(),
+        file: file.map(|light| FileLight {
+            arrived: light.arrived.into(),
+            may_have_grown: light.may_have_grown,
+        }),
     }
 }
 
@@ -171,13 +184,29 @@ struct Arrived {
     /// What is in places that are not in the list, and how many those are.
     others: Amount,
     other_places: usize,
+    /// The largest files of the same total: another view of it, and nothing to add to the places.
+    files: Vec<ArrivedFile>,
+    /// The files that are not in the list.
+    other_files: Amount,
     in_future: Amount,
+}
+
+#[derive(Serialize)]
+struct ArrivedFile {
+    item: Place,
+    path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    label: Option<&'static str>,
+    bytes: u64,
+    arrived: i64,
 }
 
 #[derive(Serialize)]
 struct ArrivedPlace {
     /// `in`, `elsewhere` in that folder, `ntfs` or `unknown`.
     kind: &'static str,
+    /// What the map shows for it: the file or folder, or the group.
+    item: Place,
     path: String,
     /// What it is, for well-known places only.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -219,20 +248,35 @@ pub fn lists(view: &View, period: Period) -> Lists {
     let other_places = others.len();
     let places = arrived.places.into_iter().take(LONGEST_LIST).map(|place| {
         let label = place.at.and_then(|at| label_of(view.listing(), at));
-        let (kind, path) = match place.location {
-            Where::In(path) => ("in", path),
-            Where::ElsewhereIn(path) => ("elsewhere", path),
-            Where::NtfsOwn => ("ntfs", String::new()),
-            Where::Unknown => ("unknown", String::new()),
+        let (kind, path, group) = match place.location {
+            Where::In(path) => ("in", path, Item::Unknown),
+            Where::ElsewhereIn(path) => ("elsewhere", path, Item::Unknown),
+            Where::NtfsOwn => ("ntfs", String::new(), Item::NtfsOwn),
+            Where::Unknown => ("unknown", String::new(), Item::Unknown),
         };
         ArrivedPlace {
             kind,
+            item: place.at.map_or(group, Item::At).into(),
             path,
             label,
             sum: place.sum.into(),
             mostly: [place.mostly.0, place.mostly.1].map(to_milliseconds),
         }
     });
+    let mut other_files = arrived.total;
+    let largest = arrived.files.iter().take(LONGEST_LIST).filter_map(|&at| {
+        let file = view.listing().entries.get(at)?;
+        other_files.files = other_files.files.saturating_sub(1);
+        other_files.bytes = other_files.bytes.saturating_sub(file.on_disk);
+        Some(ArrivedFile {
+            item: Place::At(at),
+            path: view.listing().paths(file).next().unwrap_or_default(),
+            label: label_of(view.listing(), at),
+            bytes: file.on_disk,
+            arrived: to_milliseconds(arrived_on(file)),
+        })
+    });
+    let largest = largest.collect();
     let files = grown.files.iter().take(LONGEST_LIST).filter_map(|&at| {
         let file = view.listing().entries.get(at)?;
         Some(GrownFile {
@@ -249,6 +293,8 @@ pub fn lists(view: &View, period: Period) -> Lists {
             places: places.collect(),
             others: sum.into(),
             other_places,
+            files: largest,
+            other_files: other_files.into(),
             in_future: arrived.in_future.into(),
         },
         may_have_grown: Grown {
@@ -261,9 +307,11 @@ pub fn lists(view: &View, period: Period) -> Lists {
 }
 
 #[derive(Serialize)]
-pub struct Info {
+pub struct Info<'a> {
     item: Place,
     is_folder: bool,
+    /// What it is in, from the drive down, for the trail above the map.
+    folders: Vec<Step<'a>>,
     /// One for each name of the file, without a drive letter.
     paths: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -274,8 +322,21 @@ pub struct Info {
     modified: Option<i64>,
 }
 
-pub fn details(item: Item, details: Details) -> Info {
+#[derive(Serialize)]
+struct Step<'a> {
+    item: Place,
+    /// Left out for what has no name: the drive and the two groups.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    name: Option<&'a str>,
+}
+
+pub fn details(view: &View, item: Item, details: Details) -> Info<'_> {
+    let folders = details.folders.into_iter().map(|folder| Step {
+        item: folder.into(),
+        name: name(view, folder),
+    });
     Info {
+        folders: folders.collect(),
         item: item.into(),
         is_folder: details.is_folder,
         label: details.paths.iter().find_map(|path| label(path)),
