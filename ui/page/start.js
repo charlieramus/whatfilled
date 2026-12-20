@@ -1,7 +1,7 @@
 // The window: choosing a drive, and waiting until it is read. The demo has its own start.js.
 
 import { show } from "./page.js";
-import { safe } from "./text.js";
+import { safe, space as words } from "./text.js";
 
 const { invoke } = window.__TAURI__.core;
 
@@ -35,12 +35,18 @@ async function chooseDrive(problem) {
     note.setAttribute("role", "alert");
     start.firstChild.after(note);
   }
-  for (const { letter, problem } of await invoke("drives")) {
+  for (const { letter, problem, space } of await invoke("drives")) {
     const row = element("li");
     const read = button(`Read ${letter}:`, () => invoke("read", { letter }).then(wait));
     read.disabled = problem !== null;
     row.append(read);
-    if (problem !== null) row.append(element("span", problem));
+    const beside = problem ?? (space && words(space));
+    if (beside) {
+      const text = element("span", beside);
+      text.id = `about-${letter}`;
+      read.setAttribute("aria-describedby", text.id);
+      row.append(text);
+    }
     list.append(row);
   }
   list.querySelector("button:enabled")?.focus();

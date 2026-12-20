@@ -59,7 +59,30 @@ helper program did not change.
 
 ## Stage 1 Report
 
-_Pending._
+**Done. The first screen says how full each drive is, such as "44.3 GB free of 459.9 GB". The answer, the command and the copied text don't have it yet.**
+
+**Started before V7 and V8 were merged,** to save time. The branch starts at the commit with the three plans, and changes no file that V7 had changed by then, or V8's Stage 1. `NOW.md` was left alone. The branch has to be rebased onto `main` when V8 is merged.
+
+**How it works**
+- `space` in `crates/helper/src/windows.rs` asks Windows with `GetDiskFreeSpaceExW`, and takes all of the free space, not only what this user may use. The words are made by `space` in `ui/page/text.js`.
+- **Only drives that can be read are asked.** The others show their reason in the same place, and a network drive that doesn't answer can't hold up the list.
+- **If Windows doesn't know it,** or if the numbers make no sense, nothing stands beside the drive, and it can still be read.
+- **A screen reader** gets the text together with the button. The same now goes for the reason beside a drive that can't be read.
+- The part that keeps Windows from asking for a disk is now a function of its own, because both questions need it.
+
+**A limit of Windows' answer:** if an administrator limits how much each user may store, Windows gives that limit as the size of the drive. If more is free than that, nothing is shown. Otherwise the size shown is the limit. This is rare on a PC at home.
+
+**Measured on C:**
+- **Explorer** has the same size to the byte. Its free space was 184 KB lower, asked a moment later.
+- **The time:** the list with the space took under 1 ms, also the longest of 50 times. No difference to the list alone can be seen.
+
+**The helper program did not change:** `main.rs` and `message.rs` are the same, the program has the same size as before, and the new call is not in it.
+
+**Looked at** in Edge without a window, with made-up drives: one that is full, one without an answer, and one that can't be read. In dark, light and a contrast theme, at 820 and at 360 pixels.
+
+**Not tried:** a card reader without a card, a locked BitLocker drive and a network drive, because this PC has only C:. The window was compiled and its tests ran, but it was not opened.
+
+**Checks:** format, clippy and `cargo deny check` for both workspaces, the WebAssembly build, 175 tests with Rust, the demo build and 25 tests with `node --test`. All pass. CI has not run yet.
 
 ---
 

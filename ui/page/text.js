@@ -23,6 +23,9 @@ export function size(bytes) {
   return `${rounded(value, ["GB", "TB", "PB"].includes(unit) ? 1 : 0)} ${unit}`;
 }
 
+/** How full a drive is: "14.2 GB free of 476.0 GB". */
+export const space = ({ free, total }) => `${size(free)} free of ${size(total)}`;
+
 /** Halves go to the even digit, as in Rust: 2.5 is 2. `toFixed` would make it 3. */
 function rounded(value, digits) {
   const scaled = value * 10 ** digits;

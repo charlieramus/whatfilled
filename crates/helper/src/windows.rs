@@ -24,8 +24,8 @@ use windows_sys::Win32::Security::{
     GetTokenInformation, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER, TokenUser,
 };
 use windows_sys::Win32::Storage::FileSystem::{
-    FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED, GetDriveTypeW, GetVolumeInformationW,
-    PIPE_ACCESS_INBOUND, ReadFile,
+    FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED, GetDiskFreeSpaceExW, GetDriveTypeW,
+    GetVolumeInformationW, PIPE_ACCESS_INBOUND, ReadFile,
 };
 use windows_sys::Win32::System::Com::{
     COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
@@ -108,13 +108,10 @@ fn file_system(letter: char) -> Result<io::Result<String>, HelperError> {
         _ => {}
     }
     let mut name = [0_u16; 32];
-    let mut before = 0;
     // SAFETY: `root` ends with a zero, `name` has the length that is given, and null is allowed for
-    // everything that we don't want to know. The error mode belongs to this thread only. It keeps
-    // Windows from showing a window that asks for a disk.
-    let result = unsafe {
-        SetThreadErrorMode(SEM_FAILCRITICALERRORS, &raw mut before);
-        let result = check(GetVolumeInformationW(
+    // everything that we don't want to know.
+    let result = without_asking(|| unsafe {
+        check(GetVolumeInformationW(
             root.as_ptr(),
             null_mut(),
             0,
@@ -123,13 +120,59 @@ fn file_system(letter: char) -> Result<io::Result<String>, HelperError> {
             null_mut(),
             name.as_mut_ptr(),
             name.len() as u32,
-        ));
-        SetThreadErrorMode(before, null_mut());
-        result
-    };
+        ))
+    });
     let length = name.iter().position(|&unit| unit == 0).unwrap_or(0);
     let name = String::from_utf16_lossy(name.get(..length).unwrap_or_default());
     Ok(result.map(|()| name))
+}
+
+/// Keeps Windows from showing a window that asks for a disk, during this call.
+fn without_asking<T>(call: impl FnOnce() -> T) -> T {
+    let mut before = 0;
+    // SAFETY: `before` is there to be written to. The mode belongs to this thread only.
+    unsafe { SetThreadErrorMode(SEM_FAILCRITICALERRORS, &raw mut before) };
+    let result = call();
+    // SAFETY: null is allowed for a mode that we don't want to know.
+    unsafe { SetThreadErrorMode(before, null_mut()) };
+    result
+}
+
+/// How full a drive is, in bytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Space {
+    /// Never more than `total`.
+    pub free: u64,
+    /// Never 0.
+    pub total: u64,
+}
+
+impl Space {
+    /// `None` if these numbers make no sense together. If an administrator limits how much each user
+    /// may store, Windows gives that limit as the size, and more can be free than that.
+    pub fn new(free: u64, total: u64) -> Option<Space> {
+        (total > 0 && free <= total).then_some(Space { free, total })
+    }
+}
+
+/// Asks Windows how full a drive is. This needs no admin rights.
+///
+/// # Errors
+/// If there is no such drive, if Windows doesn't know, or if its numbers make no sense.
+pub fn space(letter: char) -> io::Result<Space> {
+    let root = wide(format!(r"{letter}:\"));
+    let (mut free, mut total) = (0, 0);
+    // SAFETY: `root` ends with a zero, the numbers are there to be written to, and null is allowed for
+    // what this user may still store. That can be less, but this is about the drive.
+    without_asking(|| unsafe {
+        check(GetDiskFreeSpaceExW(
+            root.as_ptr(),
+            null_mut(),
+            &raw mut total,
+            &raw mut free,
+        ))
+    })?;
+    Space::new(free, total).ok_or_else(|| ErrorKind::InvalidData.into())
 }
 
 /// Opens the folder of this file in Explorer, with the file selected. It never opens the file.
