@@ -102,7 +102,30 @@ change at all. Measure the bytes for each file of a Before, and for C:'s 1.9 mil
 
 ## Stage 2 Report
 
-_Pending._
+**Done. `crates/arrivals` can keep a reading small, as a `Before`, and compare a new reading with it: new, gone, grew and shrank, each in bytes on the disk. No Windows calls and no page.**
+
+**Where:** `crates/arrivals/src/compare.rs`, beside the other answers, because it is one of them and uses their `Sum`. The crate's first lines now name it as a third answer, kept apart from the two.
+
+**A `Before`** (`Before::new(&listing)`)
+- **24 bytes for each file and folder:** its reference (record and sequence number in one number, as on the disk), the reference of the folder its first name is in, and its bytes on the disk. A folder is told apart by a value in place of its bytes, which are always 0. No names and no dates.
+- **Not its size, unlike the plan.** Every answer counts bytes on the disk, as everywhere else, so the size of the contents would only take 8 more bytes for each file. Without it, a `Before` is 24 bytes instead of about 32.
+- It also keeps the numbers of the records that could not be read, so that what is in them later is neither new nor gone.
+- Its memory is reserved exactly, and `memory()` says how much it is, for Stage 3.
+
+**Measured:** a test checks 24 bytes for each file and folder, exactly. **On paper for C:,** 1.9 million records make 45.6 MB, where the whole list takes about 450 MB. While it compares, it needs 1 byte more for each record, and some for each folder that is still there (about 10 MB if C: has 300,000 folders), and 16 bytes for each change.
+
+**The comparison** (`compare(&before, &listing)`)
+- **Matched by record and sequence number only.** A rename or a move is no change. A record that NTFS used again has a new sequence number, so its file is gone and the new one is new, even with the same name and size.
+- **Only the bytes on the disk count.** A file with a new date or new contents but the same size on the disk is not in it. Alternate streams are in the bytes of their file. A file with several names is one entry, so it counts once. Folders are never in it.
+- **What is gone is grouped by its folder in the new reading,** even if that folder was renamed or moved. If the folder is gone too, the nearest one above it that is still there, up to the top folder. Each folder is looked up once, and then remembered.
+- **New, grew and shrank hold every change, largest first,** and the totals. Not only about 100, unlike the plan: the map of Stage 3 needs all of them, as `Arrived::files` holds all files. The lists take the first 100, as the biggest files do.
+- **No answer is added to another.** The type's own text says that what is gone did not make room for what is new.
+
+**Nothing on the disk can make it panic.** It has the same rules as the rest of `crates/arrivals`, which forbid panics in its code. There is no error to give: every pair of readings gives an answer, and a damaged or unrelated pair gives a strange answer. It counts what makes no sense in `unknown`: records that could not be read in either reading, and record numbers too large for a disk. Folders inside each other end after at most as many steps as there are folders, and then go to the top folder.
+
+**Tests:** 15 new ones, in `crates/arrivals/tests/compare.rs`. Most use made-up volumes from `crates/made-up`, built as bytes and read twice by the parser. So `crates/arrivals` gets `whatfilled-made-up` as a dev-dependency, with its row in `DEPENDENCIES.md`. They cover a new file, a gone file, one that grew, one that shrank, a new date alone, a rename, a move, a record used again, a file with two names (new, and gone from the folder of its first name), an alternate stream, a gone folder with files in it (up to the nearest folder that is left, and up to the top folder), every kind at once, and no change at all. Lists made by hand cover what a disk would never give: empty and unrelated readings, folders inside each other, a record twice, a folder that is a file now, a size as large as a number can be, a record number too large, and records that could not be read. Each test also checks that the totals match the lists, and that the lists are largest first.
+
+**Checks:** format, clippy and `cargo deny check` for both workspaces, the WebAssembly build, and 205 tests with Rust. All pass. Nothing on the page changed, so the demo and the browser test were not run again. CI has not run yet.
 
 ---
 
