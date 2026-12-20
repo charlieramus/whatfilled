@@ -7,7 +7,7 @@
 //     cargo install wasm-bindgen-cli --version 0.2.130 --locked
 
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
@@ -26,9 +26,24 @@ run("cargo", "build", "--locked", "--profile", "demo", "--target", target, "-p",
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 run("wasm-bindgen", "--target", "web", "--no-typescript", "--out-dir", out, `target/${target}/demo/whatfilled_demo.wasm`);
-// The page is the same as in the window. Only start.js is the demo's own.
+// The page is the same as in the window. The demo has its own start.js, and says
+// around the page what it is.
 for (const name of readdirSync("page")) copyFileSync(`page/${name}`, `${out}/${name}`);
-copyFileSync("demo/start.js", `${out}/start.js`);
+for (const name of ["start.js", "demo.css", "still-light.webp", "still-dark.webp"]) {
+  copyFileSync(`demo/${name}`, `${out}/${name}`);
+}
+let html = readFileSync("page/index.html", "utf8");
+for (const [before, file, after] of [
+  // Before the script, which its rules are for.
+  ["", "head.html", "<title>"],
+  ["<body>", "top.html", ""],
+  ["</header>", "fallback.html", ""],
+]) {
+  if (html.split(before + after).length !== 2) throw new Error(`index.html needs one ${before}${after}`);
+  const text = readFileSync(`demo/${file}`, "utf8");
+  html = html.replace(before + after, () => `${before}\n${text}${after}`);
+}
+writeFileSync(`${out}/index.html`, html);
 
 for (const name of ["whatfilled_demo_bg.wasm", "whatfilled_demo.js"]) {
   const zipped = gzipSync(readFileSync(`${out}/${name}`)).length;

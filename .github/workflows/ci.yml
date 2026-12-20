@@ -89,6 +89,8 @@ jobs:
       - run: node ui/demo/build.mjs
       - run: node --test ui/demo/tests/demo.test.mjs
       - run: node --test ui/page-tests/page.test.mjs
+      # In Firefox and Chrome, which come with the runner.
+      - run: DRIVERS="$GECKOWEBDRIVER/geckodriver $CHROMEWEBDRIVER/chromedriver" node --test ui/demo/tests/browser.test.mjs
 
   ui-deny:
     runs-on: ubuntu-latest

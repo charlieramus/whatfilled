@@ -1,0 +1,7 @@
+/* Only for the demo. Everything else is in page.css. */
+.about { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1.5rem; margin-bottom: 1.25rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
+.about a { margin-right: 1rem; }
+.about a:last-child { margin-right: 0; }
+a { display: inline-block; padding: 0.15rem 0; color: inherit; text-underline-offset: 3px; }
+#fallback p { margin: 0.5rem 0 1rem; color: var(--soft); }
+#fallback img { display: block; max-width: 100%; height: auto; }

@@ -359,7 +359,40 @@ anything that was not tried.
 
 ## Stage 5 Report
 
-_Pending._
+**Done by Claude, except for publishing. The demo is ready and works in Edge, Chrome and Firefox on this PC. It is not online: GitHub Pages is off, and waits for Charlie's word.**
+
+**1. What it says at the top:** the disk is made up, the real parser reads it in the browser, and nothing leaves the page. Beside it are links to the download and the source. The page's own rules (a Content-Security-Policy) also forbid the browser to load anything from another site or to send anything there.
+
+**2. `.github/workflows/pages.yml`** runs on `main` only. It runs all of CI first, then builds, then publishes. Only the last job may change the published page. All actions are pinned. `upload-pages-artifact` is 5.0.0 and not 5.0.1, which was two days old. The workflow does nothing until the repository variable `PUBLISH_DEMO` is `true`, so that merging this branch does not publish by accident. **The workflow has not run yet**, because that needs `main`.
+
+**3. In another page:** `docs/demo.md` has the line to copy. It uses `sandbox`, so the demo can't touch the page around it. The test takes that line from the document and opens it. The demo also works in a folder with the repo's name, as GitHub Pages serves it.
+
+**4. If it can't run:** the page starts with a sentence and a picture of the demo, for light or dark mode, and the demo takes their place. Tested without the script, and with a WebAssembly part that fails.
+
+**5. Switching it on** needs three things, after the merge and Charlie's word: Pages set to "GitHub Actions", the variable, and the address as the repo's homepage.
+
+**Measured**
+
+| | |
+|---|---|
+| Download | 142 KB compressed, and one picture of 109 or 114 KB |
+| First picture, Edge, from this PC | 0.1 s |
+| The map, Edge, from this PC | 0.1 s |
+| First picture at 1.6 Mbit/s with a delay of 150 ms | 0.5 s |
+| The map at that speed, with files that were not compressed | 3.9 s |
+
+Each is from one run. GitHub compresses the files, so it should be quicker there.
+
+**A new test, `ui/demo/tests/browser.test.mjs`,** opens the demo in Firefox and Chrome: the two answers, the slider, going into a folder, inside another page, and the picture if it can't run. It also checks that nothing was loaded from another site. It passed here in Firefox 162 and Chrome 159, and is now part of CI. Firefox was not installed on this PC for that. Mozilla's signed build was unpacked into a temporary folder and deleted again.
+
+**Not tried:**
+- The published page, in any browser, because there is none yet.
+- A real phone. A phone's size was tried in Edge, at 360 and 320 pixels.
+- Safari. Browsers from before about the middle of 2024 may not show the colours.
+
+**Verify (local):** format, clippy, all tests (138 and 9) and `cargo deny check` pass for both workspaces, and the 12 tests with `node --test` and the 8 steps in the two browsers too.
+
+**The CI result of Stage 4** (`66f6384`): CI and fuzzing were green. The CI result of this commit is added with Stage 6.
 
 ---
 
