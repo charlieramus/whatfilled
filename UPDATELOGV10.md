@@ -353,7 +353,34 @@ Report anything that was skipped and why.
 
 ## Stage 6 Report
 
-_Pending._
+**Done. The documents say what the window does now, and the demo's pictures show "Read again". One thing that Stage 4 broke on the page is fixed: the key of "may have grown" had lost its stripes. `NOW.md` says that V10 is done. Nothing is merged or released: `v0.5.0` is released in V11.**
+
+**1. From a fresh clone** of `updatelog/v10` at `stage5v10`, in a new folder: format, clippy and `cargo deny check` for both workspaces, the WebAssembly build, 185 and 30 tests with Rust, the demo build, 29 tests with `node --test`, and the browser test in Chrome with 12 that pass. All pass.
+
+**Found while making the pictures: the key of "may have grown" was a thin blue line** instead of a striped square, in the window and in the demo, since Stage 4. To hide the key in the comparison view, Stage 4 put it into a `span` of its own, and in there the square had no size. That `span` is now laid out like the key beside it, in `ui/page/page.css`. Looked at in light, dark, with forced colours and at 360 pixels: a square of 16 pixels each time. Stage 4's look at the page missed it.
+
+**2. README.md:** "Read again" as a point of its own, after "may have grown": what it shows, to the byte, and that a file that was only renamed or moved is no change. The memory, from Stage 5: about 1 GB when the drive is read again. Under "Promises": the first reading is kept in memory, small and without names, and both are gone when the window closes. "Won't do" still has saved scans.
+
+**3. LIMITS.md** has six new points for the comparison:
+- It sees two moments only: a file that came and went between them, one that grew and shrank back, and new contents of the same size are not in it.
+- Changes during a reading may be in it or not, with the 11 MB that Stage 5's third reading found.
+- Saving by replacing is gone and new, also with the same name and size.
+- What is gone has no name, so it is shown by its folder.
+- Only the same drive, by its serial number. After formatting, the second reading is a first one.
+- Files and free space don't match exactly, with Stage 5's numbers.
+
+Three old points were no longer quite true, and changed: deleted files show as "gone" between two readings, "Read again" measures growth, and the free space is asked again when the drive is read again. The rest was read against the app and still holds.
+
+**4. PLAN.md** did not change. Its entry for saved scans already says why comparing in memory is something else, as decided on 2026-12-20, and its build order has `v0.5.0` with read again, an installer and winget.
+
+**5. The two pictures** are new, because "Read again" now stands under the answer, where they show the page. They are 46 pixels higher than before, 1200 × 902, so that the dates of the timeline are still in them. They were made from the demo in Chrome without a window, as before. Their descriptions in `README.md` and in the demo's `fallback.html` name the button, and `fallback.html` has the new height.
+
+**6. NOW.md:** V10 is in the table as done. "New for v0.5.0, not released yet" says what read again does, how it keeps nothing, and what Stage 5 found on C:. The window's memory has the second reading.
+- **The second person's test** is still owed. It stays first under "Next", now before `v0.5.0` is released, and "Open" says that V10's Stage 1 changed nothing because of it.
+- **Also open now:** using the comparison by hand on a real drive, the window that kept running after `taskkill` in Stage 5, and the 32 lines of copied text for a period with an end, from Stage 4.
+- **"Next"** has V11 for the installer and the release.
+
+**Verify:** after the fix, again in this folder: the demo build, 29 tests with `node --test`, and the browser test in Chrome with 12 that pass. The demo build has "Read again" and the second disk. CI and fuzzing are green for Stage 5 (`408eb86`). **Skipped:** nothing of this stage. A real screen reader, a phone and Safari were not tried, as in every log before. The merge waits for Charlie.
 
 ---
 

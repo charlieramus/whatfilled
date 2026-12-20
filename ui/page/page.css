@@ -74,7 +74,7 @@ h2 + .quiet { margin-top: 0.4rem; }
 #trail span, #trail button { overflow: hidden; max-width: 16rem; text-overflow: ellipsis; white-space: nowrap; }
 #trail button, #all { min-height: 2rem; padding: 0.1rem 0.3rem; border: 0; text-decoration: underline; text-underline-offset: 3px; }
 .keys { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.875rem; }
-#shown { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+#shown, #old-key { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 /* With one kind lit: as the pressed button that did it, because all of the map is about that now. */
 #shown.only { padding: 0 0.6rem; border-radius: 6px; background: var(--ink); color: var(--ground); font-weight: 600; }
 #shown.only button { background: none; color: inherit; }
