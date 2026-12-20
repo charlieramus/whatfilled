@@ -9,11 +9,14 @@ try {
   await init();
   const demo = new Demo(Date.now());
   fallback.hidden = true;
-  await show(async (question) => {
+  const ask = async (question) => {
     const { ok, error } = JSON.parse(demo.ask(JSON.stringify(question)));
     if (error) throw new Error(error);
     return ok;
-  });
+  };
+  // The same disk a little later, with some changes in it.
+  const readAgain = async () => demo.again(Date.now());
+  await show(ask, undefined, readAgain);
 } catch (error) {
   console.error(error);
   document.getElementById("drive").hidden = true;

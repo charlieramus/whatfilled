@@ -101,3 +101,30 @@ export function gaps({ unreadable, arrived, may_have_grown: grown }) {
   }
   return texts;
 }
+
+/** When the first reading was: "14:02" on the same day as `now`, or "Dec 19 14:02". */
+export function moment(when, now) {
+  const [then, today] = [new Date(when), new Date(now)];
+  const sameDay = then.toDateString() === today.toDateString();
+  const text = date(when, today.getFullYear(), true);
+  return sameDay ? text.split(" ").at(-1) : text;
+}
+
+/** What changed since the first reading, in one line. New and grown are together, because both filled
+ * the drive. What is gone is never subtracted from that. The page says what shrank in its own line. */
+export function changed({ new: added, grew, shrank, gone }, withShrank = true) {
+  const more = added.total.bytes + grew.total.bytes;
+  const parts = [];
+  if (added.total.files + grew.total.files > 0) parts.push(`${size(more)} new or grown`);
+  if (gone.total.files > 0) parts.push(`${size(gone.total.bytes)} gone`);
+  if (withShrank && shrank.total.files > 0) parts.push(`${size(shrank.total.bytes)} less in files that shrank`);
+  return parts.join(", ");
+}
+
+/** How the free space changed: "4.2 GB less than at 14:02". Empty if either is not known. */
+export function spaceSince([before, after], at) {
+  if (!before || !after) return "";
+  const difference = after.free - before.free;
+  if (difference === 0) return `the same as at ${at}`;
+  return `${size(Math.abs(difference))} ${difference < 0 ? "less" : "more"} than at ${at}`;
+}

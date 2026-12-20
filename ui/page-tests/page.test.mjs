@@ -8,7 +8,8 @@ import { test } from "node:test";
 process.env.TZ = "Europe/Berlin";
 
 const { nextBlock } = await import("../page/map.js");
-const { count, date, dates, filesOf, gaps, place, safe, size, space } = await import("../page/text.js");
+const { changed, count, date, dates, filesOf, gaps, moment, place, safe, size, space, spaceSince } =
+  await import("../page/text.js");
 const { bars, biggestOf, dayStarts, daysIn, last, moved, position, words } = await import(
   "../page/time.js"
 );
@@ -220,4 +221,23 @@ test("text from the drive can't become HTML or a script", () => {
     // Nothing from another site, and nothing that the window's rules would stop.
     if (!name.endsWith(".svg")) assert.doesNotMatch(text, /https?:|\sstyle=|\son\w+=/, name);
   }
+});
+
+test("what changed since a first reading, in words", () => {
+  const part = (files, bytes) => ({ total: { files, bytes } });
+  const none = part(0, 0);
+  const all = { new: part(2, 3 * 2 ** 30), grew: part(1, 2 ** 30), shrank: part(1, 2 ** 20), gone: part(5, 2 ** 31) };
+  assert.equal(changed(all), "4.0 GB new or grown, 2.0 GB gone, 1 MB less in files that shrank");
+  // The page says what shrank in a line of its own.
+  assert.equal(changed(all, false), "4.0 GB new or grown, 2.0 GB gone");
+  assert.equal(changed({ new: none, grew: none, shrank: none, gone: part(1, 0) }), "0 bytes gone");
+  assert.equal(changed({ new: none, grew: none, shrank: none, gone: none }), "");
+  assert.equal(moment(NOW - HOUR, NOW), "11:00");
+  assert.equal(moment(NOW - 24 * HOUR, NOW), "Dec 18 12:00");
+  assert.equal(moment(new Date(2025, 11, 31, 23, 59).getTime(), NOW), "Dec 31 2025 23:59");
+  const drive = (free) => ({ free, total: 500 * 2 ** 30 });
+  assert.equal(spaceSince([drive(5 * 2 ** 30), drive(2 ** 30)], "11:00"), "4.0 GB less than at 11:00");
+  assert.equal(spaceSince([drive(2 ** 30), drive(5 * 2 ** 30)], "11:00"), "4.0 GB more than at 11:00");
+  assert.equal(spaceSince([drive(1), drive(1)], "11:00"), "the same as at 11:00");
+  assert.equal(spaceSince([null, drive(1)], "11:00"), "");
 });

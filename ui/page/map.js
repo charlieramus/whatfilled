@@ -45,11 +45,12 @@ export function draw(box, { blocks }) {
   return drawn;
 }
 
-/** Shows what arrived. Changes only classes, heights and texts, so it is quick enough to follow the
- * slider. */
-export function light(drawn, { blocks }, { arrived: all, may_have_grown: grown, of_kind: ofKind }) {
+/** Shows what arrived, or with `words`, what else is lit, such as what is new or grew since a first
+ * reading. Changes only classes, heights and texts, so it is quick enough to follow the slider. */
+export function light(drawn, { blocks }, lit) {
+  const { arrived: all, may_have_grown: grown, of_kind: ofKind, words = "arrived" } = lit;
   // With a kind chosen, only that is lit, and the texts must not sound like all that arrived.
-  const [arrived, what] = ofKind ? [ofKind.arrived, "lit"] : [all, "arrived"];
+  const [arrived, what] = ofKind ? [ofKind.arrived, "lit"] : [all, words];
   const marked = new Set(grown);
   drawn.forEach((block, at) => {
     if (!block) return;

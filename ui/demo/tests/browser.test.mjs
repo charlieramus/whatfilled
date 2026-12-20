@@ -334,6 +334,79 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.equal(await page.run(`return document.activeElement.id`), "as-text");
       });
 
+      await t.test("read again, and what changed", async () => {
+        await page.open(DEMO);
+        await page.wait(READY);
+        const text = (css) => page.run(`return document.querySelector(${JSON.stringify(css)})?.textContent`);
+        const hidden = (id) => page.run(`return document.getElementById("${id}").hidden`);
+        assert.equal(await hidden("modes"), true);
+        assert.equal(await hidden("changes"), true);
+        // What it does, for a screen reader too.
+        const about = await page.run(`const again = document.getElementById("again");
+          return document.getElementById(again.getAttribute("aria-describedby")).textContent`);
+        assert.equal(about, "Compares with this reading. Nothing is saved.");
+
+        await page.click("#again");
+        await page.wait(`document.querySelector("#new li")`);
+        assert.match(await text("#answer"), /^Since \d\d:\d\d: \d+\.\d GB new or grown, \d+\.\d GB gone$/);
+        assert.match(await text("#files"), /^C: has \d+\.\d GB free of 500\.0 GB, \d+\.\d GB less than at \d\d:\d\d\.$/);
+        assert.equal(await text("#also"), "Separately, 1 file shrank by 754 MB in all.");
+        assert.equal(await text("#spoken"), `${await text("#answer")} ${await text("#also")}`);
+        // Never on the page together with the two answers, or with their slider.
+        for (const id of ["lists", "period", "lengths", "old-key"]) assert.equal(await hidden(id), true, id);
+        assert.equal(await hidden("changes"), false);
+        assert.match(await text("#lit"), /^New or grown since \d\d:\d\d$/);
+        const pressed = () => page.run(`return [...document.querySelectorAll("#modes button")]
+          .map((mode) => mode.getAttribute("aria-pressed"))`);
+        assert.deepEqual(await pressed(), ["true", "false"]);
+        assert.match(await page.run("return document.activeElement.textContent"), /^What changed since \d\d:\d\d$/);
+        assert.match(await text("#new-total"), / in 8 files$/);
+        assert.match(await text("#grew-total"), / in 2 files$/);
+        assert.equal(await text("#shrank-total"), "754 MB in 1 file");
+        assert.match(await text("#gone-total"), / in 26 files$/);
+        assert.equal(await text("#new li button"), "C:\\Games\\Tidewick Hollow\\data\\patch-01.pak");
+        assert.equal(await text("#grew li button"), "C:\\VMs\\workshop.vhdx");
+        // What is gone has no place on the map, so its rows can't be clicked.
+        assert.equal(await page.run(`return document.querySelectorAll("#gone button").length`), 0);
+        assert.match(await text("#gone"), /C:\\Users\\alex\\Downloads/);
+        // The map lights what is new or grew, and a row leads to it.
+        assert.match(await text("#blocks"), / GB new or grown/);
+        assert.doesNotMatch(await text("#blocks"), /arrived/);
+        await page.click("#grew li button");
+        await page.wait(`document.getElementById("back")`);
+        assert.match(await text("#arrived-in"), /^It grew by 6\.4 GB since \d\d:\d\d\.$/);
+        await page.click("#back");
+        assert.equal(await page.run("return document.activeElement.textContent"), "C:\\VMs\\workshop.vhdx");
+
+        // The other view is the page as before.
+        await page.click("#modes [value=arrived]");
+        await page.wait(`document.getElementById("answer").textContent.includes("arrived")`);
+        assert.equal(await hidden("changes"), true);
+        assert.equal(await hidden("lists"), false);
+        assert.equal(await text("#lit"), "Arrived");
+        assert.match(await text("#also"), /^Separately, \d+ large files may have grown\.$/);
+        assert.deepEqual(await pressed(), ["false", "true"]);
+        await page.click("#modes [value=changed]");
+        await page.wait(`document.getElementById("answer").textContent.startsWith("Since")`);
+
+        // The copied text has one more line, after the two answers.
+        await page.click("#as-text");
+        await page.wait(`!document.getElementById("copy").disabled`);
+        const copied = await page.run(`return document.getElementById("text").value`);
+        assert.match(copied, /^C: since .+\n\d+\.\d GB free of 500\.0 GB, \d+\.\d GB less than at \d\d:\d\d\n/);
+        assert.match(copied, /\nCHANGED SINCE \d\d:\d\d: \d+\.\d GB new or grown, 1\.8 GB gone, 754 MB less in files that shrank\n$/);
+        await page.escape();
+        await page.wait(`!document.getElementById("box").open`);
+
+        // At once again: nothing changed.
+        await page.click("#again");
+        await page.wait(`document.getElementById("answer").textContent.startsWith("Nothing changed")`);
+        assert.match(await text("#answer"), /^Nothing changed since \d\d:\d\d\.$/);
+        assert.equal(await text("#new-total"), "nothing");
+        assert.equal(await text("#gone-total"), "nothing");
+        assert.equal(await hidden("error"), true);
+      });
+
       await t.test("inside another page", async () => {
         await page.open("/embed");
         await page.frame();

@@ -22,6 +22,8 @@ pub enum State {
     Idle,
     Busy {
         letter: char,
+        /// Whether this reading is to be compared with the last one.
+        again: bool,
         step: &'static str,
         done: u64,
         total: u64,
@@ -39,6 +41,8 @@ struct Shared {
     state: Mutex<State>,
     session: Mutex<Option<Last>>,
     cancelled: AtomicBool,
+    /// Whether the reading that goes on is to be compared with the last one.
+    again: AtomicBool,
     /// Asks Windows for the serial number of a drive.
     serial: fn(char) -> Option<u32>,
 }
@@ -66,6 +70,7 @@ impl Reading {
             state: Mutex::new(State::Idle),
             session: Mutex::new(None),
             cancelled: AtomicBool::new(false),
+            again: AtomicBool::new(false),
             serial,
         }))
     }
@@ -97,9 +102,10 @@ impl Reading {
             if matches!(*state, State::Busy { .. }) {
                 return;
             }
-            *state = busy(letter, "starting", 0, 0);
+            *state = busy_as(letter, next == Next::Again, "starting", 0, 0);
         }
         shared.cancelled.store(false, Ordering::Release);
+        shared.again.store(next == Next::Again, Ordering::Release);
         thread::spawn(move || {
             // Whatever happens, the page must not wait forever.
             let end = End(Arc::clone(&shared));
@@ -163,30 +169,40 @@ impl Shared {
         R: FnOnce(char, Announce, Watch) -> Result<Listing, HelperError>,
     {
         let before = Arc::clone(self);
-        let announce = move || *lock(&before.state) = busy(letter, "prompt", 0, 0);
+        let announce = move || *lock(&before.state) = before.busy(letter, "prompt", 0, 0);
         let during = Arc::clone(self);
         let watch = move |Progress { step, done, total }| {
             let step = match step {
                 Step::Reading => "reading",
                 Step::Receiving => "receiving",
             };
-            *lock(&during.state) = busy(letter, step, done, total);
+            *lock(&during.state) = during.busy(letter, step, done, total);
             if during.cancelled.load(Ordering::Acquire) {
                 ControlFlow::Break(())
             } else {
                 ControlFlow::Continue(())
             }
         };
+        // The first reading is gone with this thread. Whoever reads again must know that.
+        let gone = if earlier.is_some() {
+            " Nothing was kept of the first reading, so the next one is a first reading again."
+        } else {
+            ""
+        };
         let listing = match read(letter, Box::new(announce), Box::new(watch)) {
             Ok(listing) => listing,
-            Err(HelperError::Cancelled) => return State::Idle,
+            Err(HelperError::Cancelled) if earlier.is_none() => return State::Idle,
+            Err(HelperError::Cancelled) => {
+                let why = format!("The second reading was cancelled.{gone}");
+                return State::Failed { why };
+            }
             Err(error) => {
                 return State::Failed {
-                    why: error.explain(letter),
+                    why: format!("{}{gone}", error.explain(letter)),
                 };
             }
         };
-        *lock(&self.state) = busy(letter, "preparing", 0, 0);
+        *lock(&self.state) = self.busy(letter, "preparing", 0, 0);
         // Asked here, so that they belong to the same moment as the list.
         let serial = (self.serial)(letter);
         let space = space(letter);
@@ -203,8 +219,16 @@ impl Shared {
     }
 }
 
-fn busy(letter: char, step: &'static str, done: u64, total: u64) -> State {
+impl Shared {
+    fn busy(&self, letter: char, step: &'static str, done: u64, total: u64) -> State {
+        let again = self.again.load(Ordering::Acquire);
+        busy_as(letter, again, step, done, total)
+    }
+}
+
+fn busy_as(letter: char, again: bool, step: &'static str, done: u64, total: u64) -> State {
     State::Busy {
+        again,
         letter,
         step,
         done,
@@ -244,6 +268,11 @@ mod tests {
     use super::*;
     use std::sync::mpsc;
     use std::time::{Duration, Instant};
+
+    /// For a first reading.
+    fn busy(letter: char, step: &'static str, done: u64, total: u64) -> State {
+        busy_as(letter, false, step, done, total)
+    }
 
     fn empty() -> Listing {
         Listing {
@@ -406,6 +435,23 @@ mod tests {
     const NOTHING_TO_COMPARE: &str = r#"{"error":"There is no first reading to compare with."}"#;
 
     #[test]
+    fn the_page_knows_that_it_reads_again() {
+        let reading = Reading::with_serial(same_drive);
+        reading.start_with('C', Next::First, |_, _, _| Ok(drive(&[])));
+        assert_eq!(wait_until(&reading, is_over), State::Ready);
+        let (next, step) = mpsc::channel::<()>();
+        reading.start_with('C', Next::Again, move |_, announce, _| {
+            announce();
+            step.recv().unwrap();
+            Ok(drive(&[]))
+        });
+        let prompt = busy_as('C', true, "prompt", 0, 0);
+        wait_until(&reading, |state| *state == prompt);
+        next.send(()).unwrap();
+        assert_eq!(wait_until(&reading, is_over), State::Ready);
+    }
+
+    #[test]
     fn read_again_and_compare() {
         let reading = Reading::with_serial(same_drive);
         let answer = read_twice(
@@ -463,7 +509,14 @@ mod tests {
             reading.start_with('C', Next::First, |_, _, _| Ok(drive(&[(40, 10)])));
             assert_eq!(wait_until(&reading, is_over), State::Ready);
             reading.start_with('C', Next::Again, move |_, _, _| Err(end));
-            wait_until(&reading, is_over);
+            // The page says so, also after a cancel, because the first reading is gone too.
+            let State::Failed { why } = wait_until(&reading, is_over) else {
+                panic!("it did not say so");
+            };
+            assert!(
+                why.ends_with("so the next one is a first reading again."),
+                "{why}"
+            );
             assert!(reading.with_session(|_| ()).is_none());
             // The page can't ask to read again now, and the next reading is a first one.
             reading.start_with('C', Next::Again, |_, _, _| Ok(drive(&[(40, 10)])));

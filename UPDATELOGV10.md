@@ -187,7 +187,7 @@ change, or exactly what did and why.
 - **The made-up disk:** about 4,400 records, so a `Before` of about 105 KB.
 - **On paper, for C::** a first reading needed up to about 950 MB of memory for all parts together (`NOW.md`). A second one needs that, plus the `Before` of 46 MB for 1.9 million records: about 5% more. Stage 5 measures it.
 
-**Tests:** 24 new ones. In the window: read again and compare (and a third time), another drive (the `Before` is gone, also after "Back to the start"), a cancelled and a failed second reading (the `Before` is gone), and another serial number behind the same letter, or none. In the bridge: `compare` with every kind, by block of the map, nothing changed, and nothing to compare with. In `crates/helper`: the serial number. In `crates/made-up`: the second disk. In the demo: reading again, with the same answers in the browser and in Rust.
+**Tests:** 9 new ones. In the window: read again and compare (and a third time), another drive (the `Before` is gone, also after "Back to the start"), a cancelled and a failed second reading (the `Before` is gone), and another serial number behind the same letter, or none. In the bridge: `compare` with every kind, by block of the map, nothing changed, and nothing to compare with. In `crates/helper`: the serial number. In `crates/made-up`: the second disk. In the demo: reading again, with the same answers in the browser and in Rust.
 
 **Checks:** format, clippy and `cargo deny check` for both workspaces, the WebAssembly build, 214 tests with Rust, the demo build, and 26 tests with `node --test`. All pass. The page didn't change, so the browser test was not run. The window was compiled and its tests ran, but it was not opened. CI has not run yet.
 
@@ -224,7 +224,37 @@ and without a comparison, and at most 30 lines in the longest report.
 
 ## Stage 4 Report
 
-_Pending._
+**Done. "Read again" is under the answer, in the window and in the demo. After it, the page shows what changed since the first reading, as its own view.**
+
+**The button.** "Read again", with "Compares with this reading. Nothing is saved." beside it, which is also its description for a screen reader. It is there after every reading, also after a second one. In the window it starts the admin prompt and the progress screen, which now says "Reading C: again, to compare". The window's own button in the header was "Read again, or another drive", and is "Back to the start" now, so that there are no two buttons that read again. In the demo, it reads the second made-up disk, and then a third reading finds nothing.
+
+**The decision about the slider and the two answers: two views.** After a second reading, two pressed buttons stand above the answer, as "Folders" and "Files" do: "What changed since 14:02", which is shown first, and "What arrived, by date", which is the page as before. In the first view, the slider, the lengths of the period, the two answers and the key for "may have grown" are not on the page at all. So the comparison is never beside them, and nothing can look as if it could be added to it. Both views share the map and its details.
+
+**What changed**
+- **One large line:** "Since 14:02: 12.7 GB new or grown, 1.8 GB gone". New and grown are together, and gone is never subtracted. A time on another day has its date.
+- **Under it,** the free space now and how it changed: "C: has 89.4 GB free of 500.0 GB, 10.1 GB less than at 14:02." The files and the free space are not compared.
+- **Then what shrank,** in a line of its own, such as "Separately, 1 file shrank by 754 MB in all.", as "may have grown" has its own line beside what arrived.
+- **No change at all:** "Nothing changed since 14:02." If only something shrank: "Since 14:02: nothing new, grown or gone".
+- **Four lists,** New, Grew, Shrank and Gone, largest first, in the same rows as the others: 8 rows and "Show more", up to 100, and a line for the rest. Grew and Shrank say how large the file is now. Gone is by folder, with how many files, and its rows are text, not buttons, with a line that says why. The other rows lead to the map, with "Back to the list", as in V7. Files in records that could not be read get a line, if there are any.
+- **The map** lights what is new or grew with the same orange fill as what arrived, and says "new or grown" where it says "arrived". The key says "New or grown since 14:02". The details say "It is new since 14:02.", "It grew by 6.4 GB since 14:02." for a file, and how much is new or grown for a folder.
+- **A screen reader** hears the large line and what shrank after a second reading, and after a change of view. The focus is on the pressed view then.
+
+**A failed second reading** keeps nothing, and the window says so after its reason: "Nothing was kept of the first reading, so the next one is a first reading again." A cancelled second reading says that too, and no longer goes back to the start without a word, because the first reading is gone as well.
+
+**"Copy as text"**
+- **One line after the two answers,** such as "CHANGED SINCE 14:02: 12.7 GB new or grown, 1.8 GB gone, 754 MB less in files that shrank", or "CHANGED SINCE 14:02: nothing". The free space line gets how it changed: "89.4 GB free of 500.0 GB, 10.1 GB less than at 14:02". Nothing else changes, so `crates/cli/tests/report.txt` still keeps both sides the same, and the command did not change.
+- **Why only one line:** the longest text for a period until now had 29 lines, and the stage allows 30. With the comparison, it has exactly 30, and a test checks both.
+- **Not fixed: a period with an end.** On the page, such a text has 2 more lines than the command's, about the last change of a file. Its longest had 31 lines before this stage, and has 32 with a comparison. The command has no such periods, so its 29 lines are still true.
+
+**`docs/design.md`** has the two views, what the orange means in each, and that gone is listed by folder and can't be clicked.
+
+**Looked at** in Chrome without a window, on the demo: after a second reading, after a third with no change, and the first page with the new button. In light, dark, a contrast theme of Windows and with more contrast, at 1100 and at 360 pixels. At 360 the views and the button wrap, and long paths go on in the next line.
+
+**Tests:** 9 new ones. In the browser: reading again in the demo, with every kind of change, both views, the rows and the way back, the names and the description that a screen reader gets, the copied text, and a third reading with no change. For the copied text: with and without a comparison, nothing changed, a date on another day, and at most 30 lines in the longest text. For the words: what changed, the time of the first reading, and the free space. In the window: that the progress screen knows it reads again, and what a failed or cancelled second reading says.
+
+**Not tested in a browser: a failed second reading.** The demo's disk can't fail, so this is only tested in the window's own tests. The window was compiled and its tests ran, but it was not opened: that is Stage 5.
+
+**Checks:** format, clippy and `cargo deny check` for both workspaces, the WebAssembly build, 215 tests with Rust, the demo build, 29 tests with `node --test` for the demo and the page, and the browser test in Chrome, with 12 that pass. All pass. CI has not run yet.
 
 ---
 
