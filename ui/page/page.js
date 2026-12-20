@@ -2,6 +2,7 @@
 // answer. Where it comes from is up to start.js: the window or the demo.
 
 import { draw, light, nextBlock } from "./map.js";
+import { report } from "./report.js";
 import { count, date, dates, gaps, group, number, path, place, safe, size } from "./text.js";
 import { bars, biggestOf, dayStarts, daysIn, last, moved, position, words } from "./time.js";
 
@@ -36,6 +37,8 @@ export async function show(ask, reveal) {
   let biggest = null;
   /** After a click on the biggest day: the period from before, and its biggest day. */
   let before = null;
+  /** The last answer with the two lists, and the period that it is for. */
+  let answered = null;
   /** What the map shows: the folders from the drive down to this one. */
   let trail = [{ item: "drive", name: `${letter}:` }];
   let map = null;
@@ -382,6 +385,8 @@ export async function show(ask, reveal) {
     if (asked !== period) return;
     biggest = found;
     showBiggest();
+    answered = { lists, period: asked };
+    fillBox();
     const { arrived, may_have_grown: grown } = lists;
     const { one, range } = dates(asked.from, now);
 
@@ -424,6 +429,43 @@ export async function show(ask, reveal) {
     // Not what is on the page, because the map can still be on its way to this period.
     $("spoken").textContent = `${headline(arrived.total, asked)}. ${$("also").textContent}`;
   }
+
+  // The answer as text
+
+  /** Once there is an answer for the period. Until then, the box is open and empty. */
+  function fillBox() {
+    if (!$("box").open || answered?.period !== period) return;
+    $("text").value = report(answered.lists, letter, period, now);
+    $("text").setSelectionRange(0, 0);
+    $("text").scrollTop = 0;
+    $("text").readOnly = false;
+    $("copy").disabled = false;
+  }
+
+  $("as-text").addEventListener("click", () => {
+    $("box").showModal();
+    fillBox();
+  });
+  $("copy").addEventListener("click", async () => {
+    $("copied").textContent = "";
+    try {
+      await navigator.clipboard.writeText($("text").value);
+      $("copied").textContent = "Copied.";
+    } catch {
+      // Such as in another page that doesn't allow it.
+      $("text").focus();
+      $("text").select();
+      $("copied").textContent = "The browser did not allow this. The text is selected, so press Ctrl+C.";
+    }
+  });
+  $("text").addEventListener("input", () => ($("copied").textContent = ""));
+  $("close").addEventListener("click", () => $("box").close());
+  // Also after Escape. The text is forgotten.
+  $("box").addEventListener("close", () => {
+    $("text").value = $("copied").textContent = "";
+    $("text").readOnly = $("copy").disabled = true;
+    $("as-text").focus();
+  });
 
   // Everything else
 

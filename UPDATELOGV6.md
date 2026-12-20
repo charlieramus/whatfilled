@@ -58,7 +58,40 @@ tests: the shared file on both sides, a period with an end, nothing arrived, and
 
 ## Stage 1 Report
 
-_Pending._
+**Done. `report` in `ui/page/report.js` makes the same text as the command. There is no button yet, and nothing uses it.**
+
+**Started before V5 was merged,** at the same time as V5's Stage 1, to save time. So this stage changes no file that V5 changes: the tests are in `ui/page-tests/report.test.mjs` and not in `page.test.mjs`, and CI runs both. V5 was merged before the commit, so the branch starts at `main` with V5 in it.
+
+**The shared file** is `crates/cli/tests/report.txt`. It has three parts, and each step between them is tested:
+
+| From | To | Tested in |
+|---|---|---|
+| the files on a drive | the text | `crates/cli/src/report.rs` |
+| the files on a drive | the answer to `lists` | `ui/bridge/tests/ask.rs` |
+| the answer to `lists` | the text | `ui/page-tests/report.test.mjs` |
+
+The middle one was not in the plan. Without it, the answer in the file could become different from what the page really gets. The file has 11 places, 7 large files, labels in both lists, and all three lines of NOT COMPLETE. In `report.rs` only a test is new, so the text of the command is the same as before.
+
+**A period with an end,** which the command doesn't have:
+
+```
+D: from Dec 3 00:00 until Dec 10 00:00
+...
+MAY HAVE GROWN: 1 large file, there before and changed in this period
+      1.0 GB  Dec 9  D:\b
+These are full sizes and last changes. How much a file grew can't be measured.
+Windows keeps only the last change of a file. Files that changed again after this period
+are missing here.
+```
+
+- It says "until Dec 10 00:00" and not "to Dec 9", because the command's first line has the time too, and V5 can choose a part of a day.
+- The last sentence is the one on the page, which a test checks. It is also there if no large files are left, because that is when it matters most.
+
+**The page's answer is longer than the text:** up to 100 places and files, and a number for the rest. Both are added up, so "in 1,492 other places" is right for a full drive too.
+
+**Names:** line breaks, control characters and marks that turn the text are replaced, and a hostile name adds no line. HTML stays as it is, because this is text for a box and a clipboard. Stage 2 must put it in as a value, never as HTML.
+
+**Verify:** format, clippy and `cargo deny check` pass for both workspaces, and the WebAssembly build and the demo build too. All tests pass: 157 and 15 with Rust, and 24 with `node --test`. New are 2 with Rust and 7 with Node. They ran on the state with V5 in it. Not run here: the browser test, which runs on CI. This stage changes nothing that can be seen on the page. The checks that `/verify` lists ran directly, because it does not finish on this computer (see the reports of V4 and V5).
 
 ---
 
@@ -87,7 +120,29 @@ box to the browser test, which runs on CI. Report what WebView2 did.
 
 ## Stage 2 Report
 
-_Pending._
+**Done. "Copy as text" below the two lists opens a box with the whole text. It can be read and changed there, and "Copy" copies what is in it. WebView2 asks nothing, and no new right for the page was needed.**
+
+**How it works**
+- **The sentence above the text:** "Folder and file names can say private things, so read the text first and take out what nobody else should see."
+- **The period** is the one that is chosen when the box opens. If its lists are not there yet, the box opens empty, "Copy" can't be pressed, and the text comes with the lists. While the box is open, the page behind it can't be used, so the period stays the same. No question is asked for the text.
+- **After copying** it says "Copied.", also to a screen reader. A change in the text takes that away again, because it would not be true any more.
+- **If the browser refuses,** the text is selected, and it says: "The browser did not allow this. The text is selected, so press Ctrl+C."
+- **Closing,** with the button or Escape, empties the box, and the focus goes back to "Copy as text".
+- **Long paths go on in the next line** and are not cut off, so that everything can be read before it is sent. This changes only how it looks, not what is copied.
+- **Spelling check and writing suggestions are off in the box.** Some browsers send text to a server for them, and this text has names from the drive in it.
+
+**What WebView2 did** (159.0.4402.55). The real window was started without reading a drive, and the page got the answers of the made-up disk from outside, so no admin prompt was needed:
+- The permission to write to the clipboard is "granted" from the start, without a question. The page counts as secure, and the content security policy is not in the way.
+- A click on "Copy" passed the permission check. The test then stopped the copy on purpose, so that it did not replace what was on Charlie's clipboard. Windows' counter for the clipboard was the same before and after.
+- **So one step is not proven yet:** that the text really arrives on the clipboard. Stage 3 does that, when Charlie pastes it into Notepad.
+
+**The demo inside another page,** with the frame from `docs/demo.md`, in Edge: the frame has no right to copy, so the text gets selected and the box says to press Ctrl+C, as planned.
+
+**Looked at** in Edge without a window, with real key and mouse events: light, dark, a contrast theme, and 360 pixels. All 46 checks pass, with opening by Enter, Tab to "Copy", changes, Escape, a period whose lists are not there yet, closing before they are, and the biggest day of V5. At 360 pixels the box was 30 pixels too high at first. Now the text gets smaller instead. No errors of the page, and nothing is wider than it.
+
+`docs/design.md` has the place of the button and a rule for the box.
+
+**Verify:** format, clippy and `cargo deny check` pass for both workspaces, and the WebAssembly build and the demo build too. All tests pass: 157 and 15 with Rust, and 24 with `node --test`. CI and fuzzing are green for Stage 1 (`02a5d6c`). **Not run here:** the new steps in `browser.test.mjs`, which run on CI in Firefox and Chrome: copying a changed text, a refusal, Escape, and the box inside another page. A real screen reader and a phone were not tried.
 
 ---
 
@@ -114,7 +169,48 @@ Verify: the full check set. Report the numbers, and what Charlie said.
 
 ## Stage 3 Report
 
-_Pending._
+**Done. Charlie accepted two admin prompts and tried all three features on C: (393.8 GB in 1.5 million files). The labels are right, Charlie can explain the biggest day, and would send the copied text to somebody. One thing was found that nobody had looked at: what a crash of WebView2 can leave behind (see 6).** No program code was changed.
+
+**2. Labels**
+
+| Period | First 8 places | All places | First 5 large files | All large files |
+|---|---|---|---|---|
+| 7 days | 0 | 1 of 26 | 3 | 3 of 17 |
+| 30 days | 0 | 1 of 25 | 3 | 3 of 15 |
+| 90 days | 1 | 2 of 23 | 2 | 2 of 17 |
+
+Charlie says that each one is right. They help with the large files, and say little about what arrived: most of that is in places that no maker describes.
+
+**3. The biggest day:** Dec 19 with 25.4 GB, for 7, 30 and 90 days. The lists were asked for every single day of the three periods, and they give the same day and the same size. The line in the window was compared for 7 and 30 days, also after a click on it. There is no button for 90 days, so there only the lists were asked. Charlie can explain the day.
+
+**4. Copy as text,** against the command for the same period, since a midnight: 26 lines each, and 25 of them are the same. The other one has the total, 66.5 GB in 271,199 files in the window and in 271,201 in the command, which read the drive a minute later. Charlie copied the text and pasted it into Notepad, and all of it was there. That was the step that Stage 2 could not prove.
+
+**5. Measured,** beside Stage 6 of V3
+
+| | V3 | Now |
+|---|---|---|
+| From the click to the answer, with the prompt | 23 and 25 s | 40 s |
+| Most memory, everything together | 893 MB private, 1,064 MB working sets | 886 MB private, 1,071 MB working sets |
+| Most of each | helper 406, window 525, WebView2 276 MB | helper 419, window 544, WebView2 238 MB |
+| The window stopped responding | never, in 302 samples | never, in 418 samples |
+| Slider to the next picture, 60 steps | median 17 ms, worst 20 ms | median 17 ms, worst 53 ms |
+| Going into a folder, 6 folders | median 39 ms, worst 47 ms | median 54 ms, worst 80 ms |
+| The two lists | 52 ms for a day, 386 ms for 8 years | 54 ms for a day, 515 ms for 8 years |
+
+- **Reading took longer,** 35 of the 40 seconds, and the command needed 48 s right after it. This log and the two before it changed nothing in the parser or the helper's reading, so it is probably the drive or what else the PC was doing. That was measured once and not looked into. It is inside what `README.md` says, half a minute to a minute and a half.
+- The rest is a little slower too, and still feels immediate.
+
+**6. "It keeps nothing"**
+- **While the window is open,** its temporary folder has about 125 files. They were searched for 51 paths and names that the page shows, as text, inside JSON and as a web address, in UTF-8 and UTF-16. None was there, before and after Charlie's trial. 11 files can't be read while the window is open.
+- **After it was ended by force,** all 139 files could be read, and no name was in them. The folder stays until the next window starts, which removed it.
+- **After closing,** the folder is gone. A watch on `AppData` and `ProgramData`, without reading a drive, saw no file of the window's anywhere else.
+- The search was tested: it finds a name that was put there on purpose, and the title of the page. It can't see into compressed data.
+- **If WebView2's own part crashes,** it writes a piece of its memory into that folder, about 6 MB. This was tried on the made-up disk only, because the real one could have been sent away: none of its 12 names was in there, but the title of the page was, so names are possible. Closing the window removes it.
+- **Windows can send such a piece to Microsoft,** if its settings for diagnostic data allow that. [Microsoft's page](https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.core.corewebview2environmentoptions.iscustomcrashreportingenabled) says that it goes by the consent of the user, and that a setting of WebView2, `IsCustomCrashReportingEnabled`, stops it. Tauri has no way to set that, and two switches of Chromium (`--disable-breakpad`, `--disable-crash-reporter`) did not stop the file from being written. Whether something was sent in the tests was not checked.
+- **So what is true:** nothing is kept after the window closes. It is not true that nothing can ever leave the PC after a crash. `LIMITS.md` says so now, and Stage 4 has to word the promise in `README.md` to fit.
+- Not tried: a crash of `whatfilled-window.exe` itself, where Windows can make a report of its own. Windows' list of started programs and the page file are outside of what a normal user can check.
+
+**Verify:** format, clippy and `cargo deny check` pass for both workspaces, and the WebAssembly build and the demo build too. All tests pass: 157 and 15 with Rust, and those of the demo and the page with `node --test`. CI and fuzzing are green for Stage 2 (`df77ee7`). Only `LIMITS.md` and this log changed.
 
 ---
 
@@ -146,7 +242,33 @@ Verify: the full check set; CI green; the published zip passes the checksum and
 
 ## Stage 4 Report
 
-_Pending._
+**Done, except for items 7 to 9, which wait for Charlie's word. Nothing is merged, tagged or published. The trial `v0.3.0-rc.1` is a draft that only Charlie can see.**
+
+**1. The full check set from a fresh clone** of the trial commit (`9454a6f`): format, clippy and `cargo deny check` pass for both workspaces, and the WebAssembly build and the demo build too. All tests pass: 157 and 15 with Rust, and 24 with `node --test`. After that clone, only this report changed.
+
+**2. Version 0.3.0** in both workspaces, and in all three lock files. In those, only our own 16 entries changed.
+
+**3. The documents**
+- **`README.md`:** the three features, the name of the zip, and "Saved scans" under "Won't do". The example of the command had a label since V4.
+- **Promises:** "Nothing is kept. There are no saved scans and no history. What was read is gone when the program closes." **"What was read stays on your PC" is gone,** because Stage 3 found that it is not true after a crash of WebView2. Now it says "Our code sends nothing", and the crash is listed with the other two things about WebView2.
+- **`LIMITS.md`:** Windows' clipboard history. The crash came in with Stage 3.
+- **`PLAN.md`:** one line in the table of promises, about keeping nothing and how that was checked.
+
+**4. The two pictures** show the line with the biggest day. That line moved everything down, so the old size cut a line of text in half. They are 856 pixels high now and not 880. Their descriptions say 120.0 GB, as the pictures do. The made-up disk goes by the current time, so this number is another one whenever they are made again.
+
+**5. `NOW.md`** has V4 to V6 as done, and what is open.
+
+**6. The trial of the release**
+- All of CI ran first and is green, with the browser test in Firefox and Chrome. Fuzzing is green too.
+- **Start test** on GitHub's Windows: the window read that PC's C: and had the answer after 32 s. Without WebView2, the message came at once.
+- **Downloaded again:** the checksum is right, `gh attestation verify` passes and names the trial commit, and Defender finds nothing. The zip has 131 files and 3.2 MB, as before. The window from it starts and closes here.
+- **WebView2 was not updated** since Stage 2 (159.0.4402.55). Its connections were measured with two times 8 windows that nobody clicked in, for 10 minutes each, the second time with the program of the trial: none made a connection. This looks at the open TCP connections about once a second, so a very short one could be missed. No window in this test had read a drive.
+
+**7. The release, 8. the second person, 9. winget: not done.** Items 7 and 9 need Charlie's word, and item 8 needs a person with time. `scripts/winget` still has v0.2.0, because it needs the checksum of the published zip.
+
+**Verify:** see items 1 and 6. **Skipped:** the published zip and the public demo can't be checked before they are published. `/verify` passes its build and lint checks, and then runs into its time limit, because `browser.test.mjs` never ends on this computer without `DRIVERS` (see the reports of V4). CI ran that test. A real screen reader, a phone and Safari were not tried. The temporary branch for the trial is deleted.
+
+**CI of Stage 3** (`3605019`): CI and fuzzing are green. The CI result of this commit is not in here, but the trial commit has the same code.
 
 ---
 

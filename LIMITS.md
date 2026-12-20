@@ -34,6 +34,14 @@ The known ways WhatFilled's answer can be wrong.
   profile of the Windows account. We switch that off, and then found no connections in our tests. The
   switches are mostly undocumented, so an update of WebView2 can bring them back. The command
   `whatfilled.exe` doesn't use WebView2.
+- **A crash can leave something behind.** WebView2 needs a folder for temporary files, which is removed when
+  the window closes. If the window is ended by force, the folder stays until the next window starts. We
+  searched it for names from the drive and found none. But if WebView2's own part crashes, it saves a piece
+  of its memory there, which could have names in it. Depending on your Windows settings for diagnostic data,
+  that can also be sent to Microsoft.
+- **Windows can keep what you copy.** If the clipboard history of Windows is on, the text from "Copy as
+  text" stays in it, and Windows can also sync it to your other devices. That is a setting of Windows,
+  under System and then Clipboard, and WhatFilled doesn't change it.
 - **Wrong clocks.** Files with a date in the future are counted in no period. The answer says how many
   there are.
 - **Labels go by the place only.** For about 30 well-known places, the answer says what they are, such as

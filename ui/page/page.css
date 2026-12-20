@@ -141,6 +141,7 @@ button:disabled { color: var(--soft); border-style: dashed; cursor: default; }
 #lists li p { overflow-wrap: anywhere; }
 #lists small { color: var(--soft); font-size: 0.8125rem; line-height: 1.5rem; white-space: nowrap; }
 #lists button { margin-bottom: 0.5rem; }
+#as-text { margin-top: 1.5rem; }
 #gaps { margin-top: 2rem; padding: 1rem; border: 1px solid var(--control); }
 #size { margin-top: 2rem; }
 
@@ -148,6 +149,15 @@ button:disabled { color: var(--soft); border-style: dashed; cursor: default; }
   #lists li { grid-template-columns: 5.25rem 1fr; }
   #lists small { grid-column: 2; }
 }
+
+/* The answer as text */
+#box { width: min(50rem, 100% - 2rem); max-height: calc(100% - 2rem); padding: 1.25rem; border: 1px solid var(--control); border-radius: 6px; background: var(--ground); color: var(--ink); }
+#box[open] { display: flex; flex-direction: column; }
+#box::backdrop { background: rgb(0 0 0 / 0.5); }
+/* Long paths go on in the next line, so that nothing has to be looked for before it is sent. */
+#text { flex: 0 1 34rem; min-height: 8rem; margin: 0.75rem 0; padding: 0.6rem; border: 1px solid var(--control); border-radius: 6px; background: var(--ground); color: var(--ink); font: 0.8125rem/1.5 "Cascadia Mono", Consolas, ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; resize: none; }
+#box .actions { align-items: center; }
+#copied { flex: 1 1 12rem; margin-left: 0.4rem; }
 
 /* Windows replaces all colours here, and takes away backgrounds. */
 @media (forced-colors: active) {

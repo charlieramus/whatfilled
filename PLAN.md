@@ -49,6 +49,7 @@ The command line comes first: `whatfilled C: --since 7d`.
 | Promise | Check |
 |---|---|
 | Read-only | The helper opens the drive for reading only, and is short enough to read in one sitting. WebView2 needs a temporary folder, which the window removes when it closes |
+| Keeps nothing | No scan and no history is written. The temporary folder of the window was searched for names from a real drive, also after it was ended by force, and had none. The exceptions are in `LIMITS.md`: a crash of WebView2, and Windows' own clipboard history |
 | Offline | No network code of ours. Tauri's WebView2 makes its own connections to Microsoft. The window switches them off, but mostly with undocumented switches, so it is never called "offline" |
 | Small | Every dependency that we chose has a written reason. The parser has none. The window brings 123 crates with it. The program that runs as admin uses only two, for calling Windows |
 | Correct | Graded against answers from Windows, and repeatable with one command |

@@ -2,7 +2,7 @@
 
 Where WhatFilled stands. Read this first, then `PLAN.md`.
 
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-20
 
 ## Build state
 | Log | What | State |
@@ -10,18 +10,21 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | `UPDATELOGV1.md` | v1 1/3: the NTFS parser | Done, all 7 stages |
 | `UPDATELOGV2.md` | v1 2/3: command line, admin helper, "arrived" and "may have grown", first release | Done, all 7 stages |
 | `UPDATELOGV3.md` | v1 3/3: window, live demo, launch | Done, all 8 stages. **v1 is complete and published** |
-| `UPDATELOGV4.md` | v0.3.0 1/3: say what things are | Done, all 3 stages. Not released yet |
-| `UPDATELOGV5.md` | v0.3.0 2/3: the biggest day | Done, both stages. Not released yet |
-| `UPDATELOGV6.md` | v0.3.0 3/3: copy the answer as text, and the release | Planned, 4 stages |
+| `UPDATELOGV4.md` | v0.3.0 1/3: say what things are | Done, all 3 stages |
+| `UPDATELOGV5.md` | v0.3.0 2/3: the biggest day | Done, both stages |
+| `UPDATELOGV6.md` | v0.3.0 3/3: copy the answer as text, and the release | Done, all 4 stages. **v0.3.0 is ready, but not merged and not published** |
 
 ## Working
-**The window.** `whatfilled-window.exe` reads a drive and shows a map and a timeline. Dragging over the timeline lights up what arrived, a click goes into a folder, and a file can be shown in Explorer. Charlie tried it on C: and it told them what filled the drive. It is usable after about half a second, and needs up to about 900 MB of memory while it reads, all parts together.
+**The window.** `whatfilled-window.exe` reads a drive and shows a map and a timeline. Dragging over the timeline lights up what arrived, a click goes into a folder, and a file can be shown in Explorer. Charlie tried it on C: and it told them what filled the drive. It is usable after about half a second, and needs up to about 900 MB of memory while it reads, all parts together. Reading C: took 40 s the last time, and 23 to 25 s before that, with the same parser.
 
 **The demo** is the same page and the same parser in the browser, on a made-up disk. It is online at https://charlieramus.github.io/whatfilled/ since 2026-12-19, and every push to `main` that passes CI updates it. `docs/demo.md` says how to build it and how to put it into another page.
 
-**Labels, not released yet.** The command, the lists and the details say what a well-known place is, such as "Windows hibernation file", beside its path. The list is `crates/arrivals/src/labels.rs`: 29 places, each with a page by its maker as the source. It goes by the place only, and never gives advice. It was tried on the made-up disk only. The check on Charlie's C: is in V6.
+**New in v0.3.0.** Charlie tried all three on C: on 2026-12-20, and they do what they should.
+- **Labels.** The command, the lists and the details say what a well-known place is, such as "Windows hibernation file", beside its path. The list is `crates/arrivals/src/labels.rs`: 29 places, each with a page by its maker as the source. It goes by the place only, and never gives advice. On C:, 3 of the first 5 large files have one, but hardly any of the places where something arrived.
+- **The biggest day.** Under the large answer, the window and the demo say on which day of the chosen period the most arrived. A click chooses that day, and the same line leads back. It is about what arrived only, and the command doesn't have it.
+- **Copy as text.** A box shows the answer as the command writes it. It can be changed there and then copied. `crates/cli/tests/report.txt` keeps both the same.
 
-**The biggest day, not released yet.** Under the large answer, the window and the demo say on which day of the chosen period the most arrived, such as "The biggest day was Dec 15: 59.7 GB." A click chooses that day, and the same line leads back. It is about what arrived only, and the command doesn't have it. It was tried on the made-up disk only. The check on Charlie's C: is in V6. Charlie has not yet looked at the decision that the line is about the chosen period, and not the whole timeline.
+**It keeps nothing.** The window's temporary folder was searched for names from C:, while it was open and after it was ended by force, and had none. The exception is a crash of WebView2 itself: it saves a piece of its memory, which Windows can send to Microsoft if its settings allow that. Tauri has no way to switch this off. `LIMITS.md` and `README.md` say so.
 
 **The command.** `whatfilled C: --since 7d` shows what arrived and what may have grown, on the first run. Charlie tried it on C: and found the answer useful. It takes about half a minute after the admin prompt, and up to about 785 MB of memory for both programs together.
 
@@ -69,8 +72,8 @@ Could be better:
 - Not signed, so Windows warns about it. Applying to SignPath Foundation is planned after the release.
 
 ## Next
-1. `v0.3.0`: V4 is merged, and V5 is done, on `updatelog/v5`. Merge it, and then V6, on its own branch. Each merge also updates the public demo, so the demo is ahead of the published release until V6 is done. Charlie chose these three features on 2026-12-19, because they make the answer that is already there easier to understand.
-2. The test with a second person. It can be over a call with a shared screen, and before `v0.3.0` if somebody has time.
-3. The winget request, on Charlie's word and with `v0.3.0`. Only Charlie can accept Microsoft's contributor agreement.
+1. `v0.3.0`, on Charlie's word: merge `updatelog/v6`, tag, publish the draft, and check the published zip and the public demo. The merge updates the demo, so it belongs close to publishing.
+2. The test with a second person. It can be over a call with a shared screen. What stops them is fixed in `v0.3.1`.
+3. The winget request, on Charlie's word and with `v0.3.0`. `scripts/winget` still has v0.2.0 and gets the new version and checksum after publishing. Only Charlie can accept Microsoft's contributor agreement.
 
 After that: no new features until people have used it. Apply to SignPath Foundation, after asking them about Microsoft's `WebView2LoaderStatic.lib` in the window, and fix what the first users report. The USN journal and the backup checker stay deferred (see `PLAN.md`).
