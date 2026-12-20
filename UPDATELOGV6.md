@@ -169,7 +169,48 @@ Verify: the full check set. Report the numbers, and what Charlie said.
 
 ## Stage 3 Report
 
-_Pending._
+**Done. Charlie accepted two admin prompts and tried all three features on C: (393.8 GB in 1.5 million files). The labels are right, Charlie can explain the biggest day, and would send the copied text to somebody. One thing was found that nobody had looked at: what a crash of WebView2 can leave behind (see 6).** No program code was changed.
+
+**2. Labels**
+
+| Period | First 8 places | All places | First 5 large files | All large files |
+|---|---|---|---|---|
+| 7 days | 0 | 1 of 26 | 3 | 3 of 17 |
+| 30 days | 0 | 1 of 25 | 3 | 3 of 15 |
+| 90 days | 1 | 2 of 23 | 2 | 2 of 17 |
+
+Charlie says that each one is right. They help with the large files, and say little about what arrived: most of that is in places that no maker describes.
+
+**3. The biggest day:** Dec 19 with 25.4 GB, for 7, 30 and 90 days. The lists were asked for every single day of the three periods, and they give the same day and the same size. The line in the window was compared for 7 and 30 days, also after a click on it. There is no button for 90 days, so there only the lists were asked. Charlie can explain the day.
+
+**4. Copy as text,** against the command for the same period, since a midnight: 26 lines each, and 25 of them are the same. The other one has the total, 66.5 GB in 271,199 files in the window and in 271,201 in the command, which read the drive a minute later. Charlie copied the text and pasted it into Notepad, and all of it was there. That was the step that Stage 2 could not prove.
+
+**5. Measured,** beside Stage 6 of V3
+
+| | V3 | Now |
+|---|---|---|
+| From the click to the answer, with the prompt | 23 and 25 s | 40 s |
+| Most memory, everything together | 893 MB private, 1,064 MB working sets | 886 MB private, 1,071 MB working sets |
+| Most of each | helper 406, window 525, WebView2 276 MB | helper 419, window 544, WebView2 238 MB |
+| The window stopped responding | never, in 302 samples | never, in 418 samples |
+| Slider to the next picture, 60 steps | median 17 ms, worst 20 ms | median 17 ms, worst 53 ms |
+| Going into a folder, 6 folders | median 39 ms, worst 47 ms | median 54 ms, worst 80 ms |
+| The two lists | 52 ms for a day, 386 ms for 8 years | 54 ms for a day, 515 ms for 8 years |
+
+- **Reading took longer,** 35 of the 40 seconds, and the command needed 48 s right after it. This log and the two before it changed nothing in the parser or the helper's reading, so it is probably the drive or what else the PC was doing. That was measured once and not looked into. It is inside what `README.md` says, half a minute to a minute and a half.
+- The rest is a little slower too, and still feels immediate.
+
+**6. "It keeps nothing"**
+- **While the window is open,** its temporary folder has about 125 files. They were searched for 51 paths and names that the page shows, as text, inside JSON and as a web address, in UTF-8 and UTF-16. None was there, before and after Charlie's trial. 11 files can't be read while the window is open.
+- **After it was ended by force,** all 139 files could be read, and no name was in them. The folder stays until the next window starts, which removed it.
+- **After closing,** the folder is gone. A watch on `AppData` and `ProgramData`, without reading a drive, saw no file of the window's anywhere else.
+- The search was tested: it finds a name that was put there on purpose, and the title of the page. It can't see into compressed data.
+- **If WebView2's own part crashes,** it writes a piece of its memory into that folder, about 6 MB. This was tried on the made-up disk only, because the real one could have been sent away: none of its 12 names was in there, but the title of the page was, so names are possible. Closing the window removes it.
+- **Windows can send such a piece to Microsoft,** if its settings for diagnostic data allow that. [Microsoft's page](https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.core.corewebview2environmentoptions.iscustomcrashreportingenabled) says that it goes by the consent of the user, and that a setting of WebView2, `IsCustomCrashReportingEnabled`, stops it. Tauri has no way to set that, and two switches of Chromium (`--disable-breakpad`, `--disable-crash-reporter`) did not stop the file from being written. Whether something was sent in the tests was not checked.
+- **So what is true:** nothing is kept after the window closes. It is not true that nothing can ever leave the PC after a crash. `LIMITS.md` says so now, and Stage 4 has to word the promise in `README.md` to fit.
+- Not tried: a crash of `whatfilled-window.exe` itself, where Windows can make a report of its own. Windows' list of started programs and the page file are outside of what a normal user can check.
+
+**Verify:** format, clippy and `cargo deny check` pass for both workspaces, and the WebAssembly build and the demo build too. All tests pass: 157 and 15 with Rust, and those of the demo and the page with `node --test`. CI and fuzzing are green for Stage 2 (`df77ee7`). Only `LIMITS.md` and this log changed.
 
 ---
 
