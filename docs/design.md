@@ -2,7 +2,7 @@
 
 Charlie chose this look, "Daylight", over a second one ("Floor plan", with outlines, violet and the lists beside the map) on 2026-12-19. The page is in `ui/page`, for the demo and the window.
 
-**In this order:** the answer as one large sentence, the map over the full width, the details of the chosen block, the slider, and the two answers as lists.
+**In this order:** the answer as one large sentence, the biggest day, the map over the full width, the details of the chosen block, the slider, and the two answers as lists.
 
 **Colour has two jobs, and no others:**
 
@@ -23,5 +23,7 @@ Everything else is grey, white or near black. The pair was checked for the commo
 - Words and numbers are the same as in the command. `crates/cli/tests/words.txt` has examples that both are tested with.
 - Names from the drive are only ever put in as text.
 - What a well-known file or folder is stands below its path in small grey letters, and never instead of the path.
+- What can be clicked inside of text, such as the biggest day or a folder above the map, is a button that looks like a link: underlined, without a border, and in the colour of the text.
+- A line that can be empty keeps its space, so that the map doesn't move. The biggest day stands with what arrived, and never after what may have grown.
 - The map is a picture. Whatever it says, the lists or the details say too.
 - It has to work at 360 pixels, at 200% zoom, and with the keyboard alone.

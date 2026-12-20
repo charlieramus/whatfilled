@@ -7,7 +7,8 @@ The known ways WhatFilled's answer can be wrong.
 - **Deleted files are not shown.** Past usage can't be fully rebuilt from what is on the
   drive now.
 - **Periods in the past are less complete.** What arrived then and was deleted since is missing, so old
-  days look smaller than they were. "May have grown" goes by the last change only: a file that
+  days look smaller than they were. The biggest day is the biggest of what is still there, and can be
+  another one than it was then. "May have grown" goes by the last change only: a file that
   changed in that period and again later is not shown for it.
 - **A file can look older than it is.** Windows' own unzip, `robocopy`, and moving a file from
   another drive in Explorer set its created date back. NTFS keeps a second date with the name, and

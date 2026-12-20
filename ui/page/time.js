@@ -26,6 +26,30 @@ export function bars(days, most) {
   return result;
 }
 
+/** The moments at which the days of a period start, the first one cut to the period. None if the
+ * period is one day or shorter, because then there is no biggest day to find. */
+export function daysIn({ from, until }, now) {
+  const end = until ?? now;
+  const first = new Date(from);
+  const [year, month, day] = [first.getFullYear(), first.getMonth(), first.getDate()];
+  const starts = [from];
+  for (let next = 1; ; next += 1) {
+    const start = new Date(year, month, day + next).getTime();
+    if (start >= end) break;
+    starts.push(start);
+  }
+  return starts.length > 1 && end - from > 24 * HOUR ? starts : [];
+}
+
+/** The day on which the most arrived, as a period of its own, or nothing. `days` has the bytes for
+ * each of `starts`. If two are equal, it is the later one. */
+export function biggestOf(starts, days, until) {
+  const bytes = Math.max(0, ...days.map((day) => day.bytes));
+  if (bytes === 0) return null;
+  const at = days.findLastIndex((day) => day.bytes === bytes);
+  return { bytes, day: { from: starts[at], until: starts[at + 1] ?? until } };
+}
+
 /** A period up to now, as long as a button says. */
 export const last = (hours, now) => ({ from: now - hours * HOUR, until: null, hours });
 
@@ -41,6 +65,8 @@ export function position(when, days, now) {
 /** The period after one of the handles was moved to the start of a day. The other end stays. */
 export function moved(period, handle, at, days, now) {
   if (handle === "from") {
+    // All of the period is before the slider, so there is no day to move to.
+    if (period.until !== null && period.until <= days[0]) return period;
     const until = Math.ceil(position(period.until, days, now));
     return { from: days[Math.max(0, Math.min(at, until - 1))], until: period.until };
   }
@@ -48,7 +74,8 @@ export function moved(period, handle, at, days, now) {
   return { from: period.from, until: end >= days.length ? null : days[end] };
 }
 
-/** "in the last 7 days", "since Dec 3", "from Dec 3 to Dec 9", "on Dec 3". */
+/** "in the last 7 days", "since Dec 3", "from Dec 3 to Dec 9", "on Dec 3", and "on Dec 3 after 14:05"
+ * for a part of a day. */
 export function words({ from, until, hours }, now) {
   if (hours === 24) return "in the last 24 hours";
   if (hours) return `in the last ${hours / 24} days`;
@@ -57,5 +84,7 @@ export function words({ from, until, hours }, now) {
   if (until === null) return `since ${first}`;
   // `until` is the start of the day after.
   const end = date(until - 1, thisYear, false);
-  return first === end ? `on ${first}` : `from ${first} to ${end}`;
+  if (first !== end) return `from ${first} to ${end}`;
+  const isCut = from !== dayStarts(from, 1)[0];
+  return isCut ? `on ${first} after ${date(from, thisYear, true).slice(-5)}` : `on ${first}`;
 }
