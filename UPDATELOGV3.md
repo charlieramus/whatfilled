@@ -425,7 +425,64 @@ Report times and most memory, beside those of Stage 1. No names and no screensho
 
 ## Stage 6 Report
 
-_Pending._
+**Done by Claude. Charlie accepted the admin prompts, used the window on C:, and decided about the connections. It answers the question. One thing was hard to find, and is fixed (see 8).**
+
+**1. Start screen:** the drives, with C: first. One that can't be read has its button switched off and the reason beside it. Below, it says that Windows will ask for admin rights, why, and that the name is "Unknown publisher".
+
+**2. Progress:** the helper sends how far it is ten times a second, in version 2 of the message. The numbers must go up, so a damaged helper can't keep the window waiting forever. The window shows a bar and a Cancel button. The command shows a percentage if its output is a terminal. That was compiled and its text tested, but nobody has watched it in a real terminal yet. If nobody wants the list any more, the helper's next message fails and it stops. Its own file is 111 lines, 14 more than before.
+
+**3. Errors:** the sentences moved from the command into the helper's library, so the window and the command say the same. Each one says what to do next, and a test checks that. Declining goes back to the start screen.
+
+**4. "Show in Explorer"** uses `SHOpenFolderAndSelectItems`. The page sends a position in the list and never a path. Names that Windows would read as something else, such as `..`, `a:b` or a name that ends with a dot, are refused. Tried on a made-up file with a comma, `&`, `%TEMP%` and Japanese in its name: the right file was selected, and nothing was opened. A file that is gone gives "It is not there any more."
+
+**5. A new scan** drops the old one before it starts. A test checks that the old answer is gone while the next drive is read.
+
+**6. Connections**
+
+| To | What | Seen in |
+|---|---|---|
+| `config.edge.skype.com`, `edge.microsoft.com` and servers for downloads | Settings and updates of WebView2 | every window without switches made some of these |
+| `substrate.office.com` | **This is the one that Stage 1 could not explain.** Probably the profile and picture of the Windows account: WebView2's sign-in part, `oneauth.dll`, has this address for them | 3 of 8 windows in Stage 1, 1 of 4 now |
+
+- The name comes from a recording of name lookups, made as admin for 11 minutes. The main process of one window looked it up and then connected to one of its addresses, which answers to that name. That window had read no drive. The window that had read C: did not do it.
+- What it sends is not known, because it is encrypted. The recording of the connections themselves gave no result.
+- Others have reported the same to Microsoft ([WebView2Feedback 5760](https://github.com/MicrosoftEdge/WebView2Feedback/issues/5760)). There is no documented way to switch it off.
+- **Charlie decided on 2026-12-19 to ship the window with switches** against all of them. Most are undocumented, and Microsoft advises against such switches in finished programs. Two times 8 windows with them, the second time the finished program, made no connection at all in 10 minutes each. With the rate of the unexplained one before (4 of 12 windows), 16 quiet windows would be unlikely by chance.
+- Not tested: a window with the switches that has read a drive (that comes with the trial release in Stage 7), and one that is clicked in for a long time. Another developer saw that connection start after a click.
+- WebView2 also asks the local network for a proxy (`wpad`). That stays.
+- `LIMITS.md` and `PLAN.md` say all this, and that the window is never called "offline".
+- Files on the disk are as in Stage 1: about 130 in a temporary folder, gone after closing.
+
+**7. Measured on Charlie's C:** (404.5 GB in 1.5 million files, release build)
+
+| | Stage 1 | Now |
+|---|---|---|
+| From start to a usable button | 0.5 to 0.6 s, the first time 1.0 to 1.8 s | 0.5 to 0.6 s, the first time 1.0 s |
+| Memory while idle | 144 MB private | 151 to 152 MB |
+| From the click to the answer, with the prompt | 28 s (only a total) | 23 and 25 s (with the map) |
+| Most memory, everything together | 833 MB private, 1,016 MB working sets | 893 MB private, 1,064 MB working sets |
+| Most of each | helper 404, window 362, WebView2 143 MB | helper 406, window 525, WebView2 276 MB |
+| The window stopped responding | never, in 210 samples | never, in 302 samples |
+
+| On the real drive | Median | Worst |
+|---|---|---|
+| Slider to the next picture, 60 steps | 17 ms | 20 ms |
+| Going into a folder, 6 folders | 39 ms | 47 ms |
+| The two lists, after the slider rests | 52 ms for a day | 386 ms for 8 years |
+
+**The same answer as the command,** for the time since 2026-12-12: 59.4 GB in 219,842 files in the window, and 59.4 GB in 219,850 files in the command, which read the drive a minute later. All 13 places and files that the command listed are in the window with the same size, and both found 17 large files that may have grown.
+
+**Closing halfway:** the window was gone after 0.8 s and the helper after 1.5 s.
+
+**8. Charlie's trial:** it told Charlie what filled the drive, and the rest looks good. Missing was a way to click into a folder on the map, as TradingView does with sectors. It was there, as a button below the map and as a double click, but nothing on the map showed it. Now **one click on a folder goes into it**. The folder under the mouse is outlined, its title is underlined, and the visible hint says it. Below the map are then the path, the size and "Show in Explorer" of that folder. A click on a file shows the file, with a button to go into its folder. Charlie opened the new version and said that this is it.
+
+**Tests:** 12 more than before in Rust. One starts the real helper as admin and checks that it stops when nobody listens. It can't run here without a prompt, so it runs on CI, and fails there if it has no admin rights. The browser test of the demo now clicks on a folder and a file.
+
+**Not tried:** the errors other than "declined" with a real cause in the window. Each one was shown in Edge, on the window's own page with a stand-in for the helper. A drive that isn't NTFS and a second drive, because this PC only has C:.
+
+**Verify (local):** format, clippy, all tests (146 and 13) and `cargo deny check` pass for both workspaces, and so do the wasm32 build and the 12 tests with `node --test`. The browser test was changed and runs on CI only: Firefox and its driver are no longer on this PC. The same clicks were tried here in Edge.
+
+**The CI result of Stage 5** (`ec441f0`): CI and fuzzing were green, with the demo in Firefox and Chrome. The CI result of this commit is added with Stage 7.
 
 ---
 

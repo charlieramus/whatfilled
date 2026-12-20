@@ -182,3 +182,44 @@ fn names_stay_as_they_are() {
     let details = ask(&mut session, json!({"ask": "details", "item": 2}));
     assert_eq!(details["ok"]["paths"][0], format!("folder\\{name}"));
 }
+
+#[test]
+fn explorer_only_gets_paths_that_windows_takes_as_they_are() {
+    let path = |name| session(&[(name, NOW, NOW, 1)]).path_for_explorer(2);
+    for name in [
+        "a.txt",
+        ".hidden",
+        "two  spaces",
+        "日本語 📁",
+        "& calc",
+        "%TEMP%",
+        "-x,y",
+    ] {
+        assert_eq!(path(name), Some(format!(r"C:\folder\{name}")));
+    }
+    for name in [
+        "",
+        ".",
+        "..",
+        "a.",
+        "a ",
+        r"..\..\Windows",
+        "a/b",
+        "a:b",
+        "::{20D04FE0}",
+        "a*",
+        "a?",
+        "a\"b",
+        "<a",
+        "a|b",
+        "a\0b",
+        "a\nb",
+    ] {
+        assert_eq!(path(name), None, "{name}");
+    }
+    let one = session(&[("a", NOW, NOW, 1)]);
+    assert_eq!(one.path_for_explorer(0).unwrap(), r"C:\");
+    assert_eq!(one.path_for_explorer(1).unwrap(), r"C:\folder");
+    assert_eq!(one.path_for_explorer(3), None);
+    assert_eq!(one.path_for_explorer(usize::MAX), None);
+}

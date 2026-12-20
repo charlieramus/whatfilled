@@ -24,4 +24,10 @@ The known ways WhatFilled's answer can be wrong.
 - **Recent changes to open files can be missing.** The answer comes from what is written on the
   disk. For some files that a program has open, such as logs and databases, Windows writes the
   modified date there later than it shows it.
+- **The window may contact Microsoft.** Our code makes no connections, and what was read from the drive
+  stays in the program. But the window shows its page with WebView2, a part of Windows, which by itself
+  asks Microsoft for settings and updates, and sometimes `substrate.office.com`, probably for the
+  profile of the Windows account. We switch that off, and then found no connections in our tests. The
+  switches are mostly undocumented, so an update of WebView2 can bring them back. The command
+  `whatfilled.exe` doesn't use WebView2.
 - **NTFS drives only.**

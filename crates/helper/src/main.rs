@@ -7,14 +7,17 @@
 #![forbid(unsafe_code)]
 
 use std::fs::{File, OpenOptions};
-use std::io::{self, BufWriter, Write};
+use std::io::{self, BufWriter, ErrorKind, Write};
 use std::os::windows::fs::OpenOptionsExt;
 use std::process::ExitCode;
+use std::time::{Duration, Instant};
 use whatfilled_helper::{PIPE_PREFIX, SectorReader, is_pipe_id, message};
 use whatfilled_ntfs::{Error, Listing, Volume};
 
 /// Whoever made the pipe can't find out who we are, and can't act with our rights.
 const SECURITY_ANONYMOUS: u32 = 0;
+/// The time between two messages about how far it is.
+const PAUSE: Duration = Duration::from_millis(100);
 
 fn main() -> ExitCode {
     let arguments: Vec<_> = std::env::args_os().skip(1).collect();
@@ -49,16 +52,27 @@ fn answer(letter: char, pipe: File) -> io::Result<()> {
     let mut pipe = BufWriter::with_capacity(64 * 1024, pipe);
     message::write_start(&mut pipe)?;
     pipe.flush()?; // A wrong version should show before the long wait.
-    match list(letter) {
-        Ok(listing) => message::write_listing(&mut pipe, &listing)?,
+    match list(letter, &mut pipe) {
+        Ok(Some(listing)) => message::write_listing(&mut pipe, &listing)?,
+        Ok(None) => return Err(ErrorKind::BrokenPipe.into()),
         Err(error) => message::write_failure(&mut pipe, &error)?,
     }
     pipe.flush()
 }
 
-fn list(letter: char) -> Result<Listing, Error> {
+/// `None` if the program that started this one is gone, or does not want the list any more. That
+/// shows when the next message can't be sent.
+fn list(letter: char, pipe: &mut impl Write) -> Result<Option<Listing>, Error> {
     let drive = SectorReader::open_drive(letter)?; // Opens it for reading only.
-    Ok(Volume::open(drive)?.list())
+    let mut last = Instant::now();
+    Ok(Volume::open(drive)?.list_while(|done, total| {
+        if done == 0 || last.elapsed() < PAUSE {
+            return true;
+        }
+        last = Instant::now();
+        let sent = message::write_progress(pipe, done, total).and_then(|()| pipe.flush());
+        sent.is_ok()
+    }))
 }
 
 #[cfg(test)]

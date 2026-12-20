@@ -3427,7 +3427,9 @@ dependencies = [
  "serde",
  "tauri",
  "tauri-build",
+ "whatfilled-bridge",
  "whatfilled-helper",
+ "whatfilled-ntfs",
 ]
 
 [[package]]

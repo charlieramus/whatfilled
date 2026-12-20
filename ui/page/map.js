@@ -25,6 +25,7 @@ export function draw(box, { blocks }) {
       height: `${height}px`,
     });
     outside.dataset.at = at;
+    if (block.is_folder && block.item !== null) outside.classList.add("folder");
     const part = element("i", "part");
     if (!open.has(at)) outside.append(part);
     let more = null;

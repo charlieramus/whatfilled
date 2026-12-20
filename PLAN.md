@@ -49,7 +49,7 @@ The command line comes first: `whatfilled C: --since 7d`.
 | Promise | Check |
 |---|---|
 | Read-only | The helper opens the drive for reading only, and is short enough to read in one sitting |
-| Offline | No network code of ours. Tauri's WebView2 may make its own connections, so capture traffic before claiming "offline" |
+| Offline | No network code of ours. Tauri's WebView2 makes its own connections to Microsoft. The window switches them off, but mostly with undocumented switches, so it is never called "offline" |
 | Small | Every dependency has a written reason. The parser has none |
 | Correct | Graded against answers from Windows, and repeatable with one command |
 | Honest | `LIMITS.md` lists what it gets wrong |

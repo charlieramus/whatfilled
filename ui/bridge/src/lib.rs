@@ -31,6 +31,8 @@ use whatfilled_view::{Canvas, Item, Layout, View};
 const MAX_QUESTION: usize = 1024 * 1024;
 /// The most days in a timeline: more than 100 years.
 const MAX_DAYS: usize = 40_000;
+/// The record of the drive's top folder.
+const ROOT: u64 = 5;
 /// From 1601, where NTFS starts to count, to 1970.
 const MILLISECONDS_TO_1970: i64 = 11_644_473_600_000;
 
@@ -134,6 +136,22 @@ impl Session {
         answer.unwrap_or_else(|error| text(&serde_json::json!({ "error": error })))
     }
 
+    /// The path of a file or folder in the list, for Explorer. `None` if there is none, or if the path
+    /// would lead Windows to something else: NTFS allows names that Windows reads differently.
+    pub fn path_for_explorer(&self, at: usize) -> Option<String> {
+        let entries = &self.view.listing().entries;
+        let mut parts = Vec::new();
+        let mut entry = entries.get(at)?;
+        // The listing has no folder that is inside itself, so this ends.
+        while entry.reference.record != ROOT {
+            let name = entry.names.first()?;
+            parts.push(Some(&*name.text).filter(|text| is_normal(text))?);
+            entry = entries.get(name.parent?)?;
+        }
+        parts.reverse();
+        Some(format!(r"{}:\{}", self.letter, parts.join(r"\")))
+    }
+
     fn answer(&mut self, question: Question) -> Result<String, String> {
         match question {
             Question::Drive {} => Ok(ok(&answer::drive(&self.view, self.letter, self.now))),
@@ -193,6 +211,12 @@ impl Session {
             now,
         }
     }
+}
+
+/// Whether Windows takes this name as it is.
+fn is_normal(name: &str) -> bool {
+    let is_special = |c: char| c < ' ' || r#"<>:"/\|?*"#.contains(c);
+    !name.is_empty() && !name.contains(is_special) && !name.ends_with(['.', ' '])
 }
 
 fn ok(answer: &impl Serialize) -> String {

@@ -69,7 +69,8 @@ command, the parser, or the helper that runs as admin. CI checks its licences an
 |---|---|---|
 | `tauri` | runtime | Opens a window with our page in it, through the WebView2 that Windows has. Only the features `wry` (the window) and `custom-protocol` (the page is inside the program) are on |
 | `serde` | runtime | Turns our answers into JSON for the page. Tauri needs it anyway |
-| `whatfilled-helper` | runtime | Our own: starts the helper and gets the list |
+| `whatfilled-helper` | runtime | Our own: starts the helper, gets the list, and selects a file in Explorer |
+| `whatfilled-bridge`, `whatfilled-ntfs` | runtime | Our own: answers the page's questions, and the type of the list |
 | `tauri-build` | build | Puts the icon, the page and the list of allowed commands into the program |
 
 **What comes along:** about 200 crates from others for the program, where the command has 2. About
@@ -100,4 +101,5 @@ licence and advisory check in CI does not cover it.
 | `actions/checkout` | Gets the code onto the CI machine |
 | `EmbarkStudios/cargo-deny-action` | Checks dependency licences and security advisories |
 | `actions/upload-artifact`, `actions/download-artifact` | Keep the input that made the fuzzer fail, and hand a release from one job to the next |
+| `actions/upload-pages-artifact`, `actions/deploy-pages` | Put the demo on GitHub Pages. They only run on `main`, and only after Charlie has switched it on |
 | `actions/attest` | Signs a statement that this repo's workflow built the zip |

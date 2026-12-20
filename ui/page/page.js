@@ -26,7 +26,8 @@ function button(text, click) {
   return made;
 }
 
-export async function show(ask) {
+/** `reveal` selects a file in Explorer. The demo has none. */
+export async function show(ask, reveal) {
   const drive = await ask({ ask: "drive" });
   const { now, letter } = drive;
   let period = last(7 * 24, now);
@@ -37,6 +38,8 @@ export async function show(ask) {
   let drawn = [];
   let lit = null;
   let chosen = null;
+  /** The block that the details are about: the chosen one, or 0 for the folder that fills the map. */
+  let told = null;
 
   /** For everything that starts with a click or a key. */
   const run = (what) =>
@@ -116,13 +119,14 @@ export async function show(ask) {
     const height = Math.round(Math.max(22 * rem, Math.min(30 * rem, width * 0.38)));
     const folder = trail.at(-1).item;
     map = await ask({ ask: "map", folder, width, height, title: 1.25 * rem, edge: 3 });
-    chosen = null;
+    chosen = told = null;
     $("mark").hidden = true;
     $("map").style.height = `${height}px`;
     drawn = draw($("blocks"), map);
     showTrail();
     $("details").replaceChildren(element("p", $("help").textContent, "quiet"));
     await showLight();
+    if (trail.length > 1) await tell(0);
   }
 
   /** One at a time: while the slider moves, only the newest period is asked for next. */
@@ -204,10 +208,10 @@ export async function show(ask) {
   function showArrivedInChosen() {
     const line = $("arrived-in");
     if (!line) return;
-    const bytes = lit.arrived[chosen];
+    const bytes = lit.arrived[told];
     let text = `${bytes > 0 ? size(bytes) : "Nothing"} arrived ${words(period, now)}`;
-    if (lit.may_have_grown.includes(chosen)) {
-      const { is_folder: isFolder, item } = map.blocks[chosen];
+    if (lit.may_have_grown.includes(told)) {
+      const { is_folder: isFolder, item } = map.blocks[told];
       const isFile = !isFolder && item !== null;
       text += isFile ? ". It may have grown" : ". A large file in it may have grown";
     }
@@ -219,9 +223,14 @@ export async function show(ask) {
     const { left, top, width, height } = drawn[at].outside.style;
     Object.assign($("mark").style, { left, top, width, height });
     $("mark").hidden = false;
+    await tell(at);
+  }
+
+  async function tell(at) {
+    told = at;
     const [block, asked] = [map.blocks[at], map];
     const info = block.item === null ? null : await ask({ ask: "details", item: block.item });
-    if (asked !== map || chosen !== at) return;
+    if (asked !== map || told !== at) return;
 
     let title = "Many small files and folders together";
     if (info?.paths.length) title = info.paths.map((text) => path(letter, text)).join(" and ");
@@ -237,20 +246,31 @@ export async function show(ask) {
     arrived.id = "arrived-in";
     const texts = element("div");
     texts.append(element("p", title, "title"), element("p", facts), arrived);
-    $("details").replaceChildren(texts);
-    if (canEnter(block)) {
-      $("details").append(button("Go into this folder", () => run(() => enter(at))));
+    const actions = element("div", undefined, "actions");
+    $("details").replaceChildren(texts, actions);
+    if (at > 0 && canEnter(block)) {
+      actions.append(button("Go into this folder", () => run(() => enter(at))));
+    } else if (block.inside > 0) {
+      actions.append(button("Go into its folder", () => run(() => enter(block.inside))));
+    }
+    if (reveal && Number.isInteger(block.item)) {
+      const problem = element("p");
+      texts.append(problem);
+      const say = (error) => (problem.textContent = safe(String(error)));
+      actions.append(button("Show in Explorer", () => reveal(block.item).then(() => say(""), say)));
     }
     showArrivedInChosen();
   }
 
   $("map").addEventListener("click", (event) => {
-    const block = event.target.closest(".block");
-    if (block) run(() => choose(Number(block.dataset.at)));
+    const at = Number(event.target.closest(".block")?.dataset.at);
+    // The second half of a double click would go into a folder of the new map.
+    if (!at || event.detail > 1) return;
+    run(() => (canEnter(map.blocks[at]) ? enter(at) : choose(at)));
   });
   $("map").addEventListener("dblclick", (event) => {
     const at = Number(event.target.closest(".block")?.dataset.at);
-    if (at && canEnter(map.blocks[at])) run(() => enter(at));
+    if (at && at === chosen && map.blocks[at].inside > 0) run(() => enter(map.blocks[at].inside));
   });
 
   /** What a key does on the map, or nothing. */

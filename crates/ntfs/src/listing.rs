@@ -111,6 +111,17 @@ impl<R: ReadAt> Volume<R> {
     ///
     /// A record that cannot be read does not stop it: see [`Listing::unreadable`].
     pub fn list(&self) -> Listing {
+        self.gather(|_, _| true).0
+    }
+
+    /// The same, for showing how far it is and for stopping early. About every 1000 records, it
+    /// calls `go_on` with how many are done and how many there are. `None` if that said `false`.
+    pub fn list_while(&self, go_on: impl FnMut(u64, u64) -> bool) -> Option<Listing> {
+        let (listing, is_whole) = self.gather(go_on);
+        is_whole.then_some(listing)
+    }
+
+    fn gather(&self, mut go_on: impl FnMut(u64, u64) -> bool) -> (Listing, bool) {
         // Drives can have millions of files, so each one is turned into its final, small form
         // at once. If there is no room for all of them, the list grows as it goes.
         let mut entries = Vec::new();
@@ -119,7 +130,9 @@ impl<R: ReadAt> Volume<R> {
         // The folder that each name is in, for the names of all entries in order.
         let mut folders = Vec::new();
         let mut unreadable = Vec::new();
-        self.each_record(CHUNK_SIZE, |number, record| {
+        let total = self.record_count;
+        let ask = |done| go_on(done, total);
+        let is_whole = self.each_record(CHUNK_SIZE, ask, |number, record| {
             let file = match record {
                 // Never used. Its bytes are still zero.
                 Err(Error::BadSignature([0, 0, 0, 0])) => return,
@@ -137,10 +150,11 @@ impl<R: ReadAt> Volume<R> {
             }
         });
         connect(&mut entries, &folders);
-        Listing {
+        let listing = Listing {
             entries,
             unreadable,
-        }
+        };
+        (listing, is_whole)
     }
 }
 

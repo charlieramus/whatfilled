@@ -29,7 +29,24 @@ mod windows;
 pub use drive::{SectorReader, Source};
 pub use error::HelperError;
 pub use receive::{Limits, read_drive, receive_from};
-pub use windows::{LocalTime, local_time, midnight};
+pub use windows::{LocalTime, drives, local_time, midnight, show_in_explorer};
+
+/// How far the helper is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Progress {
+    pub step: Step,
+    pub done: u64,
+    /// Never less than `done`.
+    pub total: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Step {
+    /// The helper reads the drive's index. Counted in records, also those that are not in use.
+    Reading,
+    /// The list arrives from the helper. Counted in files and folders.
+    Receiving,
+}
 
 /// What every pipe name of ours starts with. The rest is an [id](is_pipe_id).
 pub const PIPE_PREFIX: &str = r"\\.\pipe\whatfilled-";

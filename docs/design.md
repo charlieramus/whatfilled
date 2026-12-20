@@ -13,6 +13,8 @@ Charlie chose this look, "Daylight", over a second one ("Floor plan", with outli
 
 Everything else is grey, white or near black. The pair was checked for the common kinds of colour blindness. The orange has less contrast with white than a mark should have (2.9 to 1, not 3), so it never carries anything alone: the sizes are there as text, and the lists have the same answer. The colours are darker if Windows asks for more contrast, and Windows' own in its contrast themes.
 
+**Before the answer** the window (`ui/page/start.js`) has two more screens: the drives, with C: first and a reason beside each one that can't be read, and how far the reading is. An error is in a box above the drives, with what to do next. The admin prompt is announced on the first screen, with the words that Windows will use.
+
 **Type:** the font of Windows, Segoe UI, and the system's own font elsewhere. Nothing is downloaded.
 
 **Rules**

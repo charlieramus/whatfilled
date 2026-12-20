@@ -45,8 +45,8 @@ use windows_sys::Win32::System::Time::{
 };
 use windows_sys::Win32::System::WindowsProgramming::{DRIVE_NO_ROOT_DIR, DRIVE_REMOTE};
 use windows_sys::Win32::UI::Shell::{
-    SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
-    ShellExecuteExW,
+    ILFree, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
+    SHOpenFolderAndSelectItems, SHParseDisplayName, ShellExecuteExW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE;
 
@@ -74,6 +74,32 @@ fn is(error: &io::Error, code: u32) -> bool {
 
 /// Finds out, without admin rights, if there is no point in trying to read this drive.
 pub fn check_drive(letter: char) -> Result<(), HelperError> {
+    match file_system(letter)? {
+        Ok(name) if name != "NTFS" => Err(HelperError::NotNtfs(letter)),
+        // If Windows doesn't know, the helper finds out why.
+        _ => Ok(()),
+    }
+}
+
+/// Every drive letter of this computer, and why it can't be read if that is clear already. This
+/// needs no admin rights.
+pub fn drives() -> Vec<(char, Result<(), HelperError>)> {
+    let found = ('A'..='Z').map(|letter| {
+        let result = file_system(letter).and_then(|name| match name {
+            Ok(name) if name == "NTFS" => Ok(()),
+            Ok(_) => Err(HelperError::NotNtfs(letter)),
+            // Such as a card reader without a card.
+            Err(error) => Err(HelperError::Unreadable(error.to_string())),
+        });
+        (letter, result)
+    });
+    found
+        .filter(|(_, result)| !matches!(result, Err(HelperError::NoSuchDrive(_))))
+        .collect()
+}
+
+/// The name of the file system, or why Windows doesn't know it.
+fn file_system(letter: char) -> Result<io::Result<String>, HelperError> {
     let root = wide(format!(r"{letter}:\"));
     // SAFETY: `root` ends with a zero.
     match unsafe { GetDriveTypeW(root.as_ptr()) } {
@@ -86,9 +112,9 @@ pub fn check_drive(letter: char) -> Result<(), HelperError> {
     // SAFETY: `root` ends with a zero, `name` has the length that is given, and null is allowed for
     // everything that we don't want to know. The error mode belongs to this thread only. It keeps
     // Windows from showing a window that asks for a disk.
-    let known = unsafe {
+    let result = unsafe {
         SetThreadErrorMode(SEM_FAILCRITICALERRORS, &raw mut before);
-        let known = GetVolumeInformationW(
+        let result = check(GetVolumeInformationW(
             root.as_ptr(),
             null_mut(),
             0,
@@ -97,17 +123,52 @@ pub fn check_drive(letter: char) -> Result<(), HelperError> {
             null_mut(),
             name.as_mut_ptr(),
             name.len() as u32,
-        );
+        ));
         SetThreadErrorMode(before, null_mut());
-        known != 0
+        result
     };
     let length = name.iter().position(|&unit| unit == 0).unwrap_or(0);
     let name = String::from_utf16_lossy(name.get(..length).unwrap_or_default());
-    // If Windows doesn't know, the helper finds out why.
-    if known && name != "NTFS" {
-        return Err(HelperError::NotNtfs(letter));
+    Ok(result.map(|()| name))
+}
+
+/// Opens the folder of this file in Explorer, with the file selected. It never opens the file.
+///
+/// # Errors
+/// If it does not exist any more, or if Explorer can't show it.
+pub fn show_in_explorer(path: &Path) -> io::Result<()> {
+    let path = wide(path);
+    // SAFETY: `path` ends with a zero. Windows makes the list, which is checked by `code` and freed
+    // once. Without a count of files, it selects the one that the list names. Windows wants COM to
+    // be started for this. It is stopped again only if that worked.
+    let code = unsafe {
+        let com = start_com();
+        let mut list = null_mut();
+        let mut code = SHParseDisplayName(path.as_ptr(), null_mut(), &raw mut list, 0, null_mut());
+        if code >= 0 {
+            code = SHOpenFolderAndSelectItems(list, 0, null(), 0);
+            ILFree(list);
+        }
+        if com >= 0 {
+            CoUninitialize();
+        }
+        code
+    };
+    match code {
+        0.. => Ok(()),
+        // Windows puts its normal errors into codes that start with 0x8007.
+        _ if code >> 16 == 0x8007_u16.cast_signed().into() => {
+            Err(io::Error::from_raw_os_error(code & 0xFFFF))
+        }
+        _ => Err(io::Error::other(format!("error {code:#010x}"))),
     }
-    Ok(())
+}
+
+/// Starts COM on this thread. If the result is not negative, it must be stopped again.
+fn start_com() -> i32 {
+    let mode = COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE;
+    // SAFETY: the first argument must be null.
+    unsafe { CoInitializeEx(null(), mode.cast_unsigned()) }
 }
 
 /// 32 random digits, 0 to 9 and a to f.
@@ -147,10 +208,7 @@ pub fn start_as_admin(program: &Path, arguments: &str) -> Result<OwnedHandle, He
     // SAFETY: all texts end with a zero and live until the call is over. Windows wants COM to be
     // started for this call. It is stopped again only if that worked.
     let result = unsafe {
-        let com = CoInitializeEx(
-            null(),
-            (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).cast_unsigned(),
-        );
+        let com = start_com();
         let result = check(ShellExecuteExW(&raw mut info));
         if com >= 0 {
             CoUninitialize();

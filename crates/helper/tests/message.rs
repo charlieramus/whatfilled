@@ -1,6 +1,7 @@
 //! The format of what the helper sends, and that the reader does not trust it.
 
 use std::io::{self, Read};
+use std::ops::ControlFlow;
 use whatfilled_helper::{HelperError, message};
 use whatfilled_ntfs::{AlternateStream, Entry, Error, FileReference, Listing, Name};
 
@@ -57,7 +58,7 @@ fn message(listing: &Listing) -> Vec<u8> {
 }
 
 fn read(mut bytes: &[u8]) -> Result<Listing, HelperError> {
-    message::read(&mut bytes, 'C')
+    message::read(&mut bytes, 'C', |_| ControlFlow::Continue(()))
 }
 
 fn reason(bytes: &[u8]) -> &'static str {
@@ -218,6 +219,40 @@ fn another_program_or_version() {
 }
 
 #[test]
+fn how_far_it_is_always_goes_up() {
+    let with = |messages: &[(u64, u64)]| {
+        let good = message(&listing());
+        let mut bytes = good[..12].to_vec();
+        for &(done, total) in messages {
+            message::write_progress(&mut bytes, done, total).unwrap();
+        }
+        bytes.extend(&good[12..]);
+        bytes
+    };
+    let good = with(&[(1, 100), (2, 100), (90, 90)]);
+    assert_eq!(read(&good).unwrap().entries, listing().entries);
+    let too_many = u64::from(u32::MAX) + 1;
+    for bad in [
+        &[(0, 100)][..],
+        &[(5, 100), (5, 100)],
+        &[(5, 100), (4, 100)],
+        &[(101, 100)],
+        &[(1, too_many)],
+        &[(u64::MAX, u64::MAX)],
+    ] {
+        assert_eq!(reason(&with(bad)), "it goes backwards or too far");
+    }
+
+    let mut heard = 0;
+    let result = message::read(&mut &*good, 'C', |_| {
+        heard += 1;
+        ControlFlow::Break(())
+    });
+    assert!(matches!(result, Err(HelperError::Cancelled)));
+    assert_eq!(heard, 1);
+}
+
+#[test]
 fn failures_arrive_as_the_right_error() {
     let send = |error: Error| {
         let mut bytes = Vec::new();
@@ -246,6 +281,6 @@ fn a_silent_helper_is_not_a_stopped_one() {
             Err(io::ErrorKind::TimedOut.into())
         }
     }
-    let result = message::read(&mut Silent, 'C');
+    let result = message::read(&mut Silent, 'C', |_| ControlFlow::Continue(()));
     assert!(matches!(result, Err(HelperError::NoAnswer)));
 }

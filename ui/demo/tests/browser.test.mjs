@@ -136,10 +136,14 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         await page.run(`const from = document.getElementById("from"); from.value = 10;
           from.dispatchEvent(new Event("input", { bubbles: true }))`);
         await page.wait(`document.getElementById("answer").textContent !== ${JSON.stringify(answer)}`);
+        // A click on a folder goes into it, and one on a file only chooses it.
         await page.run(`document.querySelector(".block.open").click()`);
-        await page.wait(`document.querySelector("#details button")`);
-        await page.run(`document.querySelector("#details button").click()`);
         await page.wait(`document.querySelector("#trail button")`);
+        const folder = await page.run(`return document.querySelector("#trail [aria-current]").textContent`);
+        await page.wait(`document.querySelector("#details .title")?.textContent.endsWith(${JSON.stringify(folder)})`);
+        await page.run(`document.querySelector(".block:not(.folder)").click()`);
+        await page.wait(`!document.getElementById("mark").hidden`);
+        assert.equal(await page.run(`return document.querySelectorAll("#trail li").length`), 2);
       });
 
       await t.test("inside another page", async () => {

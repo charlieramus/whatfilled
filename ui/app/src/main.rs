@@ -16,38 +16,78 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod folder;
+mod reading;
 
 use std::path::Path;
 use std::process::ExitCode;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use folder::BrowserFolder;
+use reading::{Reading, State};
+use serde::Serialize;
 use tauri::webview::{NewWindowResponse, WebviewWindowBuilder};
-use tauri::{App, Url, WebviewUrl};
+use tauri::{App, Manager, RunEvent, Url, WebviewUrl};
+use whatfilled_helper::show_in_explorer;
 
-#[derive(serde::Serialize)]
-struct Totals {
-    files: usize,
-    on_disk: u64,
+#[derive(Serialize)]
+struct Drive {
+    letter: char,
+    /// Why it can't be read, if that is clear already.
+    problem: Option<String>,
 }
 
-/// Counts what is on C:. It takes a while, so it runs on a thread of its own.
+/// The drives of this computer, with C: first.
 #[tauri::command]
-async fn read_totals() -> Result<Totals, String> {
-    static READING: AtomicBool = AtomicBool::new(false);
-    if READING.swap(true, Ordering::AcqRel) {
-        return Err("It is being read already.".into());
+async fn drives() -> Vec<Drive> {
+    let drives = whatfilled_helper::drives().into_iter();
+    let drives = drives.map(|(letter, result)| Drive {
+        letter,
+        problem: result.err().map(|error| error.explain(letter)),
+    });
+    let mut drives: Vec<_> = drives.collect();
+    drives.sort_by_key(|drive| drive.letter != 'C');
+    drives
+}
+
+/// Windows shows its admin prompt for this. `state` says how it goes on.
+#[tauri::command]
+fn read(letter: char, reading: tauri::State<'_, Reading>) {
+    if letter.is_ascii_uppercase() {
+        reading.start(letter);
     }
-    let result = tauri::async_runtime::spawn_blocking(|| {
-        let listing = whatfilled_helper::read_drive('C', || {}).map_err(|e| e.to_string())?;
-        Ok(Totals {
-            files: listing.entries.iter().filter(|e| !e.is_directory).count(),
-            on_disk: listing.total_on_disk(),
-        })
+}
+
+#[tauri::command]
+fn state(reading: tauri::State<'_, Reading>) -> State {
+    reading.state()
+}
+
+#[tauri::command]
+fn cancel(reading: tauri::State<'_, Reading>) {
+    reading.cancel();
+}
+
+/// Frees the memory of the last drive. Like `ask`, it is `async` to run outside the window's thread.
+#[tauri::command(async)]
+fn forget(reading: tauri::State<'_, Reading>) {
+    reading.forget();
+}
+
+/// A question for `whatfilled_bridge`, which checks it.
+#[tauri::command(async)]
+fn ask(question: String, reading: tauri::State<'_, Reading>) -> Result<String, &'static str> {
+    let answer = reading.with_session(|session| session.ask(&question));
+    answer.ok_or("No drive was read.")
+}
+
+/// Selects a file or folder in Explorer, by its position in the list. It never opens the file.
+#[tauri::command(async)]
+fn show(item: usize, reading: tauri::State<'_, Reading>) -> Result<(), String> {
+    let path = reading.with_session(|session| session.path_for_explorer(item));
+    let path = path.flatten().ok_or("Explorer can't show this one.")?;
+    show_in_explorer(Path::new(&path)).map_err(|error| match error.kind() {
+        std::io::ErrorKind::NotFound => "It is not there any more.".into(),
+        _ => format!("Explorer can't show it: {error}"),
     })
-    .await;
-    READING.store(false, Ordering::Release);
-    result.unwrap_or_else(|_| Err("It stopped unexpectedly.".into()))
 }
 
 /// Whether this is our own page. WebView2 shows it under this address, which is not on the network.
@@ -59,7 +99,14 @@ fn main() -> ExitCode {
     let Ok(folder) = BrowserFolder::create() else {
         return ExitCode::FAILURE;
     };
-    let code = open(folder.path()).map(|app| app.run_return(|_, _| {}));
+    let code = open(folder.path()).map(|app| {
+        app.run_return(|app, event| {
+            // The helper would notice it when this program ends, but that can take a moment.
+            if matches!(event, RunEvent::Exit) {
+                app.state::<Reading>().cancel();
+            }
+        })
+    });
     drop(folder); // After the window, because WebView2 uses it until then.
     match code {
         Ok(code) => u8::try_from(code).map_or(ExitCode::FAILURE, ExitCode::from),
@@ -67,9 +114,21 @@ fn main() -> ExitCode {
     }
 }
 
+/// Without these, WebView2 contacts Microsoft by itself: for settings, for updates of its parts, and
+/// for the profile of the Windows account. Only the first two are documented by Chromium, so a new
+/// WebView2 can ignore the others, and nothing may promise that there are no connections.
+///
+/// The first three features are the ones that wry switches off if nothing is given here.
+const QUIET: &str = "--disable-background-networking --disable-component-update \
+    --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,\
+    msOneAuthWAM,msLazyLoadOneAuthInWebView,msLoadOneAuthInBackground,msForceOneAuthWAM";
+
 fn open(browser_files: &Path) -> tauri::Result<App> {
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![read_totals])
+        .manage(Reading::default())
+        .invoke_handler(tauri::generate_handler![
+            ask, cancel, drives, forget, read, show, state
+        ])
         .build(tauri::generate_context!())?;
     // Not in Tauri's own `setup`, which panics if there is an error.
     WebviewWindowBuilder::new(&app, "main", WebviewUrl::App("index.html".into()))
@@ -78,6 +137,7 @@ fn open(browser_files: &Path) -> tauri::Result<App> {
         .min_inner_size(360.0, 400.0)
         .data_directory(browser_files.to_path_buf())
         .incognito(true)
+        .additional_browser_args(QUIET)
         .general_autofill_enabled(false)
         .zoom_hotkeys_enabled(true)
         .on_navigation(is_ours)
