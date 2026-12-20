@@ -158,6 +158,35 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.equal(await page.run(`return document.querySelectorAll("#trail li").length`), 2);
       });
 
+      await t.test("a row of a list leads to the map, and back", async () => {
+        await page.open(DEMO);
+        await page.wait(READY);
+        const text = (css) => page.run(`return document.querySelector(${JSON.stringify(css)})?.textContent`);
+        const focus = () => page.run("return document.activeElement.id || document.activeElement.textContent");
+        // A file is chosen in its folder.
+        const file = "C:\\VMs\\workshop.vhdx";
+        assert.equal(await text("#grown li button"), file);
+        await page.click("#grown li button");
+        await page.wait(`document.getElementById("back")`);
+        assert.equal(await text("#details .title"), file);
+        assert.equal(await text("#trail"), "C:VMs");
+        assert.equal(await page.run(`return document.getElementById("mark").hidden`), false);
+        assert.equal(await focus(), "map");
+        await page.click("#back");
+        assert.equal(await focus(), file);
+        // A folder fills the map.
+        const folder = "C:\\Games\\Tidewick Hollow\\data";
+        assert.equal(await text("#arrived li button"), folder);
+        await page.click("#arrived li button");
+        await page.wait(`document.querySelector("#details .title")?.textContent === ${JSON.stringify(folder)}`);
+        assert.equal(await text("#trail"), "C:GamesTidewick Hollowdata");
+        assert.equal(await text("#trail [aria-current]"), "data");
+        // With another map, the way back is gone.
+        await page.click("#trail button");
+        await page.wait(`document.querySelectorAll("#trail li").length === 1`);
+        assert.equal(await page.run(`return document.getElementById("back")`), null);
+      });
+
       await t.test("a click chooses the biggest day, and another one goes back", async () => {
         await page.open(DEMO);
         await page.wait(READY);
@@ -213,6 +242,11 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         await page.open("/embed");
         await page.frame();
         await page.wait(READY);
+        // A row scrolls this page to the map, and not the one around it.
+        await page.click("#grown li:last-child button");
+        await page.wait(`document.getElementById("back")`);
+        const top = await page.run(`return document.getElementById("map").getBoundingClientRect().top`);
+        assert.ok(top >= 0 && top < 200, `the map is at ${top}`);
         // Browsers differ in whether this page may copy, but it always says what happened.
         await page.click("#as-text");
         await page.wait(`!document.getElementById("copy").disabled`);

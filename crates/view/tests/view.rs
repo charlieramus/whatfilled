@@ -400,6 +400,7 @@ fn details_of_a_block() {
     assert_eq!(details.sum, sum);
     let dates = details.dates.unwrap();
     assert_eq!((dates.arrived, dates.modified), (8, 9));
+    assert_eq!(details.folders, [Item::Drive, Item::At(one)]);
     // It is in the folder of its first name only.
     assert_eq!(view.details(Item::At(one)).unwrap().sum, sum);
     assert_eq!(view.details(Item::At(two)).unwrap().sum, Sum::default());
@@ -407,6 +408,76 @@ fn details_of_a_block() {
     assert_eq!(view.details(Item::At(0)).unwrap().sum, sum);
     assert_eq!(view.details(Item::Drive).unwrap().sum, sum);
     assert_eq!(view.details(Item::At(99)), None);
+    for drive in [Item::At(0), Item::Drive] {
+        assert!(view.details(drive).unwrap().folders.is_empty());
+    }
+}
+
+/// What the page does when something in a list is clicked: it opens the last folder, and looks for the
+/// file there.
+#[test]
+fn the_folders_lead_to_everything() {
+    let view = View::new(mixed(1500));
+    let period = Period {
+        from: 10,
+        until: 25,
+        now: 35,
+    };
+    let (mut with_block, mut small, mut without) = (0, 0, 0);
+    for at in 1..view.listing().entries.len() {
+        let details = view.details(Item::At(at)).unwrap();
+        assert_eq!(details.folders[0], Item::Drive);
+        for (level, &folder) in details.folders.iter().enumerate() {
+            let above = view.details(folder).unwrap();
+            assert!(above.is_folder);
+            assert_eq!(above.folders, details.folders[..level]);
+        }
+        let folder = *details.folders.last().unwrap();
+        let layout = view.layout(folder, CANVAS).unwrap();
+        let find = |kind| {
+            let mut blocks = layout.blocks.iter();
+            blocks.position(|block| block.inside == Some(0) && block.kind == kind)
+        };
+        if details.is_folder {
+            assert_eq!(view.light_of(at, period), None);
+            assert!(view.layout(Item::At(at), CANVAS).is_some());
+            continue;
+        }
+        let light = view.light_of(at, period).unwrap();
+        if let Some(block) = find(Kind::File(at)) {
+            assert_eq!(view.light(&layout, period)[block], light);
+            with_block += 1;
+        } else if let Some(block) = find(Kind::Small) {
+            assert!(layout.blocks[block].sum.files > 1);
+            small += 1;
+        } else {
+            assert_eq!(details.sum.bytes, 0);
+            without += 1;
+        }
+    }
+    assert!(with_block > 100 && small > 100 && without > 10);
+    assert_eq!(view.light_of(usize::MAX, period), None);
+
+    // NTFS's own files and lost ones are in the groups.
+    let find = |name: &str| {
+        let mut entries = view.listing().entries.iter();
+        entries
+            .position(|entry| &*entry.names[0].text == name)
+            .unwrap()
+    };
+    let folders = |name| view.details(Item::At(find(name))).unwrap().folders;
+    let extend = Item::At(find("$Extend"));
+    assert_eq!(folders("$MFT"), [Item::Drive, Item::NtfsOwn]);
+    assert_eq!(folders("$UsnJrnl"), [Item::Drive, Item::NtfsOwn, extend]);
+    assert_eq!(folders("lost file"), [Item::Drive, Item::Unknown]);
+    let lost = Item::At(find("lost"));
+    assert_eq!(
+        folders("in a lost folder"),
+        [Item::Drive, Item::Unknown, lost]
+    );
+    for group in [Item::NtfsOwn, Item::Unknown] {
+        assert_eq!(view.details(group).unwrap().folders, [Item::Drive]);
+    }
 }
 
 #[test]

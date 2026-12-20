@@ -69,7 +69,29 @@ crates/cli/tests/report.txt must still fit all three sides.
 
 ## Stage 1 Report
 
-_Pending._
+**Done. A click on a row of either list shows that file or folder on the map, with its details, and "Back to the list" returns to the same row.**
+
+**How it works**
+- **Every path is a button that looks like a link.** A folder fills the map, "elsewhere in" a folder goes into that folder, and a file is chosen in its folder. NTFS's own files and files in an unknown location can be clicked too, because the map has a group for each. Only the line for all the rest stays text.
+- **The page then scrolls to the map,** but only if a part of the map or the details can't be seen, and the map gets the focus.
+- **The way back** puts the row where it was on the screen, with the focus on it. It stays while other blocks of the same map are chosen, and goes away with another folder or with new lists.
+- **The period** stays as it is.
+
+**The smallest way to get the folders (item 2)** was more in the answer to `details`: `folders` has everything from the drive down, with item and name. No new question was needed. Going into a folder on the map uses the same answer now, so the trail is made in one place. The rule for which folder something is in was inside the tree of the map. It is one function now, and both use it.
+
+**Files without a block (item 4).** The map marks the block with the many small files, and the details are about the file and say so. An empty file can have no block at all, and then nothing is marked. Whether such a file arrived or may have grown can't be read off a block, so the question `light` can name one file, and the same rules as everywhere decide. This matters on a large drive: there, a file of more than 100 MB can be too small for a block.
+
+**Also changed**
+- The answer to `lists` has the `item` of each place, and so does the shared file `report.txt`. The text of the command and of "Copy as text" is the same.
+- **The second half of a double click does nothing** on the buttons that the page makes, because something else can be under the mouse by then.
+- If two maps are asked for quickly, only the newest is drawn.
+- After the window got narrower, a chosen file is chosen again even if it lost its block.
+
+**Looked at** in Chrome without a window, with real mouse and key events: light, dark, a contrast theme, 360 pixels, and with Tab, Enter and Space. The made-up disk has no tiny files in its lists, so the test put three rows there: a tiny file, NTFS's own files and a file at the top of the drive. All 69 checks pass. **In the demo inside another page,** only the frame scrolls, and the page around it stays where it is. So if the frame is higher than the screen, the top of the map can be out of sight after a click.
+
+**Verify:** format, clippy and `cargo deny check` pass for both workspaces, and the WebAssembly build and the demo build too. All tests pass: 158 and 17 with Rust, and 24 with `node --test`. New with Rust are 3: the folders lead to every file and folder of a made-up drive, every kind of place, and a file without a block. They cover a file with several names, a file at the top, an unknown location and items that don't exist. **The browser test ran here for the first time,** in Chrome with Google's chromedriver: 8 pass, with the click, the way back and the frame. Firefox runs on CI only.
+
+**`/verify` is red here, and not because of this stage:** it sets `CI`, and with that one test of the helper wants admin rights. Without `CI` the test passes, but says that it tested nothing, as before. On CI it has those rights. A real screen reader was not tried.
 
 ---
 

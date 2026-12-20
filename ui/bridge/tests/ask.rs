@@ -108,6 +108,7 @@ fn a_whole_conversation() {
     let lists = json!({"ask": "lists", "from": NOW - 7 * DAY});
     let lists = &ask(&mut session, lists)["ok"];
     assert_eq!(lists["arrived"]["places"][0]["path"], r"folder\new");
+    assert_eq!(lists["arrived"]["places"][0]["item"], 2);
     assert_eq!(lists["arrived"]["in_future"]["files"], 1);
     assert_eq!(lists["may_have_grown"]["files"][0]["path"], r"folder\grown");
     assert_eq!(lists["may_have_grown"]["files"][0]["modified"], NOW - DAY);
@@ -115,6 +116,117 @@ fn a_whole_conversation() {
     let details = &ask(&mut session, json!({"ask": "details", "item": 3}))["ok"];
     assert_eq!(details["paths"], json!([r"folder\grown"]));
     assert_eq!(details["arrived"], NOW - 20 * DAY);
+    let folders = json!([{"item": "drive"}, {"item": 1, "name": "folder"}]);
+    assert_eq!(details["folders"], folders);
+}
+
+/// Every kind of place, and what a click on it shows.
+#[test]
+fn every_place_leads_somewhere() {
+    let entry = |record, is_directory, text: &str, parent, on_disk| Entry {
+        reference: FileReference {
+            record,
+            sequence: 1,
+        },
+        is_directory,
+        created: from_milliseconds(NOW - DAY),
+        modified: from_milliseconds(NOW - DAY),
+        names: [Name {
+            text: text.into(),
+            created: from_milliseconds(NOW - DAY),
+            parent,
+        }]
+        .into(),
+        size: on_disk,
+        on_disk,
+        alternate_streams: Box::default(),
+    };
+    let mut entries = vec![
+        entry(5, true, ".", None, 0),
+        entry(6, false, "$Bitmap", Some(0), 3),
+        entry(100, true, "folder", Some(0), 0),
+        entry(101, true, "large", Some(2), 0),
+        entry(102, false, "film", Some(3), 10 * LARGE),
+        entry(103, false, "beside", Some(2), LARGE),
+        entry(104, false, "on top", Some(0), 2 * LARGE),
+        entry(105, false, "lost", None, 5),
+        entry(106, true, "second", Some(0), 0),
+    ];
+    // In the second folder too, but the first name decides.
+    let second = Name {
+        text: "other name".into(),
+        created: 0,
+        parent: Some(8),
+    };
+    entries[4].names = [entries[4].names[0].clone(), second].into();
+    let listing = Listing {
+        entries,
+        unreadable: Vec::new(),
+    };
+    let mut session = Session::new(listing, 'C', from_milliseconds(NOW));
+    let lists = ask(&mut session, json!({"ask": "lists", "from": NOW - 2 * DAY}));
+    let places = lists["ok"]["arrived"]["places"].as_array().unwrap();
+    let found: Vec<_> = places
+        .iter()
+        .map(|place| json!([place["kind"], place["path"], place["item"]]))
+        .collect();
+    let expected = [
+        json!(["in", r"folder\large\film", 4]),
+        json!(["in", "on top", 6]),
+        json!(["elsewhere", "folder", 2]),
+        json!(["unknown", "", "unknown"]),
+        json!(["ntfs", "", "ntfs"]),
+    ];
+    assert_eq!(found, expected);
+
+    let mut folders = |item: Value| {
+        let details = ask(&mut session, json!({"ask": "details", "item": item}))["ok"].take();
+        let folders = details["folders"].as_array().unwrap().iter();
+        let last = folders.clone().next_back().unwrap()["item"].clone();
+        let answer = ask(&mut session, map(last));
+        let blocks = answer["ok"]["blocks"].as_array().unwrap();
+        // Everything has a block of its own in the last folder here.
+        let mut inside = blocks.iter().filter(|block| block["inside"] == 0);
+        assert!(inside.any(|block| block["item"] == item), "{item}");
+        folders.map(|step| step["item"].clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(folders(json!(4)), [json!("drive"), json!(2), json!(3)]);
+    assert_eq!(folders(json!(6)), [json!("drive")]);
+    assert_eq!(folders(json!(2)), [json!("drive")]);
+    assert_eq!(folders(json!(7)), [json!("drive"), json!("unknown")]);
+    assert_eq!(folders(json!(1)), [json!("drive"), json!("ntfs")]);
+}
+
+#[test]
+fn a_file_without_a_block_has_light_too() {
+    let mut session = session(&[
+        ("large", NOW - 20 * DAY, NOW - 20 * DAY, 100_000 * LARGE),
+        ("grown", NOW - 20 * DAY, NOW - DAY, LARGE),
+        ("new", NOW - DAY, NOW - DAY, 10),
+        ("empty", NOW - DAY, NOW - DAY, 0),
+        ("tomorrow", NOW + DAY, NOW + DAY, 10),
+    ]);
+    let answer = ask(&mut session, map(json!(1)));
+    let items = answer["ok"]["blocks"].as_array().unwrap().iter();
+    let items: Vec<_> = items.map(|block| block["item"].clone()).collect();
+    assert_eq!(items, [json!(1), json!(2), Value::Null]);
+
+    let mut light = |file: Value, from: i64| {
+        let question = json!({"ask": "light", "map": 1, "from": from, "file": file});
+        ask(&mut session, question)
+    };
+    let expected = |files: u64, bytes: u64, may_have_grown: bool| json!({"arrived": {"files": files, "bytes": bytes}, "may_have_grown": may_have_grown});
+    let week = NOW - 7 * DAY;
+    assert_eq!(light(json!(3), week)["ok"]["file"], expected(0, 0, true));
+    assert_eq!(light(json!(3), 0)["ok"]["file"], expected(1, LARGE, false));
+    assert_eq!(light(json!(4), week)["ok"]["file"], expected(1, 10, false));
+    assert_eq!(light(json!(5), week)["ok"]["file"], expected(1, 0, false));
+    assert_eq!(light(json!(6), week)["ok"]["file"], expected(0, 0, false));
+    // Only if it was asked for, and only for files that there are.
+    assert!(light(Value::Null, week)["ok"].get("file").is_none());
+    for none in [json!(0), json!(1), json!(7), json!("ntfs")] {
+        assert!(light(none, week)["error"].is_string());
+    }
 }
 
 #[test]

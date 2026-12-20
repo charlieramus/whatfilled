@@ -42,15 +42,12 @@ impl Tree {
         let [drive, ntfs, unknown] = [entries, entries + 1, entries + 2].map(number);
 
         let parents: Vec<u32> = (listing.entries.iter().take(entries))
-            .map(
-                |entry| match entry.names.first().and_then(|name| name.parent) {
-                    _ if is_ntfs_own(entry) => ntfs,
-                    Some(parent) if is_top(listing.entries.get(parent)) => drive,
-                    Some(parent) if parent < entries => number(parent),
-                    _ if is_top(Some(entry)) => drive,
-                    _ => unknown,
-                },
-            )
+            .map(|entry| match folder_of(listing, entry) {
+                Item::Drive => drive,
+                Item::NtfsOwn => ntfs,
+                Item::At(folder) if folder < entries => number(folder),
+                Item::At(_) | Item::Unknown => unknown,
+            })
             .chain([drive; GROUPS])
             .collect();
 
@@ -234,12 +231,25 @@ fn number(at: usize) -> u32 {
     u32::try_from(at).unwrap_or(u32::MAX)
 }
 
+/// The folder or group that a file or folder is in, by its first name. For the top folder, this is the
+/// drive, which it stands for.
+pub(crate) fn folder_of(listing: &Listing, entry: &Entry) -> Item {
+    let parent = entry.names.first().and_then(|name| name.parent);
+    match parent.map(|at| (at, listing.entries.get(at))) {
+        _ if is_ntfs_own(entry) => Item::NtfsOwn,
+        Some((_, folder)) if is_top(folder) => Item::Drive,
+        Some((at, Some(_))) => Item::At(at),
+        _ if is_top(Some(entry)) => Item::Drive,
+        _ => Item::Unknown,
+    }
+}
+
 fn is_ntfs_own(entry: &Entry) -> bool {
     entry.reference.record < FIRST_NORMAL_RECORD && entry.reference.record != ROOT
 }
 
 /// Whether this is the top folder, which the drive itself stands for.
-fn is_top(entry: Option<&Entry>) -> bool {
+pub(crate) fn is_top(entry: Option<&Entry>) -> bool {
     entry.is_some_and(|entry| {
         let parent = entry.names.first().and_then(|name| name.parent);
         entry.reference.record == ROOT && entry.is_directory && parent.is_none()
