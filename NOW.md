@@ -9,12 +9,12 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 |---|---|---|
 | `UPDATELOGV1.md` | v1 1/3: the NTFS parser | Done, all 7 stages |
 | `UPDATELOGV2.md` | v1 2/3: command line, admin helper, "arrived" and "may have grown", first release | Done, all 7 stages |
-| `UPDATELOGV3.md` | v1 3/3: window, live demo, launch | Done, all 8 stages. **v1 is complete, but v0.2.0 is not published yet** (see Next) |
+| `UPDATELOGV3.md` | v1 3/3: window, live demo, launch | Done, all 8 stages. **v1 is complete and published** |
 
 ## Working
 **The window.** `whatfilled-window.exe` reads a drive and shows a map and a timeline. Dragging over the timeline lights up what arrived, a click goes into a folder, and a file can be shown in Explorer. Charlie tried it on C: and it told them what filled the drive. It is usable after about half a second, and needs up to about 900 MB of memory while it reads, all parts together.
 
-**The demo** is the same page and the same parser in the browser, on a made-up disk. It is ready, but not published yet. Its address will be https://charlieramus.github.io/whatfilled/. `docs/demo.md` says how to build it and how to put it into another page.
+**The demo** is the same page and the same parser in the browser, on a made-up disk. It is online at https://charlieramus.github.io/whatfilled/ since 2026-12-19, and every push to `main` that passes CI updates it. `docs/demo.md` says how to build it and how to put it into another page.
 
 **The command.** `whatfilled C: --since 7d` shows what arrived and what may have grown, on the first run. Charlie tried it on C: and found the answer useful. It takes about half a minute after the admin prompt, and up to about 785 MB of memory for both programs together.
 
@@ -31,7 +31,7 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | `crates/arrivals` | The two answers, as pure logic. Builds for WebAssembly |
 | `crates/ntfs` | The parser. Builds for WebAssembly |
 
-**Releases.** A tag that starts with `v` makes a draft with a checksum and a build attestation (`.github/workflows/release.yml`). It starts the window on Windows with WebView2, where it reads a real C:, and without WebView2. Only Charlie decides when to publish. `v0.2.0` is not out yet. `v0.2.0-rc.1` is a private trial of it. [`v0.1.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.1.0) is out since 2026-12-19, and the public download passes its checksum and attestation. The repo is public since the same day.
+**Releases.** A tag that starts with `v` makes a draft with a checksum and a build attestation (`.github/workflows/release.yml`). It starts the window on Windows with WebView2, where it reads a real C:, and without WebView2. Only Charlie decides when to publish. [`v0.2.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.2.0), the first one with the window, is out since 2026-12-19, and its public download passes its checksum and attestation. [`v0.1.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.1.0) is out since 2026-12-19, and the public download passes its checksum and attestation. The repo is public since the same day.
 
 **The parser.** It lists every file in an NTFS image, and matches Windows exactly on the test volume. Damaged and malicious images end in an error or a partial list, with limits on time and memory, and CI fuzzes the parser on every push. On Charlie's C: drive (1.85 million files and folders) it reads every record in about 25 seconds, with at most 366 MB of memory, and the total is within 0.1% of WinDirStat's once hard links are counted the same way.
 
@@ -61,8 +61,7 @@ Could be better:
 - Not signed, so Windows warns about it. Applying to SignPath Foundation is planned after the release.
 
 ## Next
-1. The test with a second person, with the zip of `v0.2.0-rc.1`. Fix what stops them.
-2. Each on Charlie's word: merge; publish the demo (Pages with "GitHub Actions" as source, the variable `PUBLISH_DEMO` set to `true`, and the address as the repo's homepage); tag `v0.2.0`, publish the draft and check the public zip. The README already links to the demo and names v0.2.0, so these belong close together.
-3. Then the winget request, also on Charlie's word: put the checksum of the published zip into `scripts/winget`. Microsoft's contributor agreement can only be accepted by Charlie.
+1. The test with a second person, with `v0.2.0`. What stops them is fixed in `v0.2.1`.
+2. The winget request, on Charlie's word. `scripts/winget` has the checksum of the published zip. Microsoft's contributor agreement can only be accepted by Charlie.
 
 After that: no new features until people have used it. Apply to SignPath Foundation, and fix what the first users report. Saved scans, the USN journal and the backup checker stay deferred (see `PLAN.md`).

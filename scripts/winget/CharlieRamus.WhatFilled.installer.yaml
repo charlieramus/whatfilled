@@ -20,7 +20,6 @@ Dependencies:
 Installers:
 - Architecture: x64
   InstallerUrl: https://github.com/charlieramus/whatfilled/releases/download/v0.2.0/whatfilled-v0.2.0-windows-x64.zip
-  # Filled in from SHA256SUMS.txt when v0.2.0 is published.
-  InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
+  InstallerSha256: 5588235644E126D85B0FAF7D08441EC752A8BC254A251421F1B07A1D35F91ADE
 ManifestType: installer
 ManifestVersion: 1.28.0

@@ -637,3 +637,5 @@ The changes of this stage came after that clone. For them, format, clippy, the 3
 - The portfolio has a live demo that runs the real parser and not a mock-up.
 - Still deferred on purpose (see `PLAN.md`): saved scans, the USN journal, the backup checker, and any feature that changes files.
 - **Next:** no new features until people have used it. Apply to SignPath Foundation for free signing, which asks for an existing release and some reputation, and fix what the first users report.
+
+**Afterwards, on Charlie's word (item 6):** merged as `2fa2598`. The demo is online at https://charlieramus.github.io/whatfilled/. Tried there in Edge, also at 360 pixels and in a frame with `sandbox`: no errors, and it asks no other site for anything. v0.2.0 is published. Its public zip is the same as the checked draft, passes its checksum and `gh attestation verify` for the tag, and Defender finds nothing. CI on the Stage 8 commit (`56c1199`) and on the merge is green. Still open: item 2, the second person, and item 7, winget.
