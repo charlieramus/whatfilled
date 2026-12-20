@@ -1,0 +1,10 @@
+:root {
+  color-scheme: light dark;
+  font: 16px/1.5 "Segoe UI", system-ui, sans-serif;
+}
+
+main {
+  max-width: 40rem;
+  margin: 4rem auto;
+  padding: 0 1rem;
+}

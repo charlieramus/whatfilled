@@ -33,6 +33,27 @@ admin, uses the standard library and our parser.
 |---|---|---|
 | *(none but our own crates)* | runtime | Arguments are read by hand, and the report is plain text |
 
+## The window (`ui/app`)
+
+A separate workspace with its own `Cargo.lock` and `deny.toml`, so nothing here can get into the
+command, the parser, or the helper that runs as admin. CI checks its licences and advisories too.
+
+| Dependency | Kind | Why |
+|---|---|---|
+| `tauri` | runtime | Opens a window with our page in it, through the WebView2 that Windows has. Only the features `wry` (the window) and `custom-protocol` (the page is inside the program) are on |
+| `serde` | runtime | Turns our answers into JSON for the page. Tauri needs it anyway |
+| `whatfilled-helper` | runtime | Our own: starts the helper and gets the list |
+| `tauri-build` | build | Puts the icon, the page and the list of allowed commands into the program |
+
+**What comes along:** about 200 crates from others for the program, where the command has 2. About
+120 of them are code in the program, and the rest only run while it is built. See them with
+`cargo tree -e normal` in `ui/`. Five names come in two versions, listed in `ui/deny.toml`.
+
+**Licences other than MIT:** Apache-2.0, Unicode-3.0, Zlib and MPL-2.0. Five crates have MPL-2.0:
+`cssparser`, `cssparser-macros`, `dtoa-short`, `option-ext` and `selectors`. Whoever ships a program
+with them has to say how to get the source of those files, and has to publish changes to them. We change nothing, so
+the release has to include the licence and a link to the source of each, at the version that we use.
+
 ## Fuzzing (`crates/ntfs/fuzz`)
 
 A separate package with its own `Cargo.lock`, so the parser's own build never sees these. The

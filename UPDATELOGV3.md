@@ -81,7 +81,48 @@ main Cargo.lock has no new package. Report every measurement, and the list of co
 
 ## Stage 1 Report
 
-_Pending._
+**Done by Claude. Charlie accepted the admin prompt for the measurement on C:. Tauri fits, but one of the three reasons to stop came up: WebView2 makes a connection that can't be explained. Charlie decided to go on (see 6).**
+
+**1. The workspace** is `ui/`, with its own `Cargo.lock` and `deny.toml`, and `ui/app` (`whatfilled-window.exe`) on Tauri 2.13.1. Of Tauri's features only `wry` (the window) and `custom-protocol` (the page is inside the program) are on. The page is in `ui/page`, so that the demo can use it too. The icon is a stand-in until Stage 4. The main `Cargo.lock` and `deny.toml` are unchanged.
+
+**2. Dependencies:** 199 crates from others, about 120 of them as code in the program and the rest only while building. Licences beside MIT: Apache-2.0, Unicode-3.0, Zlib, and MPL-2.0 for five crates, which are listed by name. Five names come in two versions, also listed by name. `DEPENDENCIES.md` says what MPL-2.0 asks for.
+
+**3. The button** calls `read_drive` on a thread of its own, and the page shows the number of files and the total.
+
+**4. The System32 rule** works with WebView2, unchanged. The finished program has the flag in it (`DependentLoadFlags` 0x800), and needs no DLL that isn't part of Windows.
+
+**5. The page is locked down:** the content security policy allows our own files and calls to our own program, the page can call one command and nothing of Tauri's, and other addresses, new windows and downloads are refused.
+
+**6. Measured on Charlie's PC** (release build, 8.0 MB)
+
+| | |
+|---|---|
+| From start to a usable button | 0.5 to 0.6 s, the first time 1.0 to 1.8 s |
+| Memory while idle, with WebView2's 6 processes | 144 MB private |
+| C: from the click to the answer, with the prompt | 28 s |
+| Most memory while reading, everything together | 833 MB private (working sets: 1,016 MB, which counts shared memory more than once) |
+| Most of each | helper 404 MB, window 362 MB, WebView2 143 MB |
+| The window stopped responding | never, in 210 samples |
+
+- **Files:** WebView2 writes about 130 files (7 MB) into the folder that we give it. That is now a folder of its own among the temporary files, removed when the window closes. After a crash, the next window removes it, but never that of a window that is still open. Both were tried. Beside that folder, a watch on the user's `AppData` and on `ProgramData` found no file of the window's. Places that only an admin can watch were not checked, such as the list of started programs that Windows keeps in `C:\Windows\Prefetch`.
+- **Connections:** our own code makes none, but WebView2 does, all to Microsoft. Eight windows were recorded for 9 to 11 minutes each, none of which had read a drive.
+
+| When | To | What | Can it be switched off? |
+|---|---|---|---|
+| At the start | `config.edge.skype.com` | Settings for Edge | With `--disable-background-networking` |
+| After 1 minute, about 10 requests | `edge.microsoft.com` | Updates of WebView2's components | With `--disable-component-update` as well |
+| In 3 of the 8 windows, after 98 or about 469 seconds | `40.99.226.114` and `40.99.164.242` | **Unexplained.** The certificate is for `outlook.com`, `*.office.com` and others of Microsoft's | Not with those two |
+
+  - Microsoft advises against such switches in finished programs, and documents no other way for these connections. They are not set. With both, one window made neither of the first two connections in 10 minutes.
+  - The unexplained one comes from WebView2's main process and is not in its own network log. Its server name, its cause and what it sends are not known. A last try with four windows did not catch it.
+  - Connections after a drive was read were not recorded.
+  - **Charlie decided on 2026-12-19 to go on.** The demo doesn't need Tauri. This has to be settled in Stage 6, and until then nothing may call the window "offline".
+
+**7. Without WebView2** Tauri shows a message after less than half a second: "Could not find the WebView2 Runtime", with the address to get it. After OK the program ends with exit code 1. The message has the title "Error" and not our name. This was tried by pointing WebView2 to an empty folder, not on a Windows that really lacks it: Windows Home has no Sandbox. Stage 7 tries that in the release workflow.
+
+**Tests:** 2 new ones, for the temporary folder and for which addresses the page may open.
+
+**Verify (local):** for both workspaces, format, clippy, all tests and `cargo deny check` pass, and so does the wasm32 build of the main one. CI checks `ui/` with two new jobs. The CI result of this commit is added with Stage 2.
 
 ---
 
@@ -236,6 +277,8 @@ Join the page from Stage 4 and the window from Stage 1.
    through a command line. If the file is gone by now, say so.
 5. A new scan replaces the old one, and frees its memory first.
 6. Apply what Stage 1 found about files on the disk and connections.
+   Settle the connection that Stage 1 could not explain: find its server name with a recording as
+   admin, also after a drive was read. Charlie decides whether the window can ship with it.
 7. Real size: on Charlie's C:, the map follows the slider, and going into folders feels immediate.
 8. Charlie uses it on C: and says whether it answers the question, and what is confusing. Fix that.
 

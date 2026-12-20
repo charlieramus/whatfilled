@@ -1,0 +1,6 @@
+{
+  "identifier": "main",
+  "description": "Our own commands, and nothing of Tauri's.",
+  "windows": ["main"],
+  "permissions": ["allow-read-totals"]
+}
