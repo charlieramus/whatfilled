@@ -266,6 +266,8 @@ Verify: the full check set; CI green; the published zip passes the checksum and
 
 **CI of Stage 3** (`84ee684`): CI and fuzzing are green. The CI result of this commit is not in here, but the trial commit has the same code. The temporary branch for the trial is deleted.
 
+**Afterwards, on Charlie's word (item 7):** merged as `c244d92` after CI and fuzzing were green on the last commit, and green again on the merge, with the demo. Tagged `v0.4.0`. The release workflow failed once in its start test, because Docker was not running on GitHub's Windows machine, so the test without WebView2 could not start. The window's own test had passed. The failed jobs were run again and passed. The draft passed its checksum, `gh attestation verify` named the merge commit, Defender found nothing, and `whatfilled.exe` from it says 0.4.0. **v0.4.0 is published since 2026-12-20.** Its public zip is the same as the checked draft, to the byte, and passes `gh attestation verify`. **The public demo** has the same page as the merge, and in Chrome it shows the free space under the answer, the kinds, the two views and the new note above the map, and has the free space in the copied text. Still open: item 8, the second person.
+
 ---
 
 # After These Stages

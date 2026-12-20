@@ -15,7 +15,7 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | `UPDATELOGV6.md` | v0.3.0 3/3: copy the answer as text, and the release | Done, all 4 stages. **v0.3.0 is published** |
 | `UPDATELOGV7.md` | v0.4.0 1/3: from the answer to the file | Done, all 3 stages |
 | `UPDATELOGV8.md` | v0.4.0 2/3: what kind of files | Done, all 4 stages |
-| `UPDATELOGV9.md` | v0.4.0 3/3: how full the drive is, and the release | Done, all 4 stages, except for the release itself: `v0.4.0` waits for Charlie's word |
+| `UPDATELOGV9.md` | v0.4.0 3/3: how full the drive is, and the release | Done, all 4 stages. **v0.4.0 is published** |
 
 ## Working
 **The window.** `whatfilled-window.exe` reads a drive and shows a map and a timeline. Dragging over the timeline lights up what arrived, a click goes into a folder, and a file can be shown in Explorer. Charlie tried it on C: and it told them what filled the drive. It is usable after about half a second, and needs up to about 950 MB of memory while it reads, all parts together. From the click to the answer, C: took between 23 and 40 s, and 29 s the last time.
@@ -27,7 +27,7 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 - **The biggest day.** Under the large answer, the window and the demo say on which day of the chosen period the most arrived. A click chooses that day, and the same line leads back. It is about what arrived only, and the command doesn't have it.
 - **Copy as text.** A box shows the answer as the command writes it. It can be changed there and then copied. `crates/cli/tests/report.txt` keeps both the same.
 
-**New in v0.4.0.** Charlie tried all of it on C: on 2026-12-20: it works, and feels pretty good. It is not bare any more, and almost too crowded with text, but fine for the people that it is made for.
+**New in v0.4.0,** published on 2026-12-20. Charlie tried all of it on C: on 2026-12-20: it works, and feels pretty good. It is not bare any more, and almost too crowded with text, but fine for the people that it is made for.
 - **Rows lead to the map.** A click on a row of either list shows that folder or file on the map, with its details and "Show in Explorer", and "Back to the list" returns to the row. It works for files that are too small for a block too.
 - **The biggest new files.** "Files" above the arrived list shows the 100 largest files that arrived, as another view of the same total. "Folders" comes first. On C:, 7 of the first 8 files are in one of the first 8 folders, but Charlie finds that the list shows something different.
 - **What kind of files.** "Arrived" says how much of it is videos, programs and games, and so on, in eight kinds by the ending of the name. A click lights only that kind on the map, and nothing else changes. The list of endings is `crates/arrivals/src/categories.rs`. On C:, "Other" is 22.4% of what arrived in 7 days, 25.9% in 30 and 26.5% in 90.
@@ -50,7 +50,7 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | `crates/arrivals` | The two answers, the labels and the kinds, as pure logic. Builds for WebAssembly |
 | `crates/ntfs` | The parser. Builds for WebAssembly |
 
-**Releases.** A tag that starts with `v` makes a draft with a checksum and a build attestation (`.github/workflows/release.yml`). It starts the window on Windows with WebView2, where it reads a real C:, and without WebView2. Only Charlie decides when to publish. [`v0.3.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.3.0) is out since 2026-12-20, and its public download passes its checksum and attestation. [`v0.2.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.2.0), the first one with the window, is out since 2026-12-19, and its public download passes its checksum and attestation. [`v0.1.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.1.0) is out since 2026-12-19, and the public download passes its checksum and attestation. The repo is public since the same day.
+**Releases.** A tag that starts with `v` makes a draft with a checksum and a build attestation (`.github/workflows/release.yml`). It starts the window on Windows with WebView2, where it reads a real C:, and without WebView2. Only Charlie decides when to publish. [`v0.4.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.4.0) is out since 2026-12-20, and its public download passes its checksum and attestation. [`v0.3.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.3.0) is out since 2026-12-20, and its public download passes its checksum and attestation. [`v0.2.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.2.0), the first one with the window, is out since 2026-12-19, and its public download passes its checksum and attestation. [`v0.1.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.1.0) is out since 2026-12-19, and the public download passes its checksum and attestation. The repo is public since the same day.
 
 **The parser.** It lists every file in an NTFS image, and matches Windows exactly on the test volume. Damaged and malicious images end in an error or a partial list, with limits on time and memory, and CI fuzzes the parser on every push. On Charlie's C: drive (1.85 million files and folders) it reads every record in about 25 seconds, with at most 366 MB of memory, and the total is within 0.1% of WinDirStat's once hard links are counted the same way.
 
@@ -86,9 +86,8 @@ Could be better:
 - Not signed, so Windows warns about it. Applying to SignPath Foundation is planned after the release.
 
 ## Next
-1. The release of `v0.4.0`, when Charlie says so: merge, tag, publish the draft, and check the public zip and the demo.
-2. The test with a second person, with `v0.4.0`. It can be over a call with a shared screen. What stops them is fixed before `v0.5.0` starts.
-3. `v0.5.0`, not written yet: read again and compare (in memory only), then an installer with an entry in the Start menu.
-4. The winget request, with the installer of `v0.5.0` and on Charlie's word. Only Charlie can accept Microsoft's contributor agreement. The manifest of `v0.3.0` in `scripts/winget` is not sent: it is for a zip, and changing the kind of installer later can stop updates.
+1. The test with a second person, with `v0.4.0`. It can be over a call with a shared screen. What stops them is fixed before `v0.5.0` starts.
+2. `v0.5.0`, not written yet: read again and compare (in memory only), then an installer with an entry in the Start menu.
+3. The winget request, with the installer of `v0.5.0` and on Charlie's word. Only Charlie can accept Microsoft's contributor agreement. The manifest of `v0.3.0` in `scripts/winget` is not sent: it is for a zip, and changing the kind of installer later can stop updates.
 
 After that, once some people use it: apply to SignPath Foundation, after asking them about Microsoft's `WebView2LoaderStatic.lib` in the window, and fix what the first users report. The USN journal and the backup checker stay deferred (see `PLAN.md`).
