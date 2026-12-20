@@ -158,7 +158,58 @@ Verify: the full check set. Report the numbers, and what Charlie said.
 
 ## Stage 3 Report
 
-_Pending._
+**Done. Charlie accepted two admin prompts and tried everything new on C: (416.0 GB in 1.6 million files). It all works, and it feels "pretty good". Two things were changed after that: where the free space stands, and how the page shows that only one kind is lit.**
+
+**What Charlie said**
+- **Rows:** they work perfectly, and so does "Show in Explorer".
+- **Biggest files:** they show something different than the folders.
+- **Kinds and slider:** they work. But after a click on a kind, it is somewhat unclear that the whole map changes to that kind.
+- **Free space:** it is right. But above the large answer it is distracting, and could be put together with the line below it.
+- **Does it still feel bare?** No, rather almost too crowded with text. But it is a lot of data, and most of the text is names of files, so it is fine, above all for the people that it is made for.
+
+**Changed after that**
+- **The free space** is now in the line under the answer: "In 611 files on C:, which has 99.5 GB free of 500.0 GB." This changes the place from Stage 2, and there is one line less. The plan says that it must not look like a result of what arrived. "Which has" is about the drive, and not about the files. If nothing arrived, it says "C: has 99.5 GB free of 500.0 GB."
+- **One kind:** the note above the map, "Only videos that arrived are lit: 38.7 GB on C:", now looks like the pressed button that was clicked, black with white letters. In a contrast theme, it has a frame.
+- Charlie has not seen these two yet. They were made on the made-up disk.
+
+**How full, beside Explorer:** before and after reading, the size is the same to the byte, and the free space was less than 0.3 MB away. Windows' numbers make 419.8 GB in use, and all files are 416.0 GB. `LIMITS.md` says why.
+
+**Kinds:** the shares of what arrived
+
+| | 7 days | 30 days | 90 days |
+|---|---|---|---|
+| "Other" now | 22.4% | 25.9% | 26.5% |
+| "Other" in V8, measured before the last four endings | 34.7% | 36.2% | 33.9% |
+| "Other" in V8, worked out with them | 23% | 27% | 27% |
+| Programs and games | 67.3% | 64.2% | 56.6% |
+| Virtual disks | 6.6% | 5.4% | 12.9% |
+| Archives and disk images | 3.0% | 2.7% | 2.2% |
+| Pictures | 0.6% | 1.7% | 1.8% |
+| Videos, documents, music and sound | 0.0% | 0.0% | 0.0% |
+| All of it | 89.3 GB | 107.7 GB | 147.4 GB |
+
+**Biggest files:** for 7 and 30 days, 7 of the first 8 files are in one of the first 8 places, and for 90 days 6. The first 8 files are 12 to 17% of what arrived, and the whole list of 100 is 26 to 30%.
+
+**The command and "Copy as text"** for the same period, since a midnight: 24 lines each, with the free space as the second one, and 23 are the same. The other one has the total, 89.3 GB in 342,349 files in the window and in 342,353 in the command, which read the drive a minute later.
+
+**Measured,** beside Stage 3 of V6
+
+| | V6 | Now |
+|---|---|---|
+| From the click to the answer, with the prompt | 40 s | 29 s |
+| Most memory, everything together | 886 MB private, 1,071 MB working sets | 924 MB private, 1,084 MB working sets |
+| Most of each | helper 419, window 544, WebView2 238 MB | helper 463, window 570, WebView2 288 MB |
+| The window stopped responding | never, in 418 samples | never, in 304 samples |
+| Slider to the next picture, 60 steps | median 17 ms, worst 53 ms | median 19 ms, worst 28 ms |
+| The same with "Other" lit | | median 16 ms, worst 21 ms |
+| Going into a folder | median 54 ms, 6 folders | 28 ms, only 2 folders |
+| The two lists | 54 ms for a day, 515 ms for 8 years | 96 ms for a day, 627 ms for 8 years |
+
+- **Lighting one kind** takes 12 ms instead of 7, and 18 at worst. That can't be seen on the slider.
+- **The memory is a little over the "about 900 MB"** in `README.md` and `NOW.md`. The drive has roughly 100,000 files more than in V6. Stage 4 has to change that number.
+- **The lists are slower** because they have the biggest files and the kinds now. They wait until the slider rests.
+
+**Verify:** format, clippy and `cargo deny check` for both workspaces, the WebAssembly build, 190 tests with Rust, the demo build, 26 tests with `node --test`, and the browser test in Chrome with both changes in it. All pass. CI and fuzzing are green for Stage 2 (`f28f927`). Looked at in light, dark, a contrast theme and at 360 pixels, with one kind, without one, and with nothing arrived.
 
 ---
 

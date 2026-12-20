@@ -71,6 +71,10 @@ h2 + .quiet { margin-top: 0.4rem; }
 #trail span, #trail button { overflow: hidden; max-width: 16rem; text-overflow: ellipsis; white-space: nowrap; }
 #trail button, #all { min-height: 2rem; padding: 0.1rem 0.3rem; border: 0; text-decoration: underline; text-underline-offset: 3px; }
 .keys { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.875rem; }
+#shown { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+/* With one kind lit: as the pressed button that did it, because all of the map is about that now. */
+#shown.only { padding: 0 0.6rem; border-radius: 6px; background: var(--ink); color: var(--ground); font-weight: 600; }
+#shown.only button { background: none; color: inherit; }
 .key { flex: none; width: 1rem; height: 1rem; }
 .keys .old { margin-left: 0.75rem; }
 .key.new { background: var(--new); }
@@ -155,6 +159,10 @@ button:disabled { color: var(--soft); border-style: dashed; cursor: default; }
 #size { margin-top: 2rem; }
 
 @media (max-width: 34rem) {
+  /* It needs two lines here, and only one if nothing arrived. */
+  #files { min-height: 3rem; }
+  #shown.only { display: grid; grid-template-columns: auto 1fr; gap: 0 0.5rem; padding: 0.3rem 0.6rem; }
+  #shown.only button { grid-column: 2; justify-self: start; padding-left: 0; }
   #lists li { grid-template-columns: 5.25rem 1fr; }
   #lists small { grid-column: 2; }
 }
@@ -175,6 +183,8 @@ button:disabled { color: var(--soft); border-style: dashed; cursor: default; }
   .block:not(.grown) { border-color: GrayText; }
   .name { color: var(--ink); }
   button[aria-pressed="true"] { background: Highlight; color: HighlightText; }
+  /* A frame and no background, because the key in it has the colour of the map. */
+  #shown.only { background: Canvas; color: CanvasText; outline: 2px solid Highlight; }
   #kinds [aria-pressed="true"] i { --new: HighlightText; --quiet: Highlight; }
   .slider input::-webkit-slider-thumb { forced-color-adjust: none; }
   .slider input::-moz-range-thumb { forced-color-adjust: none; }

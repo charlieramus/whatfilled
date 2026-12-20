@@ -126,8 +126,7 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         const text = await page.run("return document.body.innerText");
         assert.match(text, /This disk is made up/);
         assert.match(text, /\d+\.\d GB arrived in the last 7 days/);
-        // How full the drive is stands before the answer, so it can't be read as a result of it.
-        assert.match(text, /C: \d+\.\d GB free of 500\.0 GB\s+\d+\.\d GB arrived/);
+        assert.match(text, /In \d+ files on C:, which has \d+\.\d GB free of 500\.0 GB\./);
         assert.match(text, /C:\\Games\\Tidewick Hollow/);
         assert.match(text, /C:\\VMs\\workshop\.vhdx/);
         // What well-known places are, in both lists.
@@ -172,6 +171,7 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         await page.wait(`document.getElementById("lit").textContent.startsWith("Only")`);
         assert.equal(await text("#lit"), `Only videos that arrived are lit: ${size} on C:`);
         assert.equal(await text("#spoken"), "Only videos that arrived are lit on the map.");
+        assert.equal(await page.run(`return document.getElementById("shown").className`), "only");
         assert.deepEqual([await rest(), await marks()], [before, grown]);
         assert.notDeepEqual(await heights(), all);
         const pressed = () => page.run(`return [...document.querySelectorAll("#kinds [aria-pressed=true]")].map((row) => row.value)`);
@@ -207,6 +207,7 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         await page.wait(`document.getElementById("lit").textContent === "Arrived"`);
         assert.equal(await page.run("return document.activeElement.id"), "map");
         assert.deepEqual([await pressed(), await heights()], [[], all]);
+        assert.equal(await page.run(`return document.getElementById("shown").className`), "");
         await page.click(videos);
         await page.wait(`document.getElementById("lit").textContent.startsWith("Only")`);
         await page.click(videos);

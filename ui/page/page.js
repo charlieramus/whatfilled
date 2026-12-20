@@ -150,7 +150,16 @@ export async function show(ask, reveal) {
     return `${what} ${words(about, now)}`;
   }
 
-  /** The line under the answer. It is always the same button, so that it keeps the focus. */
+  /** Where that is, and how full the drive is now. "which has" keeps the two apart: the free space is
+   * not a result of what arrived. */
+  function about({ files }) {
+    const where = `In ${count(files, "file")} on ${letter}:`;
+    if (!space) return files > 0 ? `${where}.` : "";
+    const full = spaceWords(space);
+    return files > 0 ? `${where}, which has ${full}.` : `${letter}: has ${full}.`;
+  }
+
+  /** The line under that. It is always the same button, so that it keeps the focus. */
   function showBiggest() {
     let text = "";
     if (before) {
@@ -253,9 +262,8 @@ export async function show(ask, reveal) {
         lit = { ...answer, kind: only };
         aloneLit = { of: file, ...lit.file };
         light(drawn, map, lit);
-        const { files } = lit.total;
         $("answer").textContent = headline(lit.total, during);
-        $("files").textContent = files > 0 ? `On ${letter}:, in ${count(files, "file")}.` : "";
+        $("files").textContent = about(lit.total);
         showWhatIsLit(during);
         showArrivedInChosen();
       }
@@ -275,6 +283,7 @@ export async function show(ask, reveal) {
   function showWhatIsLit(during) {
     $("lit").textContent = lit.kind ? onlyLit(lit.kind, lit.of_kind.total, during) : "Arrived";
     $("all").hidden = lit.kind === null;
+    $("shown").classList.toggle("only", lit.kind !== null);
   }
 
   function pressKind() {
@@ -698,8 +707,6 @@ export async function show(ask, reveal) {
   $("span").addEventListener("change", () => run(showDays));
 
   $("drive").hidden = false;
-  $("space").textContent = space ? `${letter}: ${spaceWords(space)}` : "";
-  $("space").hidden = !space;
   const { files, bytes } = drive.total;
   $("size").textContent = `${letter}: has ${size(bytes)} in ${count(files, "file")}.`;
   await showDays();

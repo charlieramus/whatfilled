@@ -2,7 +2,7 @@
 
 Charlie chose this look, "Daylight", over a second one ("Floor plan", with outlines, violet and the lists beside the map) on 2026-12-19. The page is in `ui/page`, for the demo and the window.
 
-**In this order:** how full the drive is, the answer as one large sentence, the biggest day, the map over the full width, the details of the chosen block, the slider, the two answers as lists, with the kinds of files at the top of what arrived, and the button that shows them as text.
+**In this order:** the answer as one large sentence, in how many files and how full the drive is, as one line, the biggest day, the map over the full width, the details of the chosen block, the slider, the two answers as lists, with the kinds of files at the top of what arrived, and the button that shows them as text.
 
 **Colour has two jobs, and no others:**
 
@@ -20,7 +20,7 @@ Everything else is grey, white or near black. The pair was checked for the commo
 **Rules**
 - Flat: no gradients, shadows or animation.
 - The two answers never share a number, a list or a colour.
-- How full the drive is stands above the answer, in small grey letters and without a bar, a colour or a warning. It is about now and not about the period, so it never stands below the answer, where it would look like a result of it. If Windows doesn't know it, the line is left out. The line at the bottom counts the files. The two don't add up exactly, so they are never side by side.
+- How full the drive is stands in the line under the answer, without a bar, a colour or a warning. It is about now and not about the period, so the words keep the two apart: "In 611 files on C:, which has 99.5 GB free of 500.0 GB." If Windows doesn't know it, that part is left out. The line at the bottom counts all files. The two don't add up exactly, so they are never side by side.
 - Words and numbers are the same as in the command. `crates/cli/tests/words.txt` has examples that both are tested with.
 - Names from the drive are only ever put in as text.
 - What a well-known file or folder is stands below its path in small grey letters, and never instead of the path.
@@ -32,7 +32,7 @@ Everything else is grey, white or near black. The pair was checked for the commo
 - "Folders" and "Files" are two views of one total. They are never side by side, and the total stands above both.
 - The kinds of files stand inside "Arrived", between its total and the lists, because they are that total told in another way. "May have grown" has none. Each has its size, its words, and a flat bar for its share on a grey track. They are told apart by words and length, and never by new colours.
 - A kind is a button that stays pressed, in the colours of any pressed button. It lights only its files on the map, and no number anywhere else changes.
-- The key above the map always says what orange means: "Arrived", or the one kind that is lit, how much that is, and the way back. With a kind chosen, the map says "lit" and not "arrived", and the details say both.
+- The key above the map always says what orange means: "Arrived", or the one kind that is lit, how much that is, and the way back. With a kind chosen, this part looks like the pressed button that did it, because the whole map is about that kind then, and the map says "lit" and not "arrived", and the details say both.
 - The page only scrolls by itself after a click on a row, on a kind, or on "Back to the list", and never moves another page around it.
 - The box with the answer as text is the only thing that opens over the page. It is flat, with a border and no shadow. Its text has letters of equal width, because it has columns, and long lines go on in the next one, so that everything can be read before it is copied.
 - The map is a picture. Whatever it says, the lists or the details say too.
