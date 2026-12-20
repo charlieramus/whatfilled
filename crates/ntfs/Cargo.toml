@@ -13,4 +13,4 @@ publish.workspace = true
 
 [dev-dependencies]
 flate2 = "1"
-whatfilled-made-up = { path = "../made-up", version = "0.2.0" }
+whatfilled-made-up = { path = "../made-up", version = "0.3.0" }

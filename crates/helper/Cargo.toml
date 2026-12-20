@@ -9,7 +9,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-whatfilled-ntfs = { path = "../ntfs", version = "0.2.0" }
+whatfilled-ntfs = { path = "../ntfs", version = "0.3.0" }
 
 [dependencies.windows-sys]
 version = "0.101"
@@ -34,4 +34,4 @@ features = [
 
 # For the tests only: volumes that are built by hand.
 [dev-dependencies]
-whatfilled-made-up = { path = "../made-up", version = "0.2.0" }
+whatfilled-made-up = { path = "../made-up", version = "0.3.0" }

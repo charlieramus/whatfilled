@@ -5,7 +5,7 @@ arrived, on the first run, with no earlier scan. It reads the index of files tha
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="ui/demo/still-dark.webp">
-  <img src="ui/demo/still-light.webp" alt="WhatFilled's window: 115.9 GB arrived in the last 7 days. A map of the drive shows in orange what arrived, and striped in blue what may have grown. Below it is a timeline of 90 days with the last 7 chosen.">
+  <img src="ui/demo/still-light.webp" alt="WhatFilled's window: 120.0 GB arrived in the last 7 days. A map of the drive shows in orange what arrived, and striped in blue what may have grown. Below it is a timeline of 90 days with the last 7 chosen.">
 </picture>
 
 **[Try it in your browser](https://charlieramus.github.io/whatfilled/).** That is the same parser and
@@ -15,6 +15,10 @@ the same page, on the made-up disk in the picture.
 - **Striped blue** are large files that were there before and changed since. They may have grown, but by
   how much can't be measured from one scan.
 - Click a folder to go into it, or a file to see its dates and to show it in Explorer.
+- Under the answer is the **biggest day** of the period. One click shows what arrived on it.
+- Well-known files and folders **say what they are**, such as "Windows hibernation file".
+- **Copy as text** puts the answer into a message to somebody who can help. You see it first, and can
+  take lines out.
 
 ## Download
 You need 64-bit Windows on an Intel or AMD processor, and a drive that uses NTFS, as C: does.
@@ -30,7 +34,7 @@ You need 64-bit Windows on an Intel or AMD processor, and a drive that uses NTFS
    the download is complete. With the [GitHub CLI](https://cli.github.com), and a GitHub account to sign
    in with, you can also check that this repo's own release workflow built it:
    ```
-   gh attestation verify whatfilled-v0.2.0-windows-x64.zip --repo charlieramus/whatfilled
+   gh attestation verify whatfilled-v0.3.0-windows-x64.zip --repo charlieramus/whatfilled
    ```
 3. Right-click the zip, choose Properties, tick **Unblock**, and then extract it. Keep the programs in
    the same folder. Without "Unblock", Windows first shows a blue window, "Windows protected your PC",
@@ -79,13 +83,18 @@ enough to read before you use it.
 
 ## Promises
 - Read-only. It never changes, deletes or moves your files.
+- Nothing is kept. There are no saved scans and no history. What was read is gone when the program closes.
 - No accounts.
-- No telemetry. What was read stays on your PC.
+- No telemetry. Our code sends nothing.
 
-Two things about the window, because of WebView2:
+Three things about the window, because of WebView2:
 - It needs a folder for temporary files, and removes it when the window closes.
 - WebView2 can contact Microsoft by itself. We switch that off, and then saw no connections in our
-  tests, but an update of WebView2 can change that. The command doesn't use WebView2.
+  tests, but an update of WebView2 can change that.
+- If WebView2 itself crashes, Windows can send a piece of its memory to Microsoft, depending on your
+  settings for diagnostic data. That piece could have file names in it.
+
+The command doesn't use WebView2.
 
 It is not always right. The known ways the answer can be wrong are in [LIMITS.md](LIMITS.md).
 
@@ -94,6 +103,7 @@ It is not always right. The known ways the answer can be wrong are in [LIMITS.md
 - Cleanup suggestions
 - Syncing or copying
 - Duplicate finding
+- Saved scans
 - Accounts
 - Telemetry
 - AI features

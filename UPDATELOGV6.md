@@ -242,7 +242,33 @@ Verify: the full check set; CI green; the published zip passes the checksum and
 
 ## Stage 4 Report
 
-_Pending._
+**Done, except for items 7 to 9, which wait for Charlie's word. Nothing is merged, tagged or published. The trial `v0.3.0-rc.1` is a draft that only Charlie can see.**
+
+**1. The full check set from a fresh clone** of the trial commit (`9454a6f`): format, clippy and `cargo deny check` pass for both workspaces, and the WebAssembly build and the demo build too. All tests pass: 157 and 15 with Rust, and 24 with `node --test`. After that clone, only this report changed.
+
+**2. Version 0.3.0** in both workspaces, and in all three lock files. In those, only our own 16 entries changed.
+
+**3. The documents**
+- **`README.md`:** the three features, the name of the zip, and "Saved scans" under "Won't do". The example of the command had a label since V4.
+- **Promises:** "Nothing is kept. There are no saved scans and no history. What was read is gone when the program closes." **"What was read stays on your PC" is gone,** because Stage 3 found that it is not true after a crash of WebView2. Now it says "Our code sends nothing", and the crash is listed with the other two things about WebView2.
+- **`LIMITS.md`:** Windows' clipboard history. The crash came in with Stage 3.
+- **`PLAN.md`:** one line in the table of promises, about keeping nothing and how that was checked.
+
+**4. The two pictures** show the line with the biggest day. That line moved everything down, so the old size cut a line of text in half. They are 856 pixels high now and not 880. Their descriptions say 120.0 GB, as the pictures do. The made-up disk goes by the current time, so this number is another one whenever they are made again.
+
+**5. `NOW.md`** has V4 to V6 as done, and what is open.
+
+**6. The trial of the release**
+- All of CI ran first and is green, with the browser test in Firefox and Chrome. Fuzzing is green too.
+- **Start test** on GitHub's Windows: the window read that PC's C: and had the answer after 32 s. Without WebView2, the message came at once.
+- **Downloaded again:** the checksum is right, `gh attestation verify` passes and names the trial commit, and Defender finds nothing. The zip has 131 files and 3.2 MB, as before. The window from it starts and closes here.
+- **WebView2 was not updated** since Stage 2 (159.0.4402.55). Its connections were measured with two times 8 windows that nobody clicked in, for 10 minutes each, the second time with the program of the trial: none made a connection. This looks at the open TCP connections about once a second, so a very short one could be missed. No window in this test had read a drive.
+
+**7. The release, 8. the second person, 9. winget: not done.** Items 7 and 9 need Charlie's word, and item 8 needs a person with time. `scripts/winget` still has v0.2.0, because it needs the checksum of the published zip.
+
+**Verify:** see items 1 and 6. **Skipped:** the published zip and the public demo can't be checked before they are published. `/verify` passes its build and lint checks, and then runs into its time limit, because `browser.test.mjs` never ends on this computer without `DRIVERS` (see the reports of V4). CI ran that test. A real screen reader, a phone and Safari were not tried. The temporary branch for the trial is deleted.
+
+**CI of Stage 3** (`3605019`): CI and fuzzing are green. The CI result of this commit is not in here, but the trial commit has the same code.
 
 ---
 

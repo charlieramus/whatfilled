@@ -12,5 +12,5 @@ publish.workspace = true
 
 # Only to check that the parser finds what this crate makes.
 [dev-dependencies]
-whatfilled-arrivals = { path = "../arrivals", version = "0.2.0" }
-whatfilled-ntfs = { path = "../ntfs", version = "0.2.0" }
+whatfilled-arrivals = { path = "../arrivals", version = "0.3.0" }
+whatfilled-ntfs = { path = "../ntfs", version = "0.3.0" }
