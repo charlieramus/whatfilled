@@ -1,7 +1,7 @@
 //! The answers, in the form that the page gets them.
 
 use serde::Serialize;
-use whatfilled_arrivals::{Period, Sum, Where, arrived_on};
+use whatfilled_arrivals::{Period, Sum, Where, arrived_on, label, label_of};
 use whatfilled_view::{Details, Item, Kind, Layout, Rect, View};
 
 use crate::{Place, to_milliseconds};
@@ -179,6 +179,9 @@ struct ArrivedPlace {
     /// `in`, `elsewhere` in that folder, `ntfs` or `unknown`.
     kind: &'static str,
     path: String,
+    /// What it is, for well-known places only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    label: Option<&'static str>,
     #[serde(flatten)]
     sum: Amount,
     /// Most of it arrived between these two dates.
@@ -197,6 +200,8 @@ struct Grown {
 struct GrownFile {
     item: Place,
     path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    label: Option<&'static str>,
     /// The full size.
     bytes: u64,
     modified: i64,
@@ -213,6 +218,7 @@ pub fn lists(view: &View, period: Period) -> Lists {
     });
     let other_places = others.len();
     let places = arrived.places.into_iter().take(LONGEST_LIST).map(|place| {
+        let label = place.at.and_then(|at| label_of(view.listing(), at));
         let (kind, path) = match place.location {
             Where::In(path) => ("in", path),
             Where::ElsewhereIn(path) => ("elsewhere", path),
@@ -222,6 +228,7 @@ pub fn lists(view: &View, period: Period) -> Lists {
         ArrivedPlace {
             kind,
             path,
+            label,
             sum: place.sum.into(),
             mostly: [place.mostly.0, place.mostly.1].map(to_milliseconds),
         }
@@ -231,6 +238,7 @@ pub fn lists(view: &View, period: Period) -> Lists {
         Some(GrownFile {
             item: Place::At(at),
             path: view.listing().paths(file).next().unwrap_or_default(),
+            label: label_of(view.listing(), at),
             bytes: file.on_disk,
             modified: to_milliseconds(file.modified),
         })
@@ -258,6 +266,8 @@ pub struct Info {
     is_folder: bool,
     /// One for each name of the file, without a drive letter.
     paths: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    label: Option<&'static str>,
     #[serde(flatten)]
     sum: Amount,
     arrived: Option<i64>,
@@ -268,6 +278,7 @@ pub fn details(item: Item, details: Details) -> Info {
     Info {
         item: item.into(),
         is_folder: details.is_folder,
+        label: details.paths.iter().find_map(|path| label(path)),
         paths: details.paths,
         sum: details.sum.into(),
         arrived: details.dates.map(|dates| to_milliseconds(dates.arrived)),

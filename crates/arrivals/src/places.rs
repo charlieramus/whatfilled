@@ -14,6 +14,8 @@ const FIRST_NORMAL_RECORD: u64 = 24;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Place {
     pub location: Where,
+    /// The file or folder that the location names, as a position in [`Listing::entries`].
+    pub at: Option<usize>,
     pub sum: Sum,
     /// Most of it arrived between these two dates: the first and the last tenth are left out, so
     /// that a few small files don't make the time look longer.
@@ -131,6 +133,10 @@ pub(crate) fn places(listing: &Listing, files: &[usize], total: u64) -> Vec<Plac
                 let entry = listing.entries.get(at);
                 entry.and_then(|entry| listing.paths(entry).next())
             };
+            let at = match spot {
+                Spot::At(at) => Some(at),
+                _ => None,
+            };
             let location = match spot {
                 Spot::At(at) if split.get(at) == Some(&true) => {
                     Where::ElsewhereIn(path(at).unwrap_or_default())
@@ -139,7 +145,7 @@ pub(crate) fn places(listing: &Listing, files: &[usize], total: u64) -> Vec<Plac
                 Spot::NtfsOwn => Where::NtfsOwn,
                 Spot::Unknown | Spot::Top => Where::Unknown,
             };
-            place(location, dates)
+            place(location, at, dates)
         })
         .collect();
     places.sort_by(|a, b| {
@@ -151,7 +157,7 @@ pub(crate) fn places(listing: &Listing, files: &[usize], total: u64) -> Vec<Plac
 }
 
 /// `dates` holds the date and the size of each file.
-fn place(location: Where, mut dates: Vec<(u64, u64)>) -> Place {
+fn place(location: Where, at: Option<usize>, mut dates: Vec<(u64, u64)>) -> Place {
     dates.sort_unstable();
     let mut sum = Sum::default();
     dates.iter().for_each(|&(_, bytes)| sum.add(bytes));
@@ -171,6 +177,7 @@ fn place(location: Where, mut dates: Vec<(u64, u64)>) -> Place {
     let tenth = sum.bytes / 10;
     Place {
         location,
+        at,
         sum,
         mostly: (reached(tenth), reached(sum.bytes - tenth)),
     }

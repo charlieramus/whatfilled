@@ -32,7 +32,7 @@ use std::cmp::Reverse;
 use whatfilled_ntfs::{Entry, Listing};
 
 pub use by_date::{ByDate, Dated};
-pub use labels::label;
+pub use labels::{label, label_of};
 pub use places::{Place, Where};
 
 /// Files smaller than this on disk are never said to have grown: 100 MB, as Windows counts.

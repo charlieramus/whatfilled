@@ -1,6 +1,6 @@
 //! The parser and the two answers, for the disk of the demo.
 
-use whatfilled_arrivals::{Period, Where, arrived, may_have_grown};
+use whatfilled_arrivals::{Period, Where, arrived, label_of, may_have_grown};
 use whatfilled_made_up::{DISK_SIZE, disk};
 use whatfilled_ntfs::{Listing, Volume};
 
@@ -59,6 +59,12 @@ fn tells_its_story_whenever_it_is_opened() {
                 &inside(r"Users\alex\Downloads\old family photos"),
             ]
         );
+        // Something with a label is among the first places, so that the demo shows it without a click.
+        let update = &arrived.places[3];
+        let folder = r"Windows\SoftwareDistribution\Download";
+        assert_eq!(update.location, inside(folder));
+        let label = label_of(&listing, update.at.unwrap());
+        assert_eq!(label, Some("Windows Update files"));
         let bytes_in = |part: &str| {
             let files = arrived.files.iter().map(|&at| &listing.entries[at]);
             let files = files.filter(|file| listing.paths(file).any(|path| path.contains(part)));

@@ -145,7 +145,48 @@ the report of the command looks now, on the made-up disk.
 
 ## Stage 2 Report
 
-_Pending._
+**Done. The command, both lists of the page and the details show the labels, and the path is always there too.**
+
+**The command**, on the made-up disk:
+
+```
+ARRIVED: 120.0 GB in 611 files
+     58.9 GB  Dec 8   C:\Games\Tidewick Hollow\data
+     38.7 GB  Dec 10  C:\Users\alex\Videos\From my phone
+     16.3 GB  Dec 10  C:\Users\alex\Downloads\old family photos
+      4.1 GB  Dec 8   C:\Windows\SoftwareDistribution\Download (Windows Update files)
+      839 MB  Dec 8   elsewhere in C:\Games\Tidewick Hollow
+      756 MB  Dec 12  elsewhere in C:\Users\alex
+      502 MB  Dec 7   elsewhere in C:\Users\alex\Downloads
+        2 MB  Dec 9   elsewhere in C:\Windows
+Arrived is not the same as "the drive grew by this much". What was deleted or replaced is
+not subtracted.
+
+MAY HAVE GROWN: 4 large files, there before and changed since
+     84.3 GB  Dec 13  C:\VMs\workshop.vhdx
+      9.5 GB  Dec 12  C:\pagefile.sys (Windows page file, used as extra memory)
+      6.4 GB  Dec 12  C:\hiberfil.sys (Windows hibernation file)
+      3.6 GB  Dec 13  C:\Users\alex\AppData\Local\Mail\archive.mbox
+These are full sizes and last changes. How much a file grew can't be measured.
+```
+
+With its first line that is 20 lines. A label adds no line, so the longest report is still 28.
+
+**How it is passed on**
+- **Several names:** a place now also knows which file or folder it is (`Place::at`). So `label_of` in `crates/arrivals` can look at all names of a file, and takes the first one with a label. The shown path is still the first name.
+- **The bridge** sends `label` with places, files that may have grown, and details, and leaves it out where there is none.
+- **"elsewhere in"** has a label only if the folder is a known place or inside one, such as `elsewhere in C:\Windows\WinSxS (Parts of Windows and its updates)`. `elsewhere in C:\Windows` has none. Both are tested.
+- **The map** did not change.
+
+**The page:** a small grey line under the path in both lists, and under the title in the details, with `textContent`. With a label, the details have four lines and were higher than the room kept for them, so the timeline moved by 16 pixels after a click. There is room for four lines now, and it stays where it is. `docs/design.md` has the rule.
+
+**The made-up disk:** Windows downloaded an update of 4.1 GB, 4 days ago, into `Windows\SoftwareDistribution\Download`. It is the fourth place in the list, so a label shows without a click. The other files of the disk are the same as before. Their answers in `answers.json` were made again, with one more question, about `hiberfil.sys`.
+
+**Looked at** in Edge without a window: light, dark, a contrast theme, 360 pixels, and very long paths with and without places to break, in light and dark. No errors, and nothing is wider than the page.
+
+**Now out of date until V6,** which makes them again: the two pictures of the demo, and the description in the README. They say 115.9 GB, and the demo now shows 120.0 GB.
+
+**Verify:** format, clippy and `cargo deny check` pass for both workspaces, and the WebAssembly build and the demo build too. All tests pass: 156 and 14 with Rust, 12 with `node --test`. Not run here: the browser test, which runs on CI. It now looks for a label in both lists, and the same patterns were tried on the page in Edge. `/verify` did not finish: its Rust tests pass, and then it starts `browser.test.mjs`, which never ends if `DRIVERS` is not set. That was so before this stage, and CI sets it. On CI, Stage 1 (`89d0853`) is green, with that test.
 
 ---
 

@@ -22,5 +22,6 @@ Everything else is grey, white or near black. The pair was checked for the commo
 - The two answers never share a number, a list or a colour.
 - Words and numbers are the same as in the command. `crates/cli/tests/words.txt` has examples that both are tested with.
 - Names from the drive are only ever put in as text.
+- What a well-known file or folder is stands below its path in small grey letters, and never instead of the path.
 - The map is a picture. Whatever it says, the lists or the details say too.
 - It has to work at 360 pixels, at 200% zoom, and with the keyboard alone.

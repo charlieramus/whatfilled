@@ -1,3 +1,5 @@
+use whatfilled_ntfs::Listing;
+
 /// Stands for any one name, such as the folder of a user.
 const ANY: &str = "*";
 
@@ -111,10 +113,17 @@ const LABELS: &[(&str, &str)] = &[
 /// A few words that say what a well-known file or folder is, such as "Windows hibernation file".
 /// `None` for most paths, and for a folder that only contains a well-known one.
 ///
-/// `path` has no drive letter, as [`Listing::paths`](whatfilled_ntfs::Listing::paths) gives it.
+/// `path` has no drive letter, as [`Listing::paths`] gives it.
 /// Only the place counts, so this can be wrong on an unusual setup: always show the path too.
 pub fn label(path: &str) -> Option<&'static str> {
     deepest(LABELS, path)
+}
+
+/// The [`label`] of a file or folder, by its position in [`Listing::entries`]. A file with several names
+/// gets the first label that one of them has.
+pub fn label_of(listing: &Listing, at: usize) -> Option<&'static str> {
+    let entry = listing.entries.get(at)?;
+    listing.paths(entry).find_map(|path| label(&path))
 }
 
 fn deepest<'a>(labels: &[(&str, &'a str)], path: &str) -> Option<&'a str> {

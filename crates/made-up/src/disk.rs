@@ -18,6 +18,7 @@ const INSTALLED: f64 = 420.0;
 ///
 /// All dates count back from `now`, so the same things always happened this week:
 /// - a game was installed, 5 days ago,
+/// - Windows downloaded an update, 4 days ago,
 /// - videos were copied from a phone, 3 days ago,
 /// - old photos were unzipped, 2 days ago, and kept their old created dates,
 /// - an app updated itself, yesterday, and kept all its old versions, and
@@ -25,13 +26,14 @@ const INSTALLED: f64 = 420.0;
 pub fn disk(now: u64) -> Vec<u8> {
     let mut disk = Disk::new(now);
     disk.ntfs_own();
-    disk.windows();
+    let windows = disk.windows();
     disk.programs();
     disk.games();
     disk.alex();
     let vms = disk.folder(ROOT, "VMs", 240.0);
     disk.file(vms, "workshop.vhdx", 84 * GB + 311 * MB, 240.0, 0.1);
     disk.file(vms, "workshop.vmcx", 92 * KB, 240.0, 0.1);
+    disk.update(windows);
     disk.finish()
 }
 
@@ -153,7 +155,7 @@ impl Disk {
         self.file(ROOT, "swapfile.sys", 16 * MB, INSTALLED, 0.3);
     }
 
-    fn windows(&mut self) {
+    fn windows(&mut self) -> u64 {
         let windows = self.folder(ROOT, "Windows", INSTALLED);
         let system = self.folder(windows, "System32", INSTALLED);
         let store = self.folder(windows, "WinSxS", INSTALLED);
@@ -202,6 +204,24 @@ impl Disk {
             let date = f64::from(number) * 4.0 + 0.2;
             let size = self.size(10 * KB, 6 * MB);
             self.file(logs, &format!("setup-{number:03}.log"), size, date, date);
+        }
+        windows
+    }
+
+    /// These folders have their real names, so that the demo shows what a label looks like.
+    fn update(&mut self, windows: u64) {
+        let updates = self.folder(windows, "SoftwareDistribution", INSTALLED);
+        let download = self.folder(updates, "Download", INSTALLED);
+        for part in 0..12_u32 {
+            let arrived = 4.3 - f64::from(part) / 1440.0;
+            let size = 310 * MB + u64::from(part) * 7 * MB;
+            self.file(
+                download,
+                &format!("update-{part:02}.cab"),
+                size,
+                arrived,
+                arrived,
+            );
         }
     }
 
