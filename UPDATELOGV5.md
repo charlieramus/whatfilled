@@ -113,7 +113,31 @@ Verify: the full check set and CI green. Report what was skipped and why.
 
 ## Stage 2 Report
 
-_Pending._
+**Done. In every state that was tried, the line has the same number as the list for that day. It is written down, and nothing is released or merged.**
+
+**1. The full check set** passes on this state: format, clippy and `cargo deny check` for both workspaces, the WebAssembly build, 156 and 14 tests with Rust, and 17 with `node --test`. The demo was built in Stage 1, and no code changed since. CI and fuzzing are green for Stage 1 (`86f2963`). That includes the browser test, where the new click works in Firefox 162 and Chrome 159. This stage's own CI run starts with its commit, so its result can't be in here.
+
+**2. The walk through the demo,** in Edge without a window, by a script that made 235 comparisons. All of them were right:
+- **Four looks:** light, dark, a contrast theme, and 360 pixels.
+- **In each one, 12 periods:** the buttons for 24 hours, 7 days and 30 days, and for each length of the timeline (90 days, 1 year, 5 years) the left handle, the right handle, and the highest bar.
+- **For each period:** the answer and the list have the same total. If there is a line, it was clicked: the answer and the list then show its number and its day, and where one bar is one day, the bar says the same. The way back gives the old answer, line and pressed button again.
+- **Keyboard only:** Tab goes from the links to the line, the three buttons, the map and the two handles. Enter chooses the day and goes back, with the focus still there. The arrow keys on the handles bring a new line. While there is no line, Tab doesn't stop at it.
+- No errors, and nothing is wider than the page.
+
+The buttons and the line got real mouse and key events. The bars, the length of the timeline and the handles were set by script in the four looks, and the handles by real keys in the walk with the keyboard.
+
+**3. `LIMITS.md`:** the biggest day is the biggest of what is still there, and can be another one than it was then. It stands in "Periods in the past are less complete".
+
+**4. `docs/design.md`:** the biggest day is in the order of the page. Two new rules: how a button inside of text looks, and that a line that can be empty keeps its space.
+
+**5. `NOW.md`:** V5 is done, and the biggest day is in the working list, not released yet.
+
+**Skipped, and why**
+- **A real drive:** planned for V6, with one admin prompt for all three features. How long the question takes there for 5 years is not known either.
+- **The window itself** was compiled and its tests ran, but it was not opened. It shows the same page as the demo.
+- **A real screen reader.** It was only checked that the text for it changes once for each new answer.
+- **The pictures of the demo** are from before V4. V6 makes them again.
+- **`/verify`** does not finish on this computer, as in Stage 1. All its tests ran directly instead, and the browser test on CI.
 
 ---
 
