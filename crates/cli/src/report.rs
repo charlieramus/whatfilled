@@ -1,6 +1,6 @@
 use std::fmt::Write;
 
-use whatfilled_arrivals::{Arrived, Grown, Period, Where, arrived, may_have_grown};
+use whatfilled_arrivals::{Arrived, Grown, Period, Where, arrived, label_of, may_have_grown};
 use whatfilled_helper::local_time;
 use whatfilled_ntfs::Listing;
 
@@ -19,7 +19,7 @@ pub fn report(listing: &Listing, letter: char, period: Period) -> String {
     let grown = may_have_grown(listing, period);
     let mut text = format!("{letter}: since {}\n\n", dates.exact(period.from));
     // Writing into a text never fails.
-    let _ = write_arrived(&mut text, &arrived, letter, &dates);
+    let _ = write_arrived(&mut text, &arrived, listing, letter, &dates);
     let _ = write_grown(&mut text, &grown, listing, letter, &dates);
     let _ = write_gaps(&mut text, &arrived, &grown);
     text
@@ -57,6 +57,12 @@ impl Dates {
     }
 }
 
+/// What a well-known file or folder is, to go after its path. Empty for all others.
+fn note(listing: &Listing, at: Option<usize>) -> String {
+    let label = at.and_then(|at| label_of(listing, at));
+    label.map_or(String::new(), |label| format!(" ({label})"))
+}
+
 /// Size, date and place, one line each. The place comes last, because it can be long.
 fn write_lines(text: &mut String, lines: &[[String; 3]]) -> std::fmt::Result {
     let width = lines.iter().map(|[_, date, _]| date.len()).max();
@@ -70,6 +76,7 @@ fn write_lines(text: &mut String, lines: &[[String; 3]]) -> std::fmt::Result {
 fn write_arrived(
     text: &mut String,
     arrived: &Arrived,
+    listing: &Listing,
     letter: char,
     dates: &Dates,
 ) -> std::fmt::Result {
@@ -87,6 +94,7 @@ fn write_arrived(
             Where::NtfsOwn => "files that NTFS keeps for itself".into(),
             Where::Unknown => "files whose folder could not be found".into(),
         };
+        let location = location + &note(listing, place.at);
         [size(place.sum.bytes), dates.range(place.mostly), location]
     });
     let mut lines: Vec<_> = lines.collect();
@@ -123,11 +131,12 @@ fn write_grown(
     )?;
     let shown = grown.files.iter().take(GROWN);
     let lines: Vec<_> = shown
-        .filter_map(|&at| listing.entries.get(at))
-        .map(|file| {
+        .filter_map(|&at| {
+            let file = listing.entries.get(at)?;
             let path = listing.paths(file).next().unwrap_or_default();
-            let path = format!(r"{letter}:\{}", safe(&path));
-            [size(file.on_disk), dates.one(file.modified), path]
+            let note = note(listing, Some(at));
+            let path = format!(r"{letter}:\{}{note}", safe(&path));
+            Some([size(file.on_disk), dates.one(file.modified), path])
         })
         .collect();
     write_lines(text, &lines)?;
@@ -224,21 +233,23 @@ mod tests {
         let mut listing = listing(&[
             ("film.mp4", day(14), day(14), 40 * GB),
             ("small.txt", day(18), day(18), 4096),
-            ("disk.vhdx", day(1), day(17), 60 * GB),
+            ("hiberfil.sys", day(16), day(18), 6 * GB),
+            ("pagefile.sys", day(1), day(17), 9 * GB),
             ("later", day(25), day(25), GB),
             ("changed later", day(1), day(25), GB),
         ]);
         listing.unreadable = vec![(7, Error::BadRecord("damaged"))];
         let expected = r#"C: since Dec 12 12:00
 
-ARRIVED: 40.0 GB in 2 files
+ARRIVED: 46.0 GB in 3 files
      40.0 GB  Dec 14  C:\film.mp4
+      6.0 GB  Dec 16  C:\hiberfil.sys (Windows hibernation file)
         4 KB  Dec 18  C:\small.txt
 Arrived is not the same as "the drive grew by this much". What was deleted or replaced is
 not subtracted.
 
 MAY HAVE GROWN: 1 large file, there before and changed since
-     60.0 GB  Dec 17  C:\disk.vhdx
+      9.0 GB  Dec 17  C:\pagefile.sys (Windows page file, used as extra memory)
 These are full sizes and last changes. How much a file grew can't be measured.
 
 NOT COMPLETE

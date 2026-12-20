@@ -444,3 +444,61 @@ fn sorted_by_date_gives_the_same_answers() {
         }
     }
 }
+
+#[test]
+fn well_known_places_have_a_label() {
+    let mut drive = Drive::new();
+    let windows = drive.folder("Windows", 0);
+    let store = drive.folder("WinSxS", windows);
+    drive.file("a", store, 1500, 60);
+    drive.file("b", store, 1500, 30);
+    drive.file("c", store, 1500, 10);
+    drive.file("hiberfil.sys", 0, 1500, 50);
+    drive.file("other", 0, 1500, 5);
+    drive.file("in windows", windows, 1500, 1);
+    drive.add(1, false, "$MFT", Some(0), 1500, 3);
+    drive.add(300, false, "lost", None, 1500, 2);
+
+    let result = drive.arrived();
+    let labels = result.places.iter().map(|place| {
+        let label = place.at.and_then(|at| label_of(&drive.0, at));
+        (place.location.clone(), label)
+    });
+    let parts_of_windows = Some("Parts of Windows and its updates");
+    assert_eq!(
+        labels.collect::<Vec<_>>(),
+        [
+            (inside(r"Windows\WinSxS\a"), parts_of_windows),
+            (inside("hiberfil.sys"), Some("Windows hibernation file")),
+            (elsewhere(r"Windows\WinSxS"), parts_of_windows),
+            (inside("other"), None),
+            (Where::NtfsOwn, None),
+            (Where::Unknown, None),
+            // Holds a known place, but is none.
+            (elsewhere("Windows"), None),
+        ]
+    );
+}
+
+#[test]
+fn the_first_name_with_a_label_counts() {
+    let mut drive = Drive::new();
+    let windows = drive.folder("Windows", 0);
+    let [system, store, temp] =
+        ["System32", "WinSxS", "Temp"].map(|name| drive.folder(name, windows));
+    let file = drive.file("a.dll", system, 1500, 10);
+    assert_eq!(label_of(&drive.0, file), None);
+    drive.0.entries[file].names = [system, store, temp]
+        .map(|parent| Name {
+            text: "a.dll".into(),
+            created: 1500,
+            parent: Some(parent),
+        })
+        .into();
+    assert_eq!(
+        label_of(&drive.0, file),
+        Some("Parts of Windows and its updates")
+    );
+    assert_eq!(label_of(&drive.0, 0), None);
+    assert_eq!(label_of(&drive.0, usize::MAX), None);
+}

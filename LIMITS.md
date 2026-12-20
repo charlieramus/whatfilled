@@ -35,4 +35,8 @@ The known ways WhatFilled's answer can be wrong.
   `whatfilled.exe` doesn't use WebView2.
 - **Wrong clocks.** Files with a date in the future are counted in no period. The answer says how many
   there are.
+- **Labels go by the place only.** For about 30 well-known places, the answer says what they are, such as
+  "Windows hibernation file". It goes by the path alone and never looks into a file, so on an unusual
+  setup a label can be wrong. It also covers everything in such a folder, whoever put it there. Most
+  things have no label, and that says nothing about them.
 - **NTFS drives only.**

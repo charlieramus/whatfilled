@@ -91,7 +91,7 @@ button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); 
   .open:hover > .name { text-decoration: underline; text-underline-offset: 2px; }
 }
 #mark { position: absolute; border: 3px solid var(--ink); pointer-events: none; }
-#details { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 0.5rem 1.5rem; min-height: 6rem; padding: 0.6rem 0; }
+#details { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 0.5rem 1.5rem; min-height: 7.1rem; padding: 0.6rem 0; }
 #details .title { font-weight: 600; overflow-wrap: anywhere; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
@@ -134,7 +134,7 @@ button:disabled { color: var(--soft); border-style: dashed; cursor: default; }
 #lists li { display: grid; grid-template-columns: 5.25rem 1fr auto; gap: 0 0.75rem; padding: 0.45rem 0; border-top: 1px solid var(--line); }
 #lists li.quiet { display: block; }
 #lists b { font-weight: 600; font-variant-numeric: tabular-nums; }
-#lists li span { overflow-wrap: anywhere; }
+#lists li p { overflow-wrap: anywhere; }
 #lists small { color: var(--soft); font-size: 0.8125rem; line-height: 1.5rem; white-space: nowrap; }
 #lists button { margin-bottom: 0.5rem; }
 #gaps { margin-top: 2rem; padding: 1rem; border: 1px solid var(--control); }

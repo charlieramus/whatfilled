@@ -6,6 +6,8 @@
 //! They are separate on purpose, and must never be added up. The size of a file that may have
 //! grown is its full size, and nobody can tell how much of it is new.
 //!
+//! [`label`] says in a few words what some well-known files and folders are.
+//!
 //! All dates count 100 ns units since 1601, in UTC, as NTFS does.
 
 #![forbid(unsafe_code)]
@@ -22,6 +24,7 @@
 )]
 
 mod by_date;
+mod labels;
 mod places;
 
 use std::cmp::Reverse;
@@ -29,6 +32,7 @@ use std::cmp::Reverse;
 use whatfilled_ntfs::{Entry, Listing};
 
 pub use by_date::{ByDate, Dated};
+pub use labels::{label, label_of};
 pub use places::{Place, Where};
 
 /// Files smaller than this on disk are never said to have grown: 100 MB, as Windows counts.

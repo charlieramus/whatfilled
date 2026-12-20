@@ -10,7 +10,7 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | `UPDATELOGV1.md` | v1 1/3: the NTFS parser | Done, all 7 stages |
 | `UPDATELOGV2.md` | v1 2/3: command line, admin helper, "arrived" and "may have grown", first release | Done, all 7 stages |
 | `UPDATELOGV3.md` | v1 3/3: window, live demo, launch | Done, all 8 stages. **v1 is complete and published** |
-| `UPDATELOGV4.md` | v0.3.0 1/3: say what things are | Planned, 3 stages |
+| `UPDATELOGV4.md` | v0.3.0 1/3: say what things are | Done, all 3 stages. Not released yet |
 | `UPDATELOGV5.md` | v0.3.0 2/3: the biggest day | Planned, 2 stages |
 | `UPDATELOGV6.md` | v0.3.0 3/3: copy the answer as text, and the release | Planned, 4 stages |
 
@@ -18,6 +18,8 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 **The window.** `whatfilled-window.exe` reads a drive and shows a map and a timeline. Dragging over the timeline lights up what arrived, a click goes into a folder, and a file can be shown in Explorer. Charlie tried it on C: and it told them what filled the drive. It is usable after about half a second, and needs up to about 900 MB of memory while it reads, all parts together.
 
 **The demo** is the same page and the same parser in the browser, on a made-up disk. It is online at https://charlieramus.github.io/whatfilled/ since 2026-12-19, and every push to `main` that passes CI updates it. `docs/demo.md` says how to build it and how to put it into another page.
+
+**Labels, not released yet.** The command, the lists and the details say what a well-known place is, such as "Windows hibernation file", beside its path. The list is `crates/arrivals/src/labels.rs`: 29 places, each with a page by its maker as the source. It goes by the place only, and never gives advice. It was tried on the made-up disk only. The check on Charlie's C: is in V6.
 
 **The command.** `whatfilled C: --since 7d` shows what arrived and what may have grown, on the first run. Charlie tried it on C: and found the answer useful. It takes about half a minute after the admin prompt, and up to about 785 MB of memory for both programs together.
 
@@ -31,7 +33,7 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | `crates/made-up` | Builds made-up NTFS disks, for the demo and the tests |
 | `crates/cli` | `whatfilled.exe`: arguments and the report. Runs as a normal user |
 | `crates/helper` | `whatfilled-helper.exe`, the only part that runs as admin, and the library that starts it and gets the list through a pipe. The window and the command both use it |
-| `crates/arrivals` | The two answers, as pure logic. Builds for WebAssembly |
+| `crates/arrivals` | The two answers and the labels, as pure logic. Builds for WebAssembly |
 | `crates/ntfs` | The parser. Builds for WebAssembly |
 
 **Releases.** A tag that starts with `v` makes a draft with a checksum and a build attestation (`.github/workflows/release.yml`). It starts the window on Windows with WebView2, where it reads a real C:, and without WebView2. Only Charlie decides when to publish. [`v0.2.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.2.0), the first one with the window, is out since 2026-12-19, and its public download passes its checksum and attestation. [`v0.1.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.1.0) is out since 2026-12-19, and the public download passes its checksum and attestation. The repo is public since the same day.
@@ -65,7 +67,7 @@ Could be better:
 - Not signed, so Windows warns about it. Applying to SignPath Foundation is planned after the release.
 
 ## Next
-1. `v0.3.0`: V4, V5 and V6, each on its own branch and merged before the next one starts. Each merge also updates the public demo, so the demo is ahead of the published release until V6 is done. Charlie chose these three features on 2026-12-19, because they make the answer that is already there easier to understand.
+1. `v0.3.0`: V4 is done, on `updatelog/v4`. Merge it, and then V5 and V6, each on its own branch and merged before the next one starts. Each merge also updates the public demo, so the demo is ahead of the published release until V6 is done. Charlie chose these three features on 2026-12-19, because they make the answer that is already there easier to understand.
 2. The test with a second person. It can be over a call with a shared screen, and before `v0.3.0` if somebody has time.
 3. The winget request, on Charlie's word and with `v0.3.0`. Only Charlie can accept Microsoft's contributor agreement.
 

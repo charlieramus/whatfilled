@@ -245,7 +245,9 @@ export async function show(ask, reveal) {
     const arrived = element("p");
     arrived.id = "arrived-in";
     const texts = element("div");
-    texts.append(element("p", title, "title"), element("p", facts), arrived);
+    texts.append(element("p", title, "title"));
+    if (info?.label) texts.append(element("p", info.label, "quiet"));
+    texts.append(element("p", facts), arrived);
     const actions = element("div", undefined, "actions");
     $("details").replaceChildren(texts, actions);
     if (at > 0 && canEnter(block)) {
@@ -303,9 +305,13 @@ export async function show(ask, reveal) {
   // The two answers
 
   function fill(list, lines, rest) {
-    const rows = lines.map(([bytes, where, when]) => {
+    const rows = lines.map(([bytes, where, label, when]) => {
       const row = element("li");
-      row.append(element("b", size(bytes)), element("span", where), element("small", when));
+      const what = element("div");
+      what.append(element("p", where));
+      // What a well-known file or folder is.
+      if (label) what.append(element("p", label, "quiet"));
+      row.append(element("b", size(bytes)), what, element("small", when));
       return row;
     });
     if (rest) rows.push(element("li", rest, "quiet"));
@@ -336,7 +342,12 @@ export async function show(ask, reveal) {
     const others = `${size(arrived.others.bytes)} in ${count(arrived.other_places, "other place")}`;
     fill(
       $("arrived"),
-      arrived.places.map((entry) => [entry.bytes, place(entry, letter), range(entry.mostly)]),
+      arrived.places.map((entry) => [
+        entry.bytes,
+        place(entry, letter),
+        entry.label,
+        range(entry.mostly),
+      ]),
       arrived.other_places > 0 ? others : "",
     );
 
@@ -346,7 +357,12 @@ export async function show(ask, reveal) {
     $("grown-total").textContent = many > 0 ? `${large}, there before and changed ${when}` : large;
     fill(
       $("grown"),
-      grown.files.map((file) => [file.bytes, path(letter, file.path), one(file.modified)]),
+      grown.files.map((file) => [
+        file.bytes,
+        path(letter, file.path),
+        file.label,
+        one(file.modified),
+      ]),
       grown.others > 0 ? `and ${number(grown.others)} more` : "",
     );
     $("past").hidden = asked.until === null;

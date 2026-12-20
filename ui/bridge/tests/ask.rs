@@ -11,6 +11,11 @@ const DAY: i64 = 86_400_000;
 
 /// The top folder, a folder in it, and files in that: name, arrived, modified and size.
 fn session(files: &[(&str, i64, i64, u64)]) -> Session {
+    session_in(files, 1)
+}
+
+/// The same, with the files in the top folder (0) or in the other one (1).
+fn session_in(files: &[(&str, i64, i64, u64)], folder: usize) -> Session {
     let entry = |record, text: &str, parent, created, modified, on_disk| Entry {
         reference: FileReference {
             record,
@@ -37,7 +42,7 @@ fn session(files: &[(&str, i64, i64, u64)]) -> Session {
         entries.push(entry(
             101 + at as u64,
             name,
-            Some(1),
+            Some(folder),
             created,
             modified,
             size,
@@ -101,6 +106,36 @@ fn a_whole_conversation() {
     let details = &ask(&mut session, json!({"ask": "details", "item": 3}))["ok"];
     assert_eq!(details["paths"], json!([r"folder\grown"]));
     assert_eq!(details["arrived"], NOW - 20 * DAY);
+}
+
+#[test]
+fn well_known_files_have_a_label() {
+    // These are in the top folder, beside the one that all others are in.
+    let files = [
+        ("hiberfil.sys", NOW - DAY, NOW, 5 * LARGE),
+        ("pagefile.sys", NOW - 20 * DAY, NOW, LARGE),
+        ("other", NOW - DAY, NOW, LARGE),
+        ("grown", NOW - 20 * DAY, NOW, LARGE),
+    ];
+    let mut session = session_in(&files, 0);
+    let lists = json!({"ask": "lists", "from": NOW - 7 * DAY});
+    let lists = &ask(&mut session, lists)["ok"];
+    let places = &lists["arrived"]["places"];
+    assert_eq!(places[0]["path"], "hiberfil.sys");
+    assert_eq!(places[0]["label"], "Windows hibernation file");
+    let files = &lists["may_have_grown"]["files"];
+    assert_eq!(files[0]["path"], "pagefile.sys");
+    let label = "Windows page file, used as extra memory";
+    assert_eq!(files[0]["label"], label);
+    let mut details = |item: usize| {
+        let question = json!({"ask": "details", "item": item});
+        ask(&mut session, question)["ok"].clone()
+    };
+    assert_eq!(details(3)["label"], label);
+    // Left out where there is none.
+    for without in [&places[1], &files[1], &details(4), &details(0)] {
+        assert!(without.is_object() && without.get("label").is_none());
+    }
 }
 
 #[test]

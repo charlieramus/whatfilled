@@ -8,5 +8,6 @@
   { "ask": "lists", "from": 1746000000000, "until": 1747000000000 },
   { "ask": "details", "item": 30 },
   { "ask": "details", "item": "ntfs" },
-  { "ask": "light", "map": 7, "from": 0 }
+  { "ask": "light", "map": 7, "from": 0 },
+  { "ask": "details", "item": 12 }
 ]

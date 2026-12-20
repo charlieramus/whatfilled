@@ -119,6 +119,9 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.match(text, /\d+\.\d GB arrived in the last 7 days/);
         assert.match(text, /C:\\Games\\Tidewick Hollow/);
         assert.match(text, /C:\\VMs\\workshop\.vhdx/);
+        // What well-known places are, in both lists.
+        assert.match(text, /SoftwareDistribution\\Download\s+Windows Update files/);
+        assert.match(text, /hiberfil\.sys\s+Windows hibernation file/);
         assert.equal(await page.run(`return document.getElementById("fallback").hidden`), true);
         assert.equal(await page.run(`return document.getElementById("error").hidden`), true);
         const loaded = await page.run(
