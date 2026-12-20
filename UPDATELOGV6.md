@@ -58,7 +58,40 @@ tests: the shared file on both sides, a period with an end, nothing arrived, and
 
 ## Stage 1 Report
 
-_Pending._
+**Done. `report` in `ui/page/report.js` makes the same text as the command. There is no button yet, and nothing uses it.**
+
+**Started before V5 was merged,** at the same time as V5's Stage 1, to save time. So this stage changes no file that V5 changes: the tests are in `ui/page-tests/report.test.mjs` and not in `page.test.mjs`, and CI runs both. V5 was merged before the commit, so the branch starts at `main` with V5 in it.
+
+**The shared file** is `crates/cli/tests/report.txt`. It has three parts, and each step between them is tested:
+
+| From | To | Tested in |
+|---|---|---|
+| the files on a drive | the text | `crates/cli/src/report.rs` |
+| the files on a drive | the answer to `lists` | `ui/bridge/tests/ask.rs` |
+| the answer to `lists` | the text | `ui/page-tests/report.test.mjs` |
+
+The middle one was not in the plan. Without it, the answer in the file could become different from what the page really gets. The file has 11 places, 7 large files, labels in both lists, and all three lines of NOT COMPLETE. In `report.rs` only a test is new, so the text of the command is the same as before.
+
+**A period with an end,** which the command doesn't have:
+
+```
+D: from Dec 3 00:00 until Dec 10 00:00
+...
+MAY HAVE GROWN: 1 large file, there before and changed in this period
+      1.0 GB  Dec 9  D:\b
+These are full sizes and last changes. How much a file grew can't be measured.
+Windows keeps only the last change of a file. Files that changed again after this period
+are missing here.
+```
+
+- It says "until Dec 10 00:00" and not "to Dec 9", because the command's first line has the time too, and V5 can choose a part of a day.
+- The last sentence is the one on the page, which a test checks. It is also there if no large files are left, because that is when it matters most.
+
+**The page's answer is longer than the text:** up to 100 places and files, and a number for the rest. Both are added up, so "in 1,492 other places" is right for a full drive too.
+
+**Names:** line breaks, control characters and marks that turn the text are replaced, and a hostile name adds no line. HTML stays as it is, because this is text for a box and a clipboard. Stage 2 must put it in as a value, never as HTML.
+
+**Verify:** format, clippy and `cargo deny check` pass for both workspaces, and the WebAssembly build and the demo build too. All tests pass: 157 and 15 with Rust, and 24 with `node --test`. New are 2 with Rust and 7 with Node. They ran on the state with V5 in it. Not run here: the browser test, which runs on CI. This stage changes nothing that can be seen on the page. The checks that `/verify` lists ran directly, because it does not finish on this computer (see the reports of V4 and V5).
 
 ---
 

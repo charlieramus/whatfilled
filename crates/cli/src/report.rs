@@ -271,6 +271,27 @@ NOT COMPLETE
         }
     }
 
+    /// The page makes the same text from the answer that it gets: ui/page-tests.
+    #[test]
+    fn the_same_report_as_on_the_page() {
+        let shared = include_str!("../tests/report.txt").replace("\r\n", "\n");
+        let (_, files) = shared.split_once("bytes]\n").unwrap();
+        let (files, rest) = files.split_once("\n[answer]\n").unwrap();
+        let (_, expected) = rest.split_once("\n[text]\n").unwrap();
+        let files: Vec<_> = files
+            .lines()
+            .map(|line| {
+                let parts: Vec<&str> = line.split(" | ").collect();
+                let date = |at: usize| day(parts[at].parse().unwrap());
+                (parts[0], date(1), date(2), parts[3].parse().unwrap())
+            })
+            .collect();
+        let mut listing = listing(&files);
+        listing.unreadable = vec![(7, Error::BadRecord("damaged"))];
+        let text = report(&listing, 'C', Period::since(day(5), day(19)));
+        assert_eq!(text, expected);
+    }
+
     #[test]
     fn nothing_to_show() {
         let expected = "\

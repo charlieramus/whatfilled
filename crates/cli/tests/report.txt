@@ -1,0 +1,87 @@
+# One drive, the answer that the page gets about it, and the text that the command and the page both
+# write. Tests on three sides read this file:
+# - crates/cli/src/report.rs makes the text from the files.
+# - ui/bridge/tests/ask.rs makes the answer from the files.
+# - ui/page-tests/report.test.mjs makes the text from the answer.
+#
+# The drive is C:, and one of its records could not be read. The period is from December 5 until now,
+# which is December 19, 2026. All dates are days of that December, at noon.
+
+[files: name, arrived, modified, bytes]
+film.mp4 | 14 | 14 | 42949672960
+hiberfil.sys | 16 | 18 | 6442450944
+photos.zip | 8 | 8 | 3758096384
+Žluťoučký 日本語 📁.mov | 5 | 6 | 2147483648
+swapfile.sys | 10 | 18 | 268435456
+setup.exe | 9 | 9 | 157286400
+song.wav | 9 | 9 | 52428800
+letter.docx | 17 | 17 | 1048576
+table.xlsx | 18 | 18 | 524288
+notes.txt | 18 | 18 | 4096
+empty.txt | 19 | 19 | 0
+workshop.vhdx | 1 | 13 | 90194313216
+pagefile.sys | 1 | 17 | 9663676416
+mail.mbox | 1 | 8 | 3892314112
+game.pak | 2 | 5 | 2147483648
+music.db | 2 | 19 | 1073741824
+index.db | 3 | 12 | 536870912
+cache.bin | 3 | 12 | 104857600
+too small.bin | 3 | 12 | 104857599
+not changed.iso | 1 | 4 | 5368709120
+from the future.bin | 25 | 25 | 1073741824
+changed in the future.bin | 1 | 25 | 1073741824
+
+[answer]
+{"arrived": {"total": {"files": 11, "bytes": 55777431552}, "places": [
+  {"kind": "in", "path": "film.mp4", "files": 1, "bytes": 42949672960, "mostly": [14, 14]},
+  {"kind": "in", "path": "hiberfil.sys", "label": "Windows hibernation file", "files": 1, "bytes": 6442450944, "mostly": [16, 16]},
+  {"kind": "in", "path": "photos.zip", "files": 1, "bytes": 3758096384, "mostly": [8, 8]},
+  {"kind": "in", "path": "Žluťoučký 日本語 📁.mov", "files": 1, "bytes": 2147483648, "mostly": [5, 5]},
+  {"kind": "in", "path": "swapfile.sys", "label": "Windows swap file, for paused apps", "files": 1, "bytes": 268435456, "mostly": [10, 10]},
+  {"kind": "in", "path": "setup.exe", "files": 1, "bytes": 157286400, "mostly": [9, 9]},
+  {"kind": "in", "path": "song.wav", "files": 1, "bytes": 52428800, "mostly": [9, 9]},
+  {"kind": "in", "path": "letter.docx", "files": 1, "bytes": 1048576, "mostly": [17, 17]},
+  {"kind": "in", "path": "table.xlsx", "files": 1, "bytes": 524288, "mostly": [18, 18]},
+  {"kind": "in", "path": "notes.txt", "files": 1, "bytes": 4096, "mostly": [18, 18]},
+  {"kind": "in", "path": "empty.txt", "files": 1, "bytes": 0, "mostly": [19, 19]}
+], "others": {"files": 0, "bytes": 0}, "other_places": 0, "in_future": {"files": 1, "bytes": 1073741824}},
+"may_have_grown": {"files": [
+  {"item": 13, "path": "workshop.vhdx", "bytes": 90194313216, "modified": 13},
+  {"item": 14, "path": "pagefile.sys", "label": "Windows page file, used as extra memory", "bytes": 9663676416, "modified": 17},
+  {"item": 15, "path": "mail.mbox", "bytes": 3892314112, "modified": 8},
+  {"item": 16, "path": "game.pak", "bytes": 2147483648, "modified": 5},
+  {"item": 17, "path": "music.db", "bytes": 1073741824, "modified": 19},
+  {"item": 18, "path": "index.db", "bytes": 536870912, "modified": 12},
+  {"item": 19, "path": "cache.bin", "bytes": 104857600, "modified": 12}
+], "others": 0, "in_future": 1},
+"unreadable": 1}
+
+[text]
+C: since Dec 5 12:00
+
+ARRIVED: 51.9 GB in 11 files
+     40.0 GB  Dec 14  C:\film.mp4
+      6.0 GB  Dec 16  C:\hiberfil.sys (Windows hibernation file)
+      3.5 GB  Dec 8   C:\photos.zip
+      2.0 GB  Dec 5   C:\Žluťoučký 日本語 📁.mov
+      256 MB  Dec 10  C:\swapfile.sys (Windows swap file, for paused apps)
+      150 MB  Dec 9   C:\setup.exe
+       50 MB  Dec 9   C:\song.wav
+        1 MB  Dec 17  C:\letter.docx
+      516 KB          in 3 other places
+Arrived is not the same as "the drive grew by this much". What was deleted or replaced is
+not subtracted.
+
+MAY HAVE GROWN: 7 large files, there before and changed since
+     84.0 GB  Dec 13  C:\workshop.vhdx
+      9.0 GB  Dec 17  C:\pagefile.sys (Windows page file, used as extra memory)
+      3.6 GB  Dec 8   C:\mail.mbox
+      2.0 GB  Dec 5   C:\game.pak
+      1.0 GB  Dec 19  C:\music.db
+  and 2 more
+These are full sizes and last changes. How much a file grew can't be measured.
+
+NOT COMPLETE
+  1 record of the drive's index could not be read. Their files are missing here.
+  1 file (1.0 GB) with a created date in the future, not counted.
+  1 large file with a modified date in the future, not shown.

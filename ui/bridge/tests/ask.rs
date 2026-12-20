@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 use whatfilled_arrivals::LARGE;
 use whatfilled_bridge::{Session, from_milliseconds};
-use whatfilled_ntfs::{Entry, FileReference, Listing, Name};
+use whatfilled_ntfs::{Entry, Error, FileReference, Listing, Name};
 
 /// 2026-12-19, noon, in milliseconds.
 const NOW: i64 = 1_797_681_600_000;
@@ -16,6 +16,15 @@ fn session(files: &[(&str, i64, i64, u64)]) -> Session {
 
 /// The same, with the files in the top folder (0) or in the other one (1).
 fn session_in(files: &[(&str, i64, i64, u64)], folder: usize) -> Session {
+    session_without(files, folder, Vec::new())
+}
+
+/// The same, with records that could not be read.
+fn session_without(
+    files: &[(&str, i64, i64, u64)],
+    folder: usize,
+    unreadable: Vec<(u64, Error)>,
+) -> Session {
     let entry = |record, text: &str, parent, created, modified, on_disk| Entry {
         reference: FileReference {
             record,
@@ -50,7 +59,7 @@ fn session_in(files: &[(&str, i64, i64, u64)], folder: usize) -> Session {
     }
     let listing = Listing {
         entries,
-        unreadable: Vec::new(),
+        unreadable,
     };
     Session::new(listing, 'C', from_milliseconds(NOW))
 }
@@ -136,6 +145,38 @@ fn well_known_files_have_a_label() {
     for without in [&places[1], &files[1], &details(4), &details(0)] {
         assert!(without.is_object() && without.get("label").is_none());
     }
+}
+
+/// The page makes its text from this answer, and the command makes the same text from the files.
+#[test]
+fn the_answer_that_the_text_is_made_from() {
+    let shared = include_str!("../../../crates/cli/tests/report.txt").replace("\r\n", "\n");
+    let (_, files) = shared.split_once("bytes]\n").unwrap();
+    let (files, rest) = files.split_once("\n[answer]\n").unwrap();
+    let (expected, _) = rest.split_once("\n[text]\n").unwrap();
+    let day = |day: i64| NOW + (day - 19) * DAY;
+    let files: Vec<_> = files
+        .lines()
+        .map(|line| {
+            let parts: Vec<&str> = line.split(" | ").collect();
+            let date = |at: usize| day(parts[at].parse().unwrap());
+            (parts[0], date(1), date(2), parts[3].parse().unwrap())
+        })
+        .collect();
+    let mut session = session_without(&files, 0, vec![(7, Error::BadRecord("damaged"))]);
+    let mut answer = ask(&mut session, json!({"ask": "lists", "from": day(5)}))["ok"].take();
+
+    // The file has days instead of dates, because the date of a local noon depends on the zone.
+    let to_day = |date: &mut Value| *date = ((date.as_i64().unwrap() - NOW) / DAY + 19).into();
+    for place in answer["arrived"]["places"].as_array_mut().unwrap() {
+        let mostly = place["mostly"].as_array_mut().unwrap();
+        mostly.iter_mut().for_each(to_day);
+    }
+    for file in answer["may_have_grown"]["files"].as_array_mut().unwrap() {
+        to_day(&mut file["modified"]);
+    }
+    let expected: Value = serde_json::from_str(expected).unwrap();
+    assert_eq!(answer, expected, "{answer:#}");
 }
 
 #[test]
