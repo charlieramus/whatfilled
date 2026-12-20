@@ -35,13 +35,18 @@ const arrived = (path, more) => ({ kind: "in", path, bytes: GB, mostly: [day(15)
 const grown = (path, more) => ({ path, bytes: GB, modified: day(16), ...more });
 
 test("the same text as the command", () => {
-  const [, answer, expected] = /\n\[answer\]\n(.*)\n\[text\]\n(.*)$/s.exec(
-    read("../../crates/cli/tests/report.txt"),
-  );
+  const file = read("../../crates/cli/tests/report.txt");
+  const [, answer, expected] = /\n\[answer\]\n(.*)\n\[text\]\n(.*)$/s.exec(file);
+  const [free, total] = /\n\[space: free, all\]\n(\d+) \| (\d+)\n/.exec(file).slice(1).map(Number);
   const given = JSON.parse(answer);
   for (const place of given.arrived.places) place.mostly = place.mostly.map(day);
   for (const file of given.may_have_grown.files) file.modified = day(file.modified);
-  assert.equal(report(given, "C", { from: day(5), until: null }, NOW), expected);
+  const period = { from: day(5), until: null };
+  assert.equal(report(given, "C", period, NOW, { free, total }), expected);
+  // If Windows doesn't know how full the drive is, only that line is missing.
+  const line = "\n14.2 GB free of 476.0 GB\n";
+  assert.equal(expected.split(line).length, 2);
+  assert.equal(report(given, "C", period, NOW, null), expected.replace(line, "\n"));
 });
 
 test("a period with an end", () => {
@@ -67,6 +72,9 @@ ${past}`,
   // Also if nothing is left to show. The page has the same sentence.
   assert.ok(report(lists(), "D", period, NOW).endsWith(`no large files\n${past}`));
   assert.ok(read("../page/index.html").includes(past.trim().replace("\n", " ")));
+  // How full the drive is now has nothing to do with what is over, so the line says so.
+  const full = report(lists(), "D", period, NOW, { free: 0, total: 476 * GB });
+  assert.ok(full.startsWith("D: from Dec 3 00:00 until Dec 10 00:00\n0 bytes free of 476.0 GB now\n\n"), full);
   // A part of a day, in another year.
   const hours = { from: new Date(2025, 11, 31, 9, 5).getTime(), until: midnight(1) };
   const [first] = report(lists(), "D", hours, NOW).split("\n");

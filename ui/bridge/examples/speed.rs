@@ -14,7 +14,7 @@ use whatfilled_bridge::{Session, from_milliseconds};
 fn main() {
     // From 1601 to 1970 in days, because the page counts from 1970.
     let to_1970 = from_milliseconds(0) / DAY;
-    let mut session = Session::new(drive(), 'C', DAYS * DAY);
+    let mut session = Session::new(drive(), 'C', DAYS * DAY, None);
     for days in [1, 7, 30, 90, DAYS] {
         let from = (DAYS - days) as i64 - to_1970 as i64;
         let question = format!(r#"{{"ask":"lists","from":{}}}"#, from * 86_400_000);

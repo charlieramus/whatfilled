@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 use whatfilled_arrivals::LARGE;
-use whatfilled_bridge::{Session, from_milliseconds};
+use whatfilled_bridge::{Session, Space, from_milliseconds};
 use whatfilled_ntfs::{Entry, Error, FileReference, Listing, Name};
 
 /// 2026-12-19, noon, in milliseconds.
@@ -61,7 +61,7 @@ fn session_without(
         entries,
         unreadable,
     };
-    Session::new(listing, 'C', from_milliseconds(NOW))
+    Session::new(listing, 'C', from_milliseconds(NOW), None)
 }
 
 fn ask(session: &mut Session, question: Value) -> Value {
@@ -82,8 +82,8 @@ fn a_whole_conversation() {
     ]);
     let total = 4 * LARGE + 5;
     let drive = ask(&mut session, json!({"ask": "drive"}));
-    let expected = json!({"letter": "C", "now": NOW, "total": {"files": 3, "bytes": total},
-        "first": NOW - 20 * DAY, "unreadable": 0});
+    let expected = json!({"letter": "C", "now": NOW, "space": null,
+        "total": {"files": 3, "bytes": total}, "first": NOW - 20 * DAY, "unreadable": 0});
     assert_eq!(drive, json!({"ok": expected}));
 
     let answer = ask(&mut session, map(json!("drive")));
@@ -118,6 +118,22 @@ fn a_whole_conversation() {
     assert_eq!(details["arrived"], NOW - 20 * DAY);
     let folders = json!([{"item": "drive"}, {"item": 1, "name": "folder"}]);
     assert_eq!(details["folders"], folders);
+}
+
+#[test]
+fn how_full_the_drive_is_comes_from_outside() {
+    // A full drive, an empty one, and one whose files have nothing to do with it.
+    for (free, total) in [(0, 500), (500, 500), (3, 4)] {
+        let listing = Listing {
+            entries: Vec::new(),
+            unreadable: Vec::new(),
+        };
+        let space = Some(Space { free, total });
+        let mut session = Session::new(listing, 'C', from_milliseconds(NOW), space);
+        let drive = ask(&mut session, json!({"ask": "drive"}));
+        assert_eq!(drive["ok"]["space"], json!({"free": free, "total": total}));
+        assert_eq!(drive["ok"]["total"], json!({"files": 0, "bytes": 0}));
+    }
 }
 
 /// Every kind of place, and what a click on it shows.
@@ -163,7 +179,7 @@ fn every_place_leads_somewhere() {
         entries,
         unreadable: Vec::new(),
     };
-    let mut session = Session::new(listing, 'C', from_milliseconds(NOW));
+    let mut session = Session::new(listing, 'C', from_milliseconds(NOW), None);
     let lists = ask(&mut session, json!({"ask": "lists", "from": NOW - 2 * DAY}));
     let places = lists["ok"]["arrived"]["places"].as_array().unwrap();
     let found: Vec<_> = places

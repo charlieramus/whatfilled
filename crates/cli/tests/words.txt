@@ -18,6 +18,13 @@ size: 42949672960 => 40.0 GB
 size: 1099081515008 => 1.0 TB
 size: 1125899906842624 => 1.0 PB
 
+# How full a drive is: the free bytes and all of them.
+space: 15247130624 511101108224 => 14.2 GB free of 476.0 GB
+space: 0 511101108224 => 0 bytes free of 476.0 GB
+space: 511101108224 511101108224 => 476.0 GB free of 476.0 GB
+space: 734003200 2199023255552 => 700 MB free of 2.0 TB
+space: 511101108223 511101108224 => 476.0 GB free of 476.0 GB
+
 files: 0 => 0 files
 files: 1 => 1 file
 files: 999 => 999 files

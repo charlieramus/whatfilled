@@ -3,7 +3,20 @@
 
 import { draw, light, nextBlock } from "./map.js";
 import { report } from "./report.js";
-import { count, date, dates, filesOf, gaps, group, number, path, place, safe, size } from "./text.js";
+import {
+  count,
+  date,
+  dates,
+  filesOf,
+  gaps,
+  group,
+  number,
+  path,
+  place,
+  safe,
+  size,
+  space as spaceWords,
+} from "./text.js";
 import { bars, biggestOf, dayStarts, daysIn, last, moved, position, words } from "./time.js";
 
 /** Lists start with this many lines, and the rest comes after a click. */
@@ -32,7 +45,7 @@ function button(text, click) {
 /** `reveal` selects a file in Explorer. The demo has none. */
 export async function show(ask, reveal) {
   const drive = await ask({ ask: "drive" });
-  const { now, letter } = drive;
+  const { now, letter, space } = drive;
   let period = last(7 * 24, now);
   let days = [];
   /** The biggest day of the period, or null if there is none or it is not known yet. */
@@ -137,7 +150,16 @@ export async function show(ask, reveal) {
     return `${what} ${words(about, now)}`;
   }
 
-  /** The line under the answer. It is always the same button, so that it keeps the focus. */
+  /** Where that is, and how full the drive is now. "which has" keeps the two apart: the free space is
+   * not a result of what arrived. */
+  function about({ files }) {
+    const where = `In ${count(files, "file")} on ${letter}:`;
+    if (!space) return files > 0 ? `${where}.` : "";
+    const full = spaceWords(space);
+    return files > 0 ? `${where}, which has ${full}.` : `${letter}: has ${full}.`;
+  }
+
+  /** The line under that. It is always the same button, so that it keeps the focus. */
   function showBiggest() {
     let text = "";
     if (before) {
@@ -240,9 +262,8 @@ export async function show(ask, reveal) {
         lit = { ...answer, kind: only };
         aloneLit = { of: file, ...lit.file };
         light(drawn, map, lit);
-        const { files } = lit.total;
         $("answer").textContent = headline(lit.total, during);
-        $("files").textContent = files > 0 ? `On ${letter}:, in ${count(files, "file")}.` : "";
+        $("files").textContent = about(lit.total);
         showWhatIsLit(during);
         showArrivedInChosen();
       }
@@ -262,6 +283,7 @@ export async function show(ask, reveal) {
   function showWhatIsLit(during) {
     $("lit").textContent = lit.kind ? onlyLit(lit.kind, lit.of_kind.total, during) : "Arrived";
     $("all").hidden = lit.kind === null;
+    $("shown").classList.toggle("only", lit.kind !== null);
   }
 
   function pressKind() {
@@ -616,7 +638,7 @@ export async function show(ask, reveal) {
   /** Once there is an answer for the period. Until then, the box is open and empty. */
   function fillBox() {
     if (!$("box").open || answered?.period !== period) return;
-    $("text").value = report(answered.lists, letter, period, now);
+    $("text").value = report(answered.lists, letter, period, now, space);
     $("text").setSelectionRange(0, 0);
     $("text").scrollTop = 0;
     $("text").readOnly = false;

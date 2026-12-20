@@ -26,6 +26,7 @@ use reading::{Reading, State};
 use serde::Serialize;
 use tauri::webview::{NewWindowResponse, WebviewWindowBuilder};
 use tauri::{App, Manager, RunEvent, Url, WebviewUrl};
+use whatfilled_bridge::Space;
 use whatfilled_helper::show_in_explorer;
 
 #[derive(Serialize)]
@@ -35,13 +36,6 @@ struct Drive {
     problem: Option<String>,
     /// Only for a drive that can be read, and if Windows knows it.
     space: Option<Space>,
-}
-
-/// In bytes.
-#[derive(Serialize)]
-struct Space {
-    free: u64,
-    total: u64,
 }
 
 /// The drives of this computer, with C: first.
@@ -59,6 +53,7 @@ async fn drives() -> Vec<Drive> {
     drives
 }
 
+/// Asks Windows how full this drive is now.
 fn space(letter: char) -> Option<Space> {
     let whatfilled_helper::Space { free, total } = whatfilled_helper::space(letter).ok()?;
     Some(Space { free, total })

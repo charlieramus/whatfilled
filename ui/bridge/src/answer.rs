@@ -6,7 +6,7 @@ use serde::Serialize;
 use whatfilled_arrivals::{Category, Period, Sum, Where, arrived_on, label, label_of};
 use whatfilled_view::{self as view, Details, Item, Kind, Layout, Rect, View};
 
-use crate::{Place, to_milliseconds};
+use crate::{Place, Space, to_milliseconds};
 
 /// The most places and files in each list. Nobody reads more, and there can be millions.
 const LONGEST_LIST: usize = 100;
@@ -32,6 +32,10 @@ impl From<Sum> for Amount {
 pub struct Drive {
     letter: char,
     now: i64,
+    /// `None` if it is not known. The free space and all files are less than the drive, because
+    /// folders and NTFS's own bookkeeping take space too.
+    space: Option<Space>,
+    /// All files.
     total: Amount,
     /// When the first file arrived. `None` if there are no files.
     first: Option<i64>,
@@ -39,7 +43,7 @@ pub struct Drive {
     unreadable: usize,
 }
 
-pub fn drive(view: &View, letter: char, now: u64) -> Drive {
+pub fn drive(view: &View, letter: char, now: u64, space: Option<Space>) -> Drive {
     let files = view
         .listing()
         .entries
@@ -49,6 +53,7 @@ pub fn drive(view: &View, letter: char, now: u64) -> Drive {
     Drive {
         letter,
         now: to_milliseconds(now),
+        space,
         total: total.unwrap_or_default().into(),
         first: files.map(arrived_on).min().map(to_milliseconds),
         unreadable: view.listing().unreadable.len(),

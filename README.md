@@ -5,7 +5,7 @@ arrived, on the first run, with no earlier scan. It reads the index of files tha
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="ui/demo/still-dark.webp">
-  <img src="ui/demo/still-light.webp" alt="WhatFilled's window: 120.0 GB arrived in the last 7 days. A map of the drive shows in orange what arrived, and striped in blue what may have grown. Below it is a timeline of 90 days with the last 7 chosen.">
+  <img src="ui/demo/still-light.webp" alt="WhatFilled's window: 120.0 GB arrived in the last 7 days, and 99.5 GB of 500.0 GB are free. A map of the drive shows in orange what arrived, and striped in blue what may have grown. Below it is a timeline of 90 days with the last 7 chosen.">
 </picture>
 
 **[Try it in your browser](https://charlieramus.github.io/whatfilled/).** That is the same parser and
@@ -14,7 +14,11 @@ the same page, on the made-up disk in the picture.
 - **Orange** arrived in the period that you choose on the timeline.
 - **Striped blue** are large files that were there before and changed since. They may have grown, but by
   how much can't be measured from one scan.
-- Click a folder to go into it, or a file to see its dates and to show it in Explorer.
+- Click a folder to go into it, or a file to see its dates and to show it in Explorer. The lists below the
+  map lead there too: by folder, or the **biggest new files** one by one.
+- **What kind of files** arrived, such as videos or programs and games. One click lights only that kind on
+  the map.
+- **How full** the drive is, before you read it and beside the answer.
 - Under the answer is the **biggest day** of the period. One click shows what arrived on it.
 - Well-known files and folders **say what they are**, such as "Windows hibernation file".
 - **Copy as text** puts the answer into a message to somebody who can help. You see it first, and can
@@ -34,7 +38,7 @@ You need 64-bit Windows on an Intel or AMD processor, and a drive that uses NTFS
    the download is complete. With the [GitHub CLI](https://cli.github.com), and a GitHub account to sign
    in with, you can also check that this repo's own release workflow built it:
    ```
-   gh attestation verify whatfilled-v0.3.0-windows-x64.zip --repo charlieramus/whatfilled
+   gh attestation verify whatfilled-v0.4.0-windows-x64.zip --repo charlieramus/whatfilled
    ```
 3. Right-click the zip, choose Properties, tick **Unblock**, and then extract it. Keep the programs in
    the same folder. Without "Unblock", Windows first shows a blue window, "Windows protected your PC",
@@ -46,7 +50,7 @@ because it is not signed. Before you accept, check that the name is right and th
 folder where you put it ("Show more details").
 
 A drive with 1.5 to 2 million files took between half a minute and a minute and a half. While it is read,
-all parts together need up to about 900 MB of memory.
+all parts together need up to about 950 MB of memory.
 
 The window needs Microsoft's WebView2, which is a part of Windows 11 and of most Windows 10 PCs. If it is
 missing, the window says where to get it. The command doesn't need it.
@@ -59,6 +63,7 @@ Terminal", and run `.\whatfilled C: --since 7d`. `--since` also takes hours (`24
 ```
 > whatfilled C: --since 7d
 C: since Dec 12 15:04
+14.2 GB free of 476.0 GB
 
 ARRIVED: 48.6 GB in 3,121 files
      39.8 GB  Dec 14            C:\Users\me\Videos\holiday

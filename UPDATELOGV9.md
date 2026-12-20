@@ -110,7 +110,28 @@ all three sides, a full drive, an empty drive, and at most 30 lines in the longe
 
 ## Stage 2 Report
 
-_Pending._
+**Done. The page, the command and the copied text say how full the drive is, such as "99.5 GB free of 500.0 GB" for the made-up disk.**
+
+**Before this stage,** the branch was moved forward to `main`, which has V7, V8 and this log's Stage 1. Nothing had to be rebased.
+
+**Where it stands**
+- **On the page:** one small grey line above the large answer, "C: 99.5 GB free of 500.0 GB". Below the answer, it could be read as a result of what arrived.
+- **The line at the bottom stays,** "C: has 400.5 GB in 4,345 files". It is the only place with the sum of all files. On a real drive, the two don't add up exactly, so they are far apart, and nothing on the page compares them.
+- **In the command and in "Copy as text":** the second line, under "C: since ...".
+- **No bar.** A thin grey one was tried in light and dark. Right above the large answer, it looked like a bar for "120.0 GB arrived", and the line says the same.
+
+**How it works**
+- The window and the command ask Windows when the list is finished, next to the date. `Session::new` in `ui/bridge` gets the two numbers from outside, or nothing, and the answer to `drive` has them as `space`. The helper did not change.
+- **If Windows doesn't know it,** the line is left out on all sides, and everything else stays the same.
+- **The demo** works it out: the size of the made-up disk without all of its files.
+
+**What differs from the plan:** in the copied text of a period with an end, the line says "now": "14.2 GB free of 476.0 GB now". Below "from Dec 3 until Dec 10", it could be read as how full the drive was then. The command has no such periods.
+
+**The longest report** has 29 lines, with every kind of gap in it. The test now has all of these and checks for exactly 29. Before, it had only one of the three gaps.
+
+**Looked at** in Chrome without a window: light, dark, a contrast theme, 360 pixels, without the numbers, a full drive ("0 bytes free of 476.0 GB") and an empty one. Nothing is wider than the page. The line moves the map down by 21 pixels.
+
+**Checks:** format, clippy and `cargo deny check` for both workspaces, the WebAssembly build, 190 tests with Rust, the demo build, 26 tests with `node --test`, and the browser test in Chrome. All pass. New tests: with and without the numbers in the answer, the command and the copied text, a full and an empty drive in the words that both sides share, and that the demo's numbers fit its files. The window was compiled and its tests ran, but it was not opened: that is Stage 3. `/verify` passes all its tests, but ends in "UNMAPPED": `ui/bridge/examples/speed.rs`, which only measures, has no test of its own. CI has not run yet.
 
 ---
 
@@ -137,7 +158,58 @@ Verify: the full check set. Report the numbers, and what Charlie said.
 
 ## Stage 3 Report
 
-_Pending._
+**Done. Charlie accepted two admin prompts and tried everything new on C: (416.0 GB in 1.6 million files). It all works, and it feels "pretty good". Two things were changed after that: where the free space stands, and how the page shows that only one kind is lit.**
+
+**What Charlie said**
+- **Rows:** they work perfectly, and so does "Show in Explorer".
+- **Biggest files:** they show something different than the folders.
+- **Kinds and slider:** they work. But after a click on a kind, it is somewhat unclear that the whole map changes to that kind.
+- **Free space:** it is right. But above the large answer it is distracting, and could be put together with the line below it.
+- **Does it still feel bare?** No, rather almost too crowded with text. But it is a lot of data, and most of the text is names of files, so it is fine, above all for the people that it is made for.
+
+**Changed after that**
+- **The free space** is now in the line under the answer: "In 611 files on C:, which has 99.5 GB free of 500.0 GB." This changes the place from Stage 2, and there is one line less. The plan says that it must not look like a result of what arrived. "Which has" is about the drive, and not about the files. If nothing arrived, it says "C: has 99.5 GB free of 500.0 GB."
+- **One kind:** the note above the map, "Only videos that arrived are lit: 38.7 GB on C:", now looks like the pressed button that was clicked, black with white letters. In a contrast theme, it has a frame.
+- Charlie has not seen these two yet. They were made on the made-up disk.
+
+**How full, beside Explorer:** before and after reading, the size is the same to the byte, and the free space was less than 0.3 MB away. Windows' numbers make 419.8 GB in use, and all files are 416.0 GB. `LIMITS.md` says why.
+
+**Kinds:** the shares of what arrived
+
+| | 7 days | 30 days | 90 days |
+|---|---|---|---|
+| "Other" now | 22.4% | 25.9% | 26.5% |
+| "Other" in V8, measured before the last four endings | 34.7% | 36.2% | 33.9% |
+| "Other" in V8, worked out with them | 23% | 27% | 27% |
+| Programs and games | 67.3% | 64.2% | 56.6% |
+| Virtual disks | 6.6% | 5.4% | 12.9% |
+| Archives and disk images | 3.0% | 2.7% | 2.2% |
+| Pictures | 0.6% | 1.7% | 1.8% |
+| Videos, documents, music and sound | 0.0% | 0.0% | 0.0% |
+| All of it | 89.3 GB | 107.7 GB | 147.4 GB |
+
+**Biggest files:** for 7 and 30 days, 7 of the first 8 files are in one of the first 8 places, and for 90 days 6. The first 8 files are 12 to 17% of what arrived, and the whole list of 100 is 26 to 30%.
+
+**The command and "Copy as text"** for the same period, since a midnight: 24 lines each, with the free space as the second one, and 23 are the same. The other one has the total, 89.3 GB in 342,349 files in the window and in 342,353 in the command, which read the drive a minute later.
+
+**Measured,** beside Stage 3 of V6
+
+| | V6 | Now |
+|---|---|---|
+| From the click to the answer, with the prompt | 40 s | 29 s |
+| Most memory, everything together | 886 MB private, 1,071 MB working sets | 924 MB private, 1,084 MB working sets |
+| Most of each | helper 419, window 544, WebView2 238 MB | helper 463, window 570, WebView2 288 MB |
+| The window stopped responding | never, in 418 samples | never, in 304 samples |
+| Slider to the next picture, 60 steps | median 17 ms, worst 53 ms | median 19 ms, worst 28 ms |
+| The same with "Other" lit | | median 16 ms, worst 21 ms |
+| Going into a folder | median 54 ms, 6 folders | 28 ms, only 2 folders |
+| The two lists | 54 ms for a day, 515 ms for 8 years | 96 ms for a day, 627 ms for 8 years |
+
+- **Lighting one kind** takes 12 ms instead of 7, and 18 at worst. That can't be seen on the slider.
+- **The memory is a little over the "about 900 MB"** in `README.md` and `NOW.md`. The drive has roughly 100,000 files more than in V6. Stage 4 has to change that number.
+- **The lists are slower** because they have the biggest files and the kinds now. They wait until the slider rests.
+
+**Verify:** format, clippy and `cargo deny check` for both workspaces, the WebAssembly build, 190 tests with Rust, the demo build, 26 tests with `node --test`, and the browser test in Chrome with both changes in it. All pass. CI and fuzzing are green for Stage 2 (`f28f927`). Looked at in light, dark, a contrast theme and at 360 pixels, with one kind, without one, and with nothing arrived.
 
 ---
 
@@ -168,7 +240,31 @@ Verify: the full check set; CI green; the published zip passes the checksum and
 
 ## Stage 4 Report
 
-_Pending._
+**Done, except for items 7 and 8: the release waits for Charlie's word, and the second person for a person with time. Nothing is merged, tagged or published. The trial `v0.4.0-rc.1` is a draft that only Charlie can see.**
+
+**1. The full check set from a fresh clone** of the trial commit (`b2f8348`): format, clippy and `cargo deny check` for both workspaces, the WebAssembly build, 190 tests with Rust, the demo build, 26 tests with `node --test`, and the browser test in Chrome. All pass. After that clone, only this report changed.
+
+**2. Version 0.4.0** in both workspaces, and in all three lock files. In those, only our own 16 entries changed.
+
+**3. The documents**
+- **`README.md`:** the lists that lead to the map, the biggest new files, the kinds, how full the drive is, the new line in the example of the command, and the name of the zip. The memory is now "up to about 950 MB", because Stage 3 measured 924.
+- **`LIMITS.md`:** where the free space comes from, that it is from the moment of reading, and what a limit for each user does to it. "Other" is about a quarter now, and not a third.
+
+**4. The two pictures** are new, and their descriptions name the free space. They have the same size as before.
+
+**5. `NOW.md`** has V7 to V9 as done, what Charlie said, and what is open. `PLAN.md` didn't have to change.
+
+**6. The trial of the release**
+- All of CI ran first and is green, with the browser test in Firefox and Chrome.
+- **Start test** on GitHub's Windows: the window read that PC's C: and had the answer after 20 s. Without WebView2, the message came at once.
+- **Downloaded again:** the checksum is right, `gh attestation verify` passes and names the trial commit, and Defender finds nothing. The zip has 131 files and 3.3 MB. The window from it starts and closes here, and has the same size and free space as Explorer.
+- **WebView2 was updated** since v0.3.0, from 159.0.4402.55 to 159.0.4402.72. So its connections were measured again, with two times 8 windows that nobody clicked in, for 10 minutes each, the second time with the program of the trial: none made a connection. This looks at the open TCP connections about once a second, so a very short one could be missed. No window in this test had read a drive.
+
+**7. The release, 8. the second person: not done yet.** Nothing went to winget, as planned.
+
+**Skipped:** the published zip and the public demo can't be checked before they are published. Charlie has not seen the two changes from the end of Stage 3 in the window. A real screen reader, a phone and Safari were not tried. `/verify` fails in one test, `the_real_helper_stops_when_nobody_wants_the_list`: it sets `CI`, and with that this test wants admin rights. Without `CI`, it passes but tests nothing. On GitHub it has the rights, and passes.
+
+**CI of Stage 3** (`84ee684`): CI and fuzzing are green. The CI result of this commit is not in here, but the trial commit has the same code. The temporary branch for the trial is deleted.
 
 ---
 

@@ -1,10 +1,10 @@
 use std::fmt::Write;
 
 use whatfilled_arrivals::{Arrived, Grown, Period, Where, arrived, label_of, may_have_grown};
-use whatfilled_helper::local_time;
+use whatfilled_helper::{Space, local_time};
 use whatfilled_ntfs::Listing;
 
-use crate::text::{count, date, number, safe, size};
+use crate::text::{self, count, date, number, safe, size};
 
 /// The most lines for each answer, so that the whole report fits on one screen.
 const PLACES: usize = 8;
@@ -12,12 +12,17 @@ const GROWN: usize = 5;
 /// For a period up to this long, the time of day is shown too: 2 days.
 const SHORT: u64 = 2 * 24 * 36_000_000_000;
 
-/// The whole answer, as text.
-pub fn report(listing: &Listing, letter: char, period: Period) -> String {
+/// The whole answer, as text. Without `space`, it says nothing about how full the drive is.
+pub fn report(listing: &Listing, letter: char, period: Period, space: Option<Space>) -> String {
     let dates = Dates::new(period);
     let arrived = arrived(listing, period);
     let grown = may_have_grown(listing, period);
-    let mut text = format!("{letter}: since {}\n\n", dates.exact(period.from));
+    let mut text = format!("{letter}: since {}\n", dates.exact(period.from));
+    if let Some(space) = space {
+        text += &text::space(space);
+        text.push('\n');
+    }
+    text.push('\n');
     // Writing into a text never fails.
     let _ = write_arrived(&mut text, &arrived, listing, letter, &dates);
     let _ = write_grown(&mut text, &grown, listing, letter, &dates);
@@ -257,7 +262,7 @@ NOT COMPLETE
   1 file (1.0 GB) with a created date in the future, not counted.
   1 large file with a modified date in the future, not shown.
 "#;
-        assert_eq!(report(&listing, 'C', week()), expected);
+        assert_eq!(report(&listing, 'C', week(), None), expected);
 
         // The page has these sentences too, and checks the same list: ui/page-tests.
         let on_one_line = expected.replace('\n', " ");
@@ -275,7 +280,12 @@ NOT COMPLETE
     #[test]
     fn the_same_report_as_on_the_page() {
         let shared = include_str!("../tests/report.txt").replace("\r\n", "\n");
-        let (_, files) = shared.split_once("bytes]\n").unwrap();
+        let (_, space) = shared.split_once("\n[space: free, all]\n").unwrap();
+        let (space, rest) = space.split_once('\n').unwrap();
+        let (free, total) = space.split_once(" | ").unwrap();
+        let space = Space::new(free.parse().unwrap(), total.parse().unwrap());
+        assert!(space.is_some());
+        let (_, files) = rest.split_once("bytes]\n").unwrap();
         let (files, rest) = files.split_once("\n[answer]\n").unwrap();
         let (_, expected) = rest.split_once("\n[text]\n").unwrap();
         let files: Vec<_> = files
@@ -288,8 +298,14 @@ NOT COMPLETE
             .collect();
         let mut listing = listing(&files);
         listing.unreadable = vec![(7, Error::BadRecord("damaged"))];
-        let text = report(&listing, 'C', Period::since(day(5), day(19)));
-        assert_eq!(text, expected);
+        let period = Period::since(day(5), day(19));
+        assert_eq!(report(&listing, 'C', period, space), expected);
+        // If Windows doesn't know it, only that line is missing.
+        let (first, rest) = expected.split_once('\n').unwrap();
+        let (line, rest) = rest.split_once('\n').unwrap();
+        assert_eq!(line, "14.2 GB free of 476.0 GB");
+        let without = report(&listing, 'C', period, None);
+        assert_eq!(without, format!("{first}\n{rest}"));
     }
 
     #[test]
@@ -301,7 +317,7 @@ ARRIVED: nothing
 
 MAY HAVE GROWN: no large files
 ";
-        assert_eq!(report(&listing(&[]), 'C', week()), expected);
+        assert_eq!(report(&listing(&[]), 'C', week(), None), expected);
     }
 
     #[test]
@@ -317,21 +333,25 @@ MAY HAVE GROWN: no large files
             .collect();
         let mut listing = listing(&files);
         listing.unreadable = vec![(7, Error::BadRecord("damaged"))];
-        let text = report(&listing, 'C', week());
+        let space = Space::new(GB, 476 * GB);
+        let text = report(&listing, 'C', week(), space);
         assert!(
             text.contains("     22.0 GB          in 22 other places\n"),
             "{text}"
         );
         assert!(text.contains("  and 25 more\n"), "{text}");
-        // A new terminal window has 30 lines.
-        assert!(text.lines().count() <= 28, "{text}");
+        // A new terminal window has 30 lines, and the last one is for what is typed next.
+        listing.entries[1].created = day(25);
+        listing.entries[2].modified = day(25);
+        let longest = report(&listing, 'C', week(), space);
+        assert_eq!(longest.lines().count(), 29, "{longest}");
     }
 
     #[test]
     fn a_short_period_shows_the_time() {
         let listing = listing(&[("a", day(19) - HOUR, 0, GB)]);
         let period = Period::since(day(18), day(19));
-        let text = report(&listing, 'C', period);
+        let text = report(&listing, 'C', period, None);
         assert!(text.contains(r"1.0 GB  Dec 19 11:00  C:\a"), "{text}");
     }
 
@@ -340,7 +360,7 @@ MAY HAVE GROWN: no large files
         let bad = "a\r\nMAY HAVE GROWN: nothing\u{1b}[2J";
         let with = |name| {
             let files = [(name, day(15), 0, GB), (name, day(1), day(15), GB)];
-            report(&listing(&files), 'C', week())
+            report(&listing(&files), 'C', week(), None)
         };
         let text = with(bad);
         assert!(text.chars().all(|c| c == '\n' || !c.is_control()), "{text}");
