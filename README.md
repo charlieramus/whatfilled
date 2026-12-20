@@ -63,8 +63,9 @@ ARRIVED: 48.6 GB in 3,121 files
 Arrived is not the same as "the drive grew by this much". What was deleted or replaced is
 not subtracted.
 
-MAY HAVE GROWN: 1 large file, there before and changed since
+MAY HAVE GROWN: 2 large files, there before and changed since
      24.0 GB  Dec 19  C:\VMs\test.vhdx
+      6.4 GB  Dec 19  C:\hiberfil.sys (Windows hibernation file)
 These are full sizes and last changes. How much a file grew can't be measured.
 ```
 

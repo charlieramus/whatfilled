@@ -186,7 +186,7 @@ With its first line that is 20 lines. A label adds no line, so the longest repor
 
 **Now out of date until V6,** which makes them again: the two pictures of the demo, and the description in the README. They say 115.9 GB, and the demo now shows 120.0 GB.
 
-**Verify:** format, clippy and `cargo deny check` pass for both workspaces, and the WebAssembly build and the demo build too. All tests pass: 156 and 14 with Rust, 12 with `node --test`. Not run here: the browser test, which runs on CI. It now looks for a label in both lists, and the same patterns were tried on the page in Edge. `/verify` did not finish: its Rust tests pass, and then it starts `browser.test.mjs`, which never ends if `DRIVERS` is not set. That was so before this stage, and CI sets it. On CI, Stage 1 (`89d0853`) is green, with that test.
+**Verify:** format, clippy and `cargo deny check` pass for both workspaces, and the WebAssembly build and the demo build too. All tests pass: 156 and 14 with Rust, 12 with `node --test`. Not run here: the browser test, which runs on CI. It now looks for a label in both lists, and the same patterns were tried on the page in Edge. `/verify` did not finish: its Rust tests pass, except for the one of the helper in the Stage 1 Report, and then it starts `browser.test.mjs`, which never ends if `DRIVERS` is not set. That was so before this stage, and CI sets it. On CI, Stage 1 (`89d0853`) is green, with that test.
 
 ---
 
@@ -211,7 +211,35 @@ Verify: the full check set and CI green. Report what was skipped and why.
 
 ## Stage 3 Report
 
-_Pending._
+**Done. The labels are right everywhere on the made-up disk, and they are written down. Nothing is released or merged.**
+
+**1. The full check set** passes on this state: format, clippy and `cargo deny check` for both workspaces, the WebAssembly build, the demo build, 156 and 14 tests with Rust, and 12 with `node --test`. CI and fuzzing are green for Stage 1 (`89d0853`) and Stage 2 (`3b5aa09`). That includes the browser test, which now finds the labels in Firefox and Chrome. This stage's own CI run starts with its commit, so its result can't be in here.
+
+**2. The walk through the demo,** in Edge without a window, with real mouse and key events:
+- **Mouse:** the lists for 7 days, 30 days and 5 years, a click on a file, and going into `Windows`, `WinSxS` and `SoftwareDistribution`.
+- **Keyboard only:** Tab to the map, arrow keys to `pagefile.sys`, `hiberfil.sys` and `Windows`, Enter to go in, arrow keys inside, and Escape to go out.
+- Five different labels showed up, each with its path. `C:\Windows` itself has none, as it should. There were no errors.
+
+**3. The list, read once more.** Nothing in it is advice, which a test also checks, and nothing is true only on some versions of Windows 10 or 11. Three labels were not clear enough, because "memory saved" can also mean that memory was spared:
+
+| Place | Before | Now |
+|---|---|---|
+| `Windows\MEMORY.DMP` | Memory saved when Windows crashed | Data saved when Windows crashed |
+| `Windows\LiveKernelReports` | Memory saved after a Windows error | Data saved after a Windows error |
+| `Users\*\AppData\Local\CrashDumps` | Memory saved when programs crashed | Data saved when programs crashed |
+
+**4. `LIMITS.md`:** labels go by the place only, so an unusual setup can make one wrong. They also cover what somebody else put into such a folder, for example own files in `Windows.old`. Most things have none.
+
+**5. `README.md`:** the example of the command has a second large file, `C:\hiberfil.sys (Windows hibernation file)`. Nothing else changed there.
+
+**6. `NOW.md`:** V4 is done, and the labels are in the working list, not released yet.
+
+**Skipped, and why**
+- **A real drive:** planned for V6, with one admin prompt for all three features. Only 5 of the 29 places are on the made-up disk. The others are tested by their paths alone.
+- **The window itself** was compiled and its tests ran, but it was not opened. It shows the same page as the demo.
+- **A real screen reader.** The label is normal text between the path and the date.
+- **The pictures of the demo** are from before this log. V6 makes them again.
+- **The tests of `/verify`:** two things stop them on this computer, and both were there before this log. One test of the helper wants admin rights when `CI` is set, and `browser.test.mjs` never ends without `DRIVERS`. All tests ran directly instead, and the browser test on CI.
 
 ---
 

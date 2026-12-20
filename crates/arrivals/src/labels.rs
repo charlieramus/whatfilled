@@ -33,11 +33,11 @@ const LABELS: &[(&str, &str)] = &[
     // https://learn.microsoft.com/en-us/troubleshoot/sql/database-engine/install/windows/restore-missing-windows-installer-cache-files
     (r"Windows\Installer", "Setup files of installed programs"),
     // https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/kernel-memory-dump
-    (r"Windows\MEMORY.DMP", "Memory saved when Windows crashed"),
+    (r"Windows\MEMORY.DMP", "Data saved when Windows crashed"),
     // https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/kernel-live-dump-code-reference
     (
         r"Windows\LiveKernelReports",
-        "Memory saved after a Windows error",
+        "Data saved after a Windows error",
     ),
     // For both: https://learn.microsoft.com/en-us/defender-endpoint/defender-endpoint-exclusions-common-mistakes
     (r"Windows\Temp", "Temporary files of the system"),
@@ -45,7 +45,7 @@ const LABELS: &[(&str, &str)] = &[
     // https://learn.microsoft.com/en-us/windows/win32/wer/collecting-user-mode-dumps
     (
         r"Users\*\AppData\Local\CrashDumps",
-        "Memory saved when programs crashed",
+        "Data saved when programs crashed",
     ),
     // The default of distributionInstallPath: https://learn.microsoft.com/en-us/windows/wsl/wsl-config
     (r"Users\*\AppData\Local\wsl", "Linux on Windows (WSL)"),
