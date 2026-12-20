@@ -61,7 +61,7 @@ button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); 
 h2 + .quiet { margin-top: 0.4rem; }
 #biggest { display: block; min-height: 2rem; padding: 0.1rem 0; border: 0; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 #biggest:empty { visibility: hidden; }
-#lengths { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+#lengths, #views { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 
 /* The map */
 .over { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1.5rem; min-height: 2.25rem; }
@@ -138,9 +138,10 @@ button:disabled { color: var(--soft); border-style: dashed; cursor: default; }
 #lists li { display: grid; grid-template-columns: 5.25rem 1fr auto; gap: 0 0.75rem; padding: 0.45rem 0; border-top: 1px solid var(--line); }
 #lists li.quiet { display: block; }
 #lists b { font-weight: 600; font-variant-numeric: tabular-nums; }
-#lists li p { overflow-wrap: anywhere; }
 #lists small { color: var(--soft); font-size: 0.8125rem; line-height: 1.5rem; white-space: nowrap; }
-#lists button { margin-bottom: 0.5rem; }
+#lists ul + button { margin-bottom: 0.5rem; }
+#views { margin-top: 0.5rem; }
+#lists li button { min-height: 0; padding: 0; border: 0; text-align: left; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 #as-text { margin-top: 1.5rem; }
 #gaps { margin-top: 2rem; padding: 1rem; border: 1px solid var(--control); }
 #size { margin-top: 2rem; }

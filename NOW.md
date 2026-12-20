@@ -13,6 +13,9 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | `UPDATELOGV4.md` | v0.3.0 1/3: say what things are | Done, all 3 stages |
 | `UPDATELOGV5.md` | v0.3.0 2/3: the biggest day | Done, both stages |
 | `UPDATELOGV6.md` | v0.3.0 3/3: copy the answer as text, and the release | Done, all 4 stages. **v0.3.0 is published** |
+| `UPDATELOGV7.md` | v0.4.0 1/3: from the answer to the file | Done, all 3 stages. Not released |
+| `UPDATELOGV8.md` | v0.4.0 2/3: what kind of files | Planned, 4 stages |
+| `UPDATELOGV9.md` | v0.4.0 3/3: how full the drive is, and the release | Planned, 4 stages |
 
 ## Working
 **The window.** `whatfilled-window.exe` reads a drive and shows a map and a timeline. Dragging over the timeline lights up what arrived, a click goes into a folder, and a file can be shown in Explorer. Charlie tried it on C: and it told them what filled the drive. It is usable after about half a second, and needs up to about 900 MB of memory while it reads, all parts together. Reading C: took 40 s the last time, and 23 to 25 s before that, with the same parser.
@@ -23,6 +26,10 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 - **Labels.** The command, the lists and the details say what a well-known place is, such as "Windows hibernation file", beside its path. The list is `crates/arrivals/src/labels.rs`: 29 places, each with a page by its maker as the source. It goes by the place only, and never gives advice. On C:, 3 of the first 5 large files have one, but hardly any of the places where something arrived.
 - **The biggest day.** Under the large answer, the window and the demo say on which day of the chosen period the most arrived. A click chooses that day, and the same line leads back. It is about what arrived only, and the command doesn't have it.
 - **Copy as text.** A box shows the answer as the command writes it. It can be changed there and then copied. `crates/cli/tests/report.txt` keeps both the same.
+
+**New since v0.3.0, not released.** Tried on the made-up disk only. V9 tries it on C:.
+- **Rows lead to the map.** A click on a row of either list shows that folder or file on the map, with its details and "Show in Explorer", and "Back to the list" returns to the row. It works for files that are too small for a block too.
+- **The biggest new files.** "Files" above the arrived list shows the 100 largest files that arrived, as another view of the same total. "Folders" comes first.
 
 **It keeps nothing.** The window's temporary folder was searched for names from C:, while it was open and after it was ended by force, and had none. The exception is a crash of WebView2 itself: it saves a piece of its memory, which Windows can send to Microsoft if its settings allow that. Tauri has no way to switch this off. `LIMITS.md` and `README.md` say so.
 
@@ -50,7 +57,8 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 - Claude writes the parser as well as its tests. Charlie changed this on 2026-12-18; the first plan was for Charlie to write it by hand.
 - "Arrived" and "may have grown" are separate answers and are never merged into one number.
 - The USN journal is out of v1.
-- It stays temporary: no saved scans and no history (2026-12-19).
+- It stays temporary: no saved scans and no history (2026-12-19). Two readings in memory, to compare them while the window is open, are fine (2026-12-20).
+- First more to use, then winget, then SignPath (2026-12-20). This replaces "no new features until people have used it".
 - Staying small is the point. New features go on the "Won't do" list unless they help answer "what filled this drive, and when?"
 
 ## Open
@@ -63,6 +71,8 @@ Not proven yet:
 - **Nobody but Charlie has used it.** The test of V3's Stage 8, where a second person finds out what filled their own drive without help, was put off.
 - An admin prompt answered by another account was not tried. The pipe is made for it.
 - A real screen reader, a real phone and Safari were not tried.
+- From the top of the page, nothing says that the lists below can be clicked, or that there is a view of files. With the keyboard, they are 11 and 12 Tabs away. Watch the second person for this before changing it.
+- The demo in a frame that is higher than the screen: after a click on a row, the top of the map can be out of sight, because the frame doesn't move the page around it.
 - The command shows a percentage while it reads, but nobody has watched it in a real terminal.
 - WebView2's own connections are switched off, mostly with undocumented switches. An update can bring them back, so the window is never called "offline". Measure it again now and then.
 - winget: the manifest worked here with v0.2.0. With v0.3.0 only `winget validate` was run, and Microsoft has not looked at it. Uninstalling leaves an entry on the PATH, which is a known bug of winget.
@@ -72,7 +82,9 @@ Could be better:
 - Not signed, so Windows warns about it. Applying to SignPath Foundation is planned after the release.
 
 ## Next
-1. The test with a second person. It can be over a call with a shared screen. What stops them is fixed in `v0.3.1`.
-2. The winget request, on Charlie's word. `scripts/winget` has v0.3.0 and the checksum of the published zip. Only Charlie can accept Microsoft's contributor agreement.
+1. The test with a second person, now and with `v0.3.0`. It can be over a call with a shared screen. What stops them comes before everything else.
+2. `v0.4.0`: V7 is done. V8 and V9 are next.
+3. `v0.5.0`, not written yet: read again and compare (in memory only), then an installer with an entry in the Start menu.
+4. The winget request, with the installer of `v0.5.0` and on Charlie's word. Only Charlie can accept Microsoft's contributor agreement. The manifest of `v0.3.0` in `scripts/winget` is not sent: it is for a zip, and changing the kind of installer later can stop updates.
 
-After that: no new features until people have used it. Apply to SignPath Foundation, after asking them about Microsoft's `WebView2LoaderStatic.lib` in the window, and fix what the first users report. The USN journal and the backup checker stay deferred (see `PLAN.md`).
+After that, once some people use it: apply to SignPath Foundation, after asking them about Microsoft's `WebView2LoaderStatic.lib` in the window, and fix what the first users report. The USN journal and the backup checker stay deferred (see `PLAN.md`).

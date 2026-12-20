@@ -23,8 +23,13 @@ Everything else is grey, white or near black. The pair was checked for the commo
 - Words and numbers are the same as in the command. `crates/cli/tests/words.txt` has examples that both are tested with.
 - Names from the drive are only ever put in as text.
 - What a well-known file or folder is stands below its path in small grey letters, and never instead of the path.
-- What can be clicked inside of text, such as the biggest day or a folder above the map, is a button that looks like a link: underlined, without a border, and in the colour of the text.
+- What can be clicked inside of text, such as the biggest day, a folder above the map or a path in a list, is a button that looks like a link: underlined, without a border, and in the colour of the text.
 - A line that can be empty keeps its space, so that the map doesn't move. The biggest day stands with what arrived, and never after what may have grown.
+- A row of a list does what the map does: a folder fills the map, and a file is chosen in its folder. Rows have no buttons of their own, because the details are the one place for actions.
+- Who comes from a row gets "Back to the list" in the details, after everything else there. It leads to the same row at the same height, and is only there while that row is, and the map still shows its folder.
+- A file that is too small for a block has details like any other. The map marks the block with the many small files, and the details say so.
+- "Folders" and "Files" are two views of one total. They are never side by side, and the total stands above both.
+- The page only scrolls by itself after a click on a row or on "Back to the list", and never moves another page around it.
 - The box with the answer as text is the only thing that opens over the page. It is flat, with a border and no shadow. Its text has letters of equal width, because it has columns, and long lines go on in the next one, so that everything can be read before it is copied.
 - The map is a picture. Whatever it says, the lists or the details say too.
 - It has to work at 360 pixels, at 200% zoom, and with the keyboard alone.

@@ -24,7 +24,8 @@ The known ways WhatFilled's answer can be wrong.
 - **Not all used space is counted.** The space that folders and NTFS's own bookkeeping inside
   files take is left out, so the total is less than the used space that Windows shows.
 - **Hard links count once.** Tools that count every name of a file show a higher total. On the
-  drive we tested, WinDirStat showed 29 GB more for this reason.
+  drive we tested, WinDirStat showed 29 GB more for this reason. Such a file is in the lists and on the
+  map only under its first name. Its details have all of them.
 - **Recent changes to open files can be missing.** The answer comes from what is written on the
   disk. For some files that a program has open, such as logs and databases, Windows writes the
   modified date there later than it shows it.

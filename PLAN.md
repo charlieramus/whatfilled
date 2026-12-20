@@ -58,7 +58,7 @@ The command line comes first: `whatfilled C: --since 7d`.
 ## Won't do
 Deleting or moving files, cleanup suggestions, syncing or copying, duplicate finding, accounts, telemetry, AI features, background services.
 
-Saved scans: they would show exactly how much a file grew, but they mean keeping a list of everybody's file names on the disk. WhatFilled is temporary: it reads, answers and keeps nothing (decided by Charlie on 2026-12-19).
+Saved scans: they would show exactly how much a file grew, but they mean keeping a list of everybody's file names on the disk. WhatFilled is temporary: it reads, answers and keeps nothing (decided by Charlie on 2026-12-19). Comparing two readings while the window is open is something else: both are only in memory, and gone when it closes (decided on 2026-12-20, for v0.5.0).
 
 ## Later, maybe
 - USN journal, for deletes and renames. It has no sizes and its history may be short.
@@ -68,5 +68,8 @@ Saved scans: they would show exactly how much a file grew, but they mean keeping
 1. **V1:** parser.
 2. **V2:** command line on a real drive, then the first public release. Check: total within 1% of WinDirStat, with larger differences explained.
 3. **V3:** window, demo, winget. Check: one person who isn't Charlie finds what filled their drive without help.
+4. **v0.3.0 (V4 to V6):** labels, the biggest day, copy as text.
+5. **v0.4.0 (V7 to V9):** rows that lead to the file, the biggest new files, kinds of files, how full the drive is.
+6. **v0.5.0:** read again and compare, an installer, and then winget.
 
 **Target: v1 in 4 weeks or less.** If it slips, cut winget first, then the window. The command line and the demo can stand on their own.

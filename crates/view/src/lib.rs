@@ -3,7 +3,8 @@
 //! - [`View::timeline`]: how much arrived on each day.
 //! - [`View::layout`]: the blocks of a treemap. They stay where they are while the period changes.
 //! - [`View::light`]: how much of each block arrived in a period.
-//! - [`View::details`]: more about one block.
+//! - [`View::details`]: more about one block, and the folders that lead to it.
+//! - [`View::light_of`]: the same as the light of a block, for a file that is too small for one.
 //!
 //! The two answers come from `whatfilled_arrivals` and are passed on unchanged. They stay apart here
 //! too: what may have grown is only ever a mark on a block, and never a size.
@@ -30,7 +31,7 @@ use whatfilled_arrivals::{Arrived, ByDate, Grown, Period, Sum, arrived_on};
 use whatfilled_ntfs::Listing;
 
 pub use layout::{Block, Canvas, Kind, Layout, Light, Rect, SMALLEST};
-use tree::Tree;
+use tree::{Tree, folder_of, is_top};
 
 /// Something on the drive that can be asked about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -67,6 +68,9 @@ pub struct Details {
     /// Without a drive letter. A file with several names has one for each. Empty for the drive and
     /// the two groups that are no real folders.
     pub paths: Vec<String>,
+    /// What it is in, from the drive down. It goes by the first name, as the map does. Empty for the
+    /// drive.
+    pub folders: Vec<Item>,
     pub is_folder: bool,
     /// Space on the disk, with everything in it, and the number of files. A file itself is one.
     pub sum: Sum,
@@ -142,12 +146,51 @@ impl View {
         self.by_date.may_have_grown(&self.listing, period)
     }
 
+    /// What a period lights up in one file, also if it has no block of its own. `None` if there is no
+    /// such file.
+    pub fn light_of(&self, file: usize, period: Period) -> Option<Light> {
+        let entry = self.listing.entries.get(file)?;
+        if entry.is_directory {
+            return None;
+        }
+        let mut arrived = Sum::default();
+        if period.contains(arrived_on(entry)) {
+            arrived.add(entry.on_disk);
+        }
+        Some(Light {
+            arrived,
+            may_have_grown: self.may_have_grown(period).files.contains(&file),
+        })
+    }
+
+    /// From the drive down to what this is in.
+    fn folders(&self, item: Item) -> Vec<Item> {
+        // The listing has no folder that is inside itself, so this ends.
+        let mut folders: Vec<Item> = std::iter::successors(Some(item), |&item| match item {
+            Item::Drive => None,
+            Item::NtfsOwn | Item::Unknown => Some(Item::Drive),
+            Item::At(at) => {
+                let entry = self
+                    .listing
+                    .entries
+                    .get(at)
+                    .filter(|entry| !is_top(Some(entry)))?;
+                Some(folder_of(&self.listing, entry))
+            }
+        })
+        .skip(1)
+        .collect();
+        folders.reverse();
+        folders
+    }
+
     /// `None` if there is no such item.
     pub fn details(&self, item: Item) -> Option<Details> {
         let sum = self.tree.sum(self.tree.node(item)?);
         let Item::At(at) = item else {
             return Some(Details {
                 paths: Vec::new(),
+                folders: self.folders(item),
                 is_folder: true,
                 sum,
                 dates: None,
@@ -156,6 +199,7 @@ impl View {
         let entry = self.listing.entries.get(at)?;
         Some(Details {
             paths: self.listing.paths(entry).collect(),
+            folders: self.folders(item),
             is_folder: entry.is_directory,
             sum,
             dates: Some(Dates {

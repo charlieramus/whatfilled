@@ -9,5 +9,7 @@
   { "ask": "details", "item": 30 },
   { "ask": "details", "item": "ntfs" },
   { "ask": "light", "map": 7, "from": 0 },
-  { "ask": "details", "item": 12 }
+  { "ask": "details", "item": 12 },
+  { "ask": "map", "folder": 15, "width": 200, "height": 120, "title": 0, "edge": 0 },
+  { "ask": "light", "map": 2, "from": 1780995200000, "file": 30 }
 ]

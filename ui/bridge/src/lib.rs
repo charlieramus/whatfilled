@@ -62,15 +62,17 @@ enum Question {
         title: f64,
         edge: f64,
     },
-    /// How much arrived in each block of this map.
+    /// How much arrived in each block of this map, and in one file, if there is one. That is for a
+    /// file that is too small for a block.
     Light {
         map: u32,
         from: i64,
         until: Option<i64>,
+        file: Option<usize>,
     },
     /// The two answers.
     Lists { from: i64, until: Option<i64> },
-    /// More about one block.
+    /// More about a file or folder, and the folders that lead to it.
     Details { item: Place },
 }
 
@@ -182,11 +184,24 @@ impl Session {
                 self.map = Some((self.maps, layout));
                 Ok(answer)
             }
-            Question::Light { map, from, until } => {
+            Question::Light {
+                map,
+                from,
+                until,
+                file,
+            } => {
                 let layout = self.map.as_ref().filter(|(number, _)| *number == map);
                 let (_, layout) = layout.ok_or("This is not the last map.")?;
                 let period = self.period(from, until);
-                Ok(ok(&answer::light(&self.view, layout, period)))
+                let file = match file {
+                    Some(at) => Some(
+                        self.view
+                            .light_of(at, period)
+                            .ok_or("There is no such file.")?,
+                    ),
+                    None => None,
+                };
+                Ok(ok(&answer::light(&self.view, layout, period, file)))
             }
             Question::Lists { from, until } => {
                 let period = self.period(from, until);
@@ -195,7 +210,7 @@ impl Session {
             Question::Details { item } => {
                 let details = self.view.details(item.into());
                 let details = details.ok_or("There is no such file or folder.")?;
-                Ok(ok(&answer::details(item.into(), details)))
+                Ok(ok(&answer::details(&self.view, item.into(), details)))
             }
         }
     }

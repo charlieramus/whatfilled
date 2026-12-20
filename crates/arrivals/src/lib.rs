@@ -54,7 +54,7 @@ impl Period {
         Period { from, until, now }
     }
 
-    fn contains(&self, date: u64) -> bool {
+    pub fn contains(&self, date: u64) -> bool {
         (self.from..=self.until.min(self.now)).contains(&date)
     }
 }
