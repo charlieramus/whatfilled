@@ -110,7 +110,28 @@ all three sides, a full drive, an empty drive, and at most 30 lines in the longe
 
 ## Stage 2 Report
 
-_Pending._
+**Done. The page, the command and the copied text say how full the drive is, such as "99.5 GB free of 500.0 GB" for the made-up disk.**
+
+**Before this stage,** the branch was moved forward to `main`, which has V7, V8 and this log's Stage 1. Nothing had to be rebased.
+
+**Where it stands**
+- **On the page:** one small grey line above the large answer, "C: 99.5 GB free of 500.0 GB". Below the answer, it could be read as a result of what arrived.
+- **The line at the bottom stays,** "C: has 400.5 GB in 4,345 files". It is the only place with the sum of all files. On a real drive, the two don't add up exactly, so they are far apart, and nothing on the page compares them.
+- **In the command and in "Copy as text":** the second line, under "C: since ...".
+- **No bar.** A thin grey one was tried in light and dark. Right above the large answer, it looked like a bar for "120.0 GB arrived", and the line says the same.
+
+**How it works**
+- The window and the command ask Windows when the list is finished, next to the date. `Session::new` in `ui/bridge` gets the two numbers from outside, or nothing, and the answer to `drive` has them as `space`. The helper did not change.
+- **If Windows doesn't know it,** the line is left out on all sides, and everything else stays the same.
+- **The demo** works it out: the size of the made-up disk without all of its files.
+
+**What differs from the plan:** in the copied text of a period with an end, the line says "now": "14.2 GB free of 476.0 GB now". Below "from Dec 3 until Dec 10", it could be read as how full the drive was then. The command has no such periods.
+
+**The longest report** has 29 lines, with every kind of gap in it. The test now has all of these and checks for exactly 29. Before, it had only one of the three gaps.
+
+**Looked at** in Chrome without a window: light, dark, a contrast theme, 360 pixels, without the numbers, a full drive ("0 bytes free of 476.0 GB") and an empty one. Nothing is wider than the page. The line moves the map down by 21 pixels.
+
+**Checks:** format, clippy and `cargo deny check` for both workspaces, the WebAssembly build, 190 tests with Rust, the demo build, 26 tests with `node --test`, and the browser test in Chrome. All pass. New tests: with and without the numbers in the answer, the command and the copied text, a full and an empty drive in the words that both sides share, and that the demo's numbers fit its files. The window was compiled and its tests ran, but it was not opened: that is Stage 3. `/verify` passes all its tests, but ends in "UNMAPPED": `ui/bridge/examples/speed.rs`, which only measures, has no test of its own. CI has not run yet.
 
 ---
 

@@ -7,6 +7,9 @@
 # The drive is C:, and one of its records could not be read. The period is from December 5 until now,
 # which is December 19, 2026. All dates are days of that December, at noon.
 
+[space: free, all]
+15247130624 | 511101108224
+
 [files: name, arrived, modified, bytes]
 film.mp4 | 14 | 14 | 42949672960
 hiberfil.sys | 16 | 18 | 6442450944
@@ -77,6 +80,7 @@ changed in the future.bin | 1 | 25 | 1073741824
 
 [text]
 C: since Dec 5 12:00
+14.2 GB free of 476.0 GB
 
 ARRIVED: 51.9 GB in 11 files
      40.0 GB  Dec 14  C:\film.mp4

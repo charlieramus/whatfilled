@@ -11,6 +11,8 @@ use whatfilled_bridge::{Session, from_milliseconds};
 use whatfilled_helper::{HelperError, Progress, Step, read_drive};
 use whatfilled_ntfs::Listing;
 
+use crate::space;
+
 /// What the page shows.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "state", rename_all = "lowercase")]
@@ -140,7 +142,8 @@ impl Shared {
             }
         };
         *lock(&self.state) = busy(letter, "preparing", 0, 0);
-        let session = Session::new(listing, letter, now());
+        // Asked here, so that it belongs to the same moment as the list.
+        let session = Session::new(listing, letter, now(), space(letter));
         if self.cancelled.load(Ordering::Acquire) {
             return State::Idle;
         }
@@ -242,7 +245,9 @@ mod tests {
         next.send(()).unwrap();
         assert_eq!(wait_until(&reading, is_over), State::Ready);
         let answer = reading.with_session(|session| session.ask(r#"{"ask":"drive"}"#));
-        assert!(answer.unwrap().contains(r#""letter":"C""#));
+        let answer = answer.unwrap();
+        assert!(answer.contains(r#""letter":"C""#), "{answer}");
+        assert!(answer.contains(r#""space":{"free":"#), "{answer}");
 
         reading.forget();
         assert_eq!(reading.state(), State::Idle);

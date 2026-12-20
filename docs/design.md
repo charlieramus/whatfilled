@@ -2,7 +2,7 @@
 
 Charlie chose this look, "Daylight", over a second one ("Floor plan", with outlines, violet and the lists beside the map) on 2026-12-19. The page is in `ui/page`, for the demo and the window.
 
-**In this order:** the answer as one large sentence, the biggest day, the map over the full width, the details of the chosen block, the slider, the two answers as lists, with the kinds of files at the top of what arrived, and the button that shows them as text.
+**In this order:** how full the drive is, the answer as one large sentence, the biggest day, the map over the full width, the details of the chosen block, the slider, the two answers as lists, with the kinds of files at the top of what arrived, and the button that shows them as text.
 
 **Colour has two jobs, and no others:**
 
@@ -20,6 +20,7 @@ Everything else is grey, white or near black. The pair was checked for the commo
 **Rules**
 - Flat: no gradients, shadows or animation.
 - The two answers never share a number, a list or a colour.
+- How full the drive is stands above the answer, in small grey letters and without a bar, a colour or a warning. It is about now and not about the period, so it never stands below the answer, where it would look like a result of it. If Windows doesn't know it, the line is left out. The line at the bottom counts the files. The two don't add up exactly, so they are never side by side.
 - Words and numbers are the same as in the command. `crates/cli/tests/words.txt` has examples that both are tested with.
 - Names from the drive are only ever put in as text.
 - What a well-known file or folder is stands below its path in small grey letters, and never instead of the path.

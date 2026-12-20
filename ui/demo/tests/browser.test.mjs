@@ -126,6 +126,8 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         const text = await page.run("return document.body.innerText");
         assert.match(text, /This disk is made up/);
         assert.match(text, /\d+\.\d GB arrived in the last 7 days/);
+        // How full the drive is stands before the answer, so it can't be read as a result of it.
+        assert.match(text, /C: \d+\.\d GB free of 500\.0 GB\s+\d+\.\d GB arrived/);
         assert.match(text, /C:\\Games\\Tidewick Hollow/);
         assert.match(text, /C:\\VMs\\workshop\.vhdx/);
         // What well-known places are, in both lists.
@@ -308,7 +310,7 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         await page.click("#as-text");
         await page.wait(`!document.getElementById("copy").disabled`);
         const text = await page.run(`return document.getElementById("text").value`);
-        assert.match(text, /^C: since .+\n\nARRIVED: \d+\.\d GB in \d+ files\n/);
+        assert.match(text, /^C: since .+\n\d+\.\d GB free of 500\.0 GB\n\nARRIVED: \d+\.\d GB in \d+ files\n/);
         assert.match(text, /hiberfil\.sys \(Windows hibernation file\)\n/);
         // What is copied is what is in the box, with the changes.
         await page.run(`navigator.clipboard.writeText = async (text) => { window.copied = text };

@@ -31,6 +31,10 @@ test("the same words as the command", () => {
   const check = {
     size: (text) => size(Number(text)),
     files: (text) => count(Number(text), "file"),
+    space: (text) => {
+      const [free, total] = text.split(" ").map(Number);
+      return space({ free, total });
+    },
     safe: (text) => safe(String.fromCodePoint(...text.split(" ").map((hex) => parseInt(hex, 16)))),
     date: (text) => {
       const [year, month, day, hour, minute, thisYear, withTime] = text.split(" ").map(Number);

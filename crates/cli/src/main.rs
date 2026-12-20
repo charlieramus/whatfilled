@@ -25,7 +25,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use arguments::{Command, Since};
 use whatfilled_arrivals::Period;
-use whatfilled_helper::{Progress, Step, read_drive};
+use whatfilled_helper::{Progress, Step, read_drive, space};
 
 const HELP: &str = "\
 Shows what arrived on a drive, and when.
@@ -78,12 +78,14 @@ fn main() -> ExitCode {
     }
     match result {
         Ok(listing) => {
-            let now = now();
+            // Asked here, so that it belongs to the same moment as the list.
+            let (now, space) = (now(), space(letter).ok());
             let from = match since {
                 Since::Ago(time) => now.saturating_sub(time),
                 Since::Date(date) => date,
             };
-            print(&report::report(&listing, letter, Period::since(from, now)))
+            let period = Period::since(from, now);
+            print(&report::report(&listing, letter, period, space))
         }
         Err(error) => {
             eprintln!("{}", text::safe(&error.explain(letter)));

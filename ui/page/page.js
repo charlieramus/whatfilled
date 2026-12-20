@@ -3,7 +3,20 @@
 
 import { draw, light, nextBlock } from "./map.js";
 import { report } from "./report.js";
-import { count, date, dates, filesOf, gaps, group, number, path, place, safe, size } from "./text.js";
+import {
+  count,
+  date,
+  dates,
+  filesOf,
+  gaps,
+  group,
+  number,
+  path,
+  place,
+  safe,
+  size,
+  space as spaceWords,
+} from "./text.js";
 import { bars, biggestOf, dayStarts, daysIn, last, moved, position, words } from "./time.js";
 
 /** Lists start with this many lines, and the rest comes after a click. */
@@ -32,7 +45,7 @@ function button(text, click) {
 /** `reveal` selects a file in Explorer. The demo has none. */
 export async function show(ask, reveal) {
   const drive = await ask({ ask: "drive" });
-  const { now, letter } = drive;
+  const { now, letter, space } = drive;
   let period = last(7 * 24, now);
   let days = [];
   /** The biggest day of the period, or null if there is none or it is not known yet. */
@@ -616,7 +629,7 @@ export async function show(ask, reveal) {
   /** Once there is an answer for the period. Until then, the box is open and empty. */
   function fillBox() {
     if (!$("box").open || answered?.period !== period) return;
-    $("text").value = report(answered.lists, letter, period, now);
+    $("text").value = report(answered.lists, letter, period, now, space);
     $("text").setSelectionRange(0, 0);
     $("text").scrollTop = 0;
     $("text").readOnly = false;
@@ -685,6 +698,8 @@ export async function show(ask, reveal) {
   $("span").addEventListener("change", () => run(showDays));
 
   $("drive").hidden = false;
+  $("space").textContent = space ? `${letter}: ${spaceWords(space)}` : "";
+  $("space").hidden = !space;
   const { files, bytes } = drive.total;
   $("size").textContent = `${letter}: has ${size(bytes)} in ${count(files, "file")}.`;
   await showDays();

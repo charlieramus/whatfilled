@@ -36,12 +36,20 @@ const ROOT: u64 = 5;
 /// From 1601, where NTFS starts to count, to 1970.
 const MILLISECONDS_TO_1970: i64 = 11_644_473_600_000;
 
+/// How full a drive is, in bytes, as Windows says it.
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct Space {
+    pub free: u64,
+    pub total: u64,
+}
+
 /// One drive that was read, and the map that the page shows of it.
 #[derive(Debug)]
 pub struct Session {
     view: View,
     letter: char,
     now: u64,
+    space: Option<Space>,
     map: Option<(u32, Layout)>,
     maps: u32,
 }
@@ -50,7 +58,7 @@ pub struct Session {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "ask", rename_all = "lowercase", deny_unknown_fields)]
 enum Question {
-    /// What was read, and when.
+    /// What was read, when, and how full the drive was then.
     Drive {},
     /// How much arrived on each day. `days` has the moment at which each one starts.
     Timeline { days: Vec<i64> },
@@ -117,12 +125,14 @@ impl From<Item> for Place {
 }
 
 impl Session {
-    /// `now` is when the list was finished, in the units of NTFS.
-    pub fn new(listing: Listing, letter: char, now: u64) -> Session {
+    /// `now` is when the list was finished, in the units of NTFS. `space` is from the same moment, or
+    /// `None` if nobody knows it.
+    pub fn new(listing: Listing, letter: char, now: u64, space: Option<Space>) -> Session {
         Session {
             view: View::new(listing),
             letter,
             now,
+            space,
             map: None,
             maps: 0,
         }
@@ -158,7 +168,10 @@ impl Session {
 
     fn answer(&mut self, question: Question) -> Result<String, String> {
         match question {
-            Question::Drive {} => Ok(ok(&answer::drive(&self.view, self.letter, self.now))),
+            Question::Drive {} => {
+                let drive = answer::drive(&self.view, self.letter, self.now, self.space);
+                Ok(ok(&drive))
+            }
             Question::Timeline { days } => {
                 if days.len() > MAX_DAYS {
                     return Err("There are too many days.".into());

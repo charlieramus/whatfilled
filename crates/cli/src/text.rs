@@ -1,6 +1,6 @@
 //! Small pieces of text.
 
-use whatfilled_helper::LocalTime;
+use whatfilled_helper::{LocalTime, Space};
 
 const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
@@ -36,6 +36,11 @@ pub fn size(bytes: u64) -> String {
         "GB" | "TB" | "PB" => format!("{value:.1} {unit}"),
         _ => format!("{value:.0} {unit}"),
     }
+}
+
+/// How full a drive is: "14.2 GB free of 476.0 GB".
+pub fn space(Space { free, total }: Space) -> String {
+    format!("{} free of {}", size(free), size(total))
 }
 
 /// With commas between the thousands.
@@ -93,6 +98,10 @@ mod tests {
             let numbers = || given.split(' ').map(|part| part.parse::<u64>().unwrap());
             let found = match kind {
                 "size" => size(given.parse().unwrap()),
+                "space" => {
+                    let parts: Vec<u64> = numbers().collect();
+                    space(Space::new(parts[0], parts[1]).unwrap())
+                }
                 "files" => count(given.parse().unwrap(), "file"),
                 "safe" => {
                     let marks = given

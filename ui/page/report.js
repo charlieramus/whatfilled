@@ -1,7 +1,7 @@
 // The two answers as text, as the command writes them: crates/cli/src/report.rs. Both are tested
 // with crates/cli/tests/report.txt.
 
-import { count, date, dates, gaps, number, path, place, size } from "./text.js";
+import { count, date, dates, gaps, number, path, place, size, space as words } from "./text.js";
 
 /** The most lines for each answer, as in the command. */
 const PLACES = 8;
@@ -69,16 +69,20 @@ function grownLines(grown, letter, one, hasEnd) {
   ];
 }
 
-/** `lists` is the answer to the question with that name, for this period. */
-export function report(lists, letter, { from, until }, now) {
+/** `lists` is the answer to the question with that name, for this period. `space` is null if it is not
+ * known how full the drive is. */
+export function report(lists, letter, { from, until }, now, space) {
   const { one, range } = dates(from, now);
   const exact = (when) => date(when, new Date(now).getFullYear(), true);
   const hasEnd = until !== null;
   // `until` itself is not in the period, so this is "until Dec 10 00:00" and not "to Dec 9".
   const period = hasEnd ? `from ${exact(from)} until ${exact(until)}` : `since ${exact(from)}`;
+  // The command has no periods with an end. Below one, this could be read as how full it was then.
+  const full = space ? [words(space) + (hasEnd ? " now" : "")] : [];
   const missing = gaps(lists);
   const lines = [
     `${letter}: ${period}`,
+    ...full,
     "",
     ...arrivedLines(lists.arrived, letter, range),
     ...grownLines(lists.may_have_grown, letter, one, hasEnd),

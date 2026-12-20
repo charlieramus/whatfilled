@@ -26,8 +26,10 @@ test("the same answers as without WebAssembly", () => {
 test("the last 7 days always have something in them", () => {
   const demo = new Demo(Date.now());
   const ask = (question) => JSON.parse(demo.ask(JSON.stringify(question))).ok;
-  const { now, unreadable } = ask({ ask: "drive" });
+  const { now, unreadable, space, total } = ask({ ask: "drive" });
   assert.equal(unreadable, 0);
+  // How full it is fits its files.
+  assert.deepEqual(space, { free: 500 * 2 ** 30 - total.bytes, total: 500 * 2 ** 30 });
   const lists = ask({ ask: "lists", from: now - 7 * 86_400_000 });
   assert.ok(lists.arrived.total.bytes > 100 * 2 ** 30);
   assert.ok(lists.may_have_grown.files.some((file) => file.path === "VMs\\workshop.vhdx"));

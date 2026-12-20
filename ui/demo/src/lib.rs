@@ -4,8 +4,8 @@
 #![deny(unsafe_code)]
 
 use wasm_bindgen::prelude::*;
-use whatfilled_bridge::{Session, from_milliseconds};
-use whatfilled_made_up::disk;
+use whatfilled_bridge::{Session, Space, from_milliseconds};
+use whatfilled_made_up::{DISK_SIZE, disk};
 use whatfilled_ntfs::{Error, Volume};
 
 /// The made-up disk, read.
@@ -31,5 +31,12 @@ fn read(now: f64) -> Result<Demo, Error> {
     let now = from_milliseconds(now as i64);
     let image = disk(now);
     let listing = Volume::open(image.as_slice())?.list();
-    Ok(Demo(Session::new(listing, 'C', now)))
+    // Only files take space on this disk.
+    let files = listing.entries.iter().filter(|entry| !entry.is_directory);
+    let used: u64 = files.map(|file| file.on_disk).sum();
+    let space = Space {
+        free: DISK_SIZE.saturating_sub(used),
+        total: DISK_SIZE,
+    };
+    Ok(Demo(Session::new(listing, 'C', now, Some(space))))
 }
