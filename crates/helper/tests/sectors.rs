@@ -1,12 +1,8 @@
 //! Reads of any size, from a volume that only hands out whole sectors.
 
-#[allow(dead_code)]
-#[path = "../../ntfs/tests/common/build.rs"]
-mod build;
-
-use build::*;
 use std::io::{self, ErrorKind};
 use whatfilled_helper::{SectorReader, Source};
+use whatfilled_made_up::build::*;
 use whatfilled_ntfs::{Error, ReadAt, Volume};
 
 /// Refuses what Windows refuses on a raw volume. The first read may ask for 4096 bytes at 0,

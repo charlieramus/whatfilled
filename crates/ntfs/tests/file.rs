@@ -3,7 +3,7 @@
 mod common;
 
 use common::Fixture;
-use common::build::*;
+use whatfilled_made_up::build::*;
 use whatfilled_ntfs::{Attribute, Content, Error, File, FileName, FileRecord, Volume};
 
 const ROOT: u64 = 5;

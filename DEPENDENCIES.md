@@ -9,6 +9,7 @@ themselves is in the `Cargo.lock` files.
 |---|---|---|
 | *(none)* | runtime | The parser has no runtime dependencies, on purpose |
 | `flate2` | dev | Unpacks the compressed test volumes, for the tests and the `list` example. Never part of the tool |
+| `whatfilled-made-up` | dev | Our own: volumes that are built by hand |
 
 Check the runtime list with `cargo tree -p whatfilled-ntfs -e normal`.
 
@@ -39,9 +40,29 @@ admin, uses the standard library and our parser.
 |---|---|---|
 | *(none but our own crates)* | runtime | Arguments are read by hand, and the report is plain text |
 
+## Made-up volumes (`crates/made-up`)
+
+| Dependency | Kind | Why |
+|---|---|---|
+| *(none)* | runtime | It only puts bytes together. Used by the tests and the demo, and never part of the tool |
+
+## The page's questions (`ui/bridge`)
+
+| Dependency | Kind | Why |
+|---|---|---|
+| `serde`, `serde_json` | runtime | Read the page's questions and write the answers, as JSON. Text from the drive has to be escaped correctly, which is easy to get wrong by hand |
+
+## The demo (`ui/demo`)
+
+| Dependency | Kind | Why |
+|---|---|---|
+| `wasm-bindgen` | runtime | Passes text between JavaScript and WebAssembly |
+| `serde_json` | dev | Reads the questions of the test |
+| `wasm-bindgen-cli` (a tool, not linked in) | build | Makes the JavaScript side of that. It has to be the same version |
+
 ## The window (`ui/app`)
 
-A separate workspace with its own `Cargo.lock` and `deny.toml`, so nothing here can get into the
+`ui/` is a separate workspace with its own `Cargo.lock` and `deny.toml`, so nothing here can get into the
 command, the parser, or the helper that runs as admin. CI checks its licences and advisories too.
 
 | Dependency | Kind | Why |
@@ -67,6 +88,7 @@ licence and advisory check in CI does not cover it.
 
 | Dependency | Why |
 |---|---|
+| `whatfilled-made-up` | Our own: volumes that are built by hand |
 | `libfuzzer-sys` | Makes the damaged inputs and watches for crashes |
 | `flate2` | Unpacks the test volume that the inputs start from |
 | `cargo-fuzz` (a tool, not linked in) | Builds and runs the targets |

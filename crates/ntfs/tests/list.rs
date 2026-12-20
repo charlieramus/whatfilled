@@ -3,9 +3,9 @@
 mod common;
 
 use common::Fixture;
-use common::build::*;
 use std::collections::BTreeMap;
 use std::io;
+use whatfilled_made_up::build::*;
 use whatfilled_ntfs::{Entry, Error, Listing, ReadAt, UNKNOWN_LOCATION, Volume};
 
 const ROOT: u64 = 5;

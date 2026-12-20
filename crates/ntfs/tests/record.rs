@@ -3,7 +3,7 @@
 mod common;
 
 use common::Fixture;
-use common::build::{FIXUP_ARRAY, RECORD_SIZE, apply_fixups, file_record, put};
+use whatfilled_made_up::build::{FIXUP_ARRAY, RECORD_SIZE, apply_fixups, file_record, put};
 use whatfilled_ntfs::{Error, FileRecord, FileReference};
 
 /// Where record 0 is in the fixture. Written out, so that these tests do not need boot.rs.

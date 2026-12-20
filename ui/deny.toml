@@ -1,8 +1,8 @@
-# For the window only. The main workspace has stricter rules in its own deny.toml.
+# For the window and the demo. The main workspace has stricter rules in its own deny.toml.
 
 [graph]
-# The only one that we build for.
-targets = ["x86_64-pc-windows-msvc"]
+# The window and the demo.
+targets = ["x86_64-pc-windows-msvc", "wasm32-unknown-unknown"]
 
 [advisories]
 version = 2

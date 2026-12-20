@@ -231,7 +231,45 @@ record and gives the expected two answers; the same answers from the WebAssembly
 
 ## Stage 3 Report
 
-_Pending._
+**Done by Claude. The real parser runs in a browser, on a made-up disk, and gives exactly the same answers there as without WebAssembly.**
+
+**1. The volume in memory** is made by a new crate, `crates/made-up`, without dependencies. The builders from the parser's tests moved there, and the tests of the parser and the helper and the fuzzer's seeds now use them from there. Nothing was copied, and the parser still has no runtime dependency. The volume holds a boot sector and the MFT, says that it has 500 GB, and takes less than 6 MB.
+
+**2. What is on it:** 4,333 files with 396.4 GB, of Alex, who does not exist. In the last 7 days 115.9 GB arrived in 599 files:
+
+| | When |
+|---|---|
+| A game was installed, 58.9 GB in its data folder | 5 days ago |
+| Videos were copied from a phone, 38.7 GB | 3 days ago |
+| Old photos were unzipped, 16.3 GB, with created dates of about ten years ago | 2 days ago |
+| An app updated itself, 0.7 GB, and keeps its seven older versions | yesterday |
+
+Four large files may have grown: a virtual disk of 84.3 GB, two of Windows' own files, and a mail archive. There are also 60 files with two names and NTFS's own files. The names of the games and apps are invented, and a web search found no product with any of them.
+
+**3. Dates** count back from the moment the page opens. A test checks the story at two moments more than three years apart.
+
+**4. `ui/bridge`** has the questions and answers as JSON, for the demo and the window. There are six: the drive, the timeline, the map, its light, the two lists, and details. Dates are milliseconds since 1970, as JavaScript has them. Unknown questions and fields, wrong types, positions that do not exist and questions over 1 MB give an error. Names from the drive are passed on unchanged, so Stage 4 has to show them safely.
+
+**5. `ui/demo`** is the WebAssembly. `node ui/demo/build.mjs` builds it, and refuses to run if the `wasm-bindgen` program is not the same version as the crate (0.2.130). CI installs that version.
+
+**6. The test page** is `ui/demo/test.html`, with the total and both answers as text. It was opened in Edge, without a visible window. Other browsers come in Stage 5.
+
+**Measured**
+
+| | |
+|---|---|
+| Download | 126 KB of WebAssembly and 2.5 KB of JavaScript, compressed (462 KB and 8.6 KB as files) |
+| Loading it in Edge, from this PC | 22 ms |
+| Making the disk and reading it | 152 ms |
+| The first answers | 14 ms |
+
+The times are from a single run.
+
+**Tests:** 10 new ones in Rust and 2 with `node --test`. One set of 10 questions is asked both with and without WebAssembly, and both must give what is in `ui/demo/tests/answers.json`.
+
+**The CI result of Stage 2** (`b22fa24`): CI and fuzzing were green.
+
+**Verify (local):** format, clippy, all tests and `cargo deny check` pass for both workspaces, and the wasm32 builds and `node --test` too. The CI result of this commit, with a new job for the demo, is added with Stage 4.
 
 ---
 

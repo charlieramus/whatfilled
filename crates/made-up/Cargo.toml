@@ -1,0 +1,16 @@
+[package]
+name = "whatfilled-made-up"
+description = "Builds NTFS volumes that never existed, for the tests and the demo."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+# Only to check that the parser finds what this crate makes.
+[dev-dependencies]
+whatfilled-arrivals = { path = "../arrivals", version = "0.1.0" }
+whatfilled-ntfs = { path = "../ntfs", version = "0.1.0" }

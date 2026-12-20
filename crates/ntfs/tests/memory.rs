@@ -4,9 +4,9 @@
 
 mod common;
 
-use common::build::*;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use whatfilled_made_up::build::*;
 use whatfilled_ntfs::Volume;
 
 static NOW: AtomicUsize = AtomicUsize::new(0);

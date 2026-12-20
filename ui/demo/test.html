@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- The answers as plain text, to check the WebAssembly in a browser. The real page is in ui/page. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WhatFilled: test page</title>
+</head>
+<body>
+<pre id="text">Not started</pre>
+<script type="module">
+import init, { Demo } from "./whatfilled_demo.js";
+
+const text = document.getElementById("text");
+try {
+  const start = performance.now();
+  await init();
+  const loaded = performance.now();
+  const demo = new Demo(Date.now());
+  const read = performance.now();
+  const ask = (question) => {
+    const answer = JSON.parse(demo.ask(JSON.stringify(question)));
+    if (answer.error) throw new Error(answer.error);
+    return answer.ok;
+  };
+  const gb = (bytes) => `${(bytes / 2 ** 30).toFixed(1)} GB`.padStart(9);
+  const drive = ask({ ask: "drive" });
+  const lists = ask({ ask: "lists", from: drive.now - 7 * 86_400_000 });
+  const asked = performance.now();
+  text.textContent = [
+    `Total: ${gb(drive.total.bytes)} in ${drive.total.files} files, ${drive.unreadable} records unreadable`,
+    "",
+    `Arrived in the last 7 days: ${gb(lists.arrived.total.bytes)} in ${lists.arrived.total.files} files`,
+    ...lists.arrived.places.map((place) => `${gb(place.bytes)}  ${place.kind} ${place.path}`),
+    "",
+    "May have grown:",
+    ...lists.may_have_grown.files.map((file) => `${gb(file.bytes)}  ${file.path}`),
+    "",
+    `Load ${(loaded - start).toFixed(0)} ms, make and read the disk ${(read - loaded).toFixed(0)} ms, answer ${(asked - read).toFixed(0)} ms`,
+  ].join("\n");
+} catch (error) {
+  text.textContent = `It did not work: ${error}`;
+}
+</script>
+</body>
+</html>
