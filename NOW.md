@@ -12,7 +12,7 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | `UPDATELOGV3.md` | v1 3/3: window, live demo, launch | Done, all 8 stages. **v1 is complete and published** |
 | `UPDATELOGV4.md` | v0.3.0 1/3: say what things are | Done, all 3 stages |
 | `UPDATELOGV5.md` | v0.3.0 2/3: the biggest day | Done, both stages |
-| `UPDATELOGV6.md` | v0.3.0 3/3: copy the answer as text, and the release | Done, all 4 stages. **v0.3.0 is ready, but not merged and not published** |
+| `UPDATELOGV6.md` | v0.3.0 3/3: copy the answer as text, and the release | Done, all 4 stages. **v0.3.0 is published** |
 
 ## Working
 **The window.** `whatfilled-window.exe` reads a drive and shows a map and a timeline. Dragging over the timeline lights up what arrived, a click goes into a folder, and a file can be shown in Explorer. Charlie tried it on C: and it told them what filled the drive. It is usable after about half a second, and needs up to about 900 MB of memory while it reads, all parts together. Reading C: took 40 s the last time, and 23 to 25 s before that, with the same parser.
@@ -41,7 +41,7 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | `crates/arrivals` | The two answers and the labels, as pure logic. Builds for WebAssembly |
 | `crates/ntfs` | The parser. Builds for WebAssembly |
 
-**Releases.** A tag that starts with `v` makes a draft with a checksum and a build attestation (`.github/workflows/release.yml`). It starts the window on Windows with WebView2, where it reads a real C:, and without WebView2. Only Charlie decides when to publish. [`v0.2.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.2.0), the first one with the window, is out since 2026-12-19, and its public download passes its checksum and attestation. [`v0.1.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.1.0) is out since 2026-12-19, and the public download passes its checksum and attestation. The repo is public since the same day.
+**Releases.** A tag that starts with `v` makes a draft with a checksum and a build attestation (`.github/workflows/release.yml`). It starts the window on Windows with WebView2, where it reads a real C:, and without WebView2. Only Charlie decides when to publish. [`v0.3.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.3.0) is out since 2026-12-20, and its public download passes its checksum and attestation. [`v0.2.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.2.0), the first one with the window, is out since 2026-12-19, and its public download passes its checksum and attestation. [`v0.1.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.1.0) is out since 2026-12-19, and the public download passes its checksum and attestation. The repo is public since the same day.
 
 **The parser.** It lists every file in an NTFS image, and matches Windows exactly on the test volume. Damaged and malicious images end in an error or a partial list, with limits on time and memory, and CI fuzzes the parser on every push. On Charlie's C: drive (1.85 million files and folders) it reads every record in about 25 seconds, with at most 366 MB of memory, and the total is within 0.1% of WinDirStat's once hard links are counted the same way.
 
@@ -65,15 +65,14 @@ Not proven yet:
 - A real screen reader, a real phone and Safari were not tried.
 - The command shows a percentage while it reads, but nobody has watched it in a real terminal.
 - WebView2's own connections are switched off, mostly with undocumented switches. An update can bring them back, so the window is never called "offline". Measure it again now and then.
-- winget: the manifest works here, but Microsoft has not looked at it. Uninstalling leaves an entry on the PATH, which is a known bug of winget.
+- winget: the manifest worked here with v0.2.0. With v0.3.0 only `winget validate` was run, and Microsoft has not looked at it. Uninstalling leaves an entry on the PATH, which is a known bug of winget.
 
 Could be better:
 - The helper and the command both hold the whole list for a moment. Sending it in pieces would nearly halve the memory.
 - Not signed, so Windows warns about it. Applying to SignPath Foundation is planned after the release.
 
 ## Next
-1. `v0.3.0`, on Charlie's word: merge `updatelog/v6`, tag, publish the draft, and check the published zip and the public demo. The merge updates the demo, so it belongs close to publishing.
-2. The test with a second person. It can be over a call with a shared screen. What stops them is fixed in `v0.3.1`.
-3. The winget request, on Charlie's word and with `v0.3.0`. `scripts/winget` still has v0.2.0 and gets the new version and checksum after publishing. Only Charlie can accept Microsoft's contributor agreement.
+1. The test with a second person. It can be over a call with a shared screen. What stops them is fixed in `v0.3.1`.
+2. The winget request, on Charlie's word. `scripts/winget` has v0.3.0 and the checksum of the published zip. Only Charlie can accept Microsoft's contributor agreement.
 
 After that: no new features until people have used it. Apply to SignPath Foundation, after asking them about Microsoft's `WebView2LoaderStatic.lib` in the window, and fix what the first users report. The USN journal and the backup checker stay deferred (see `PLAN.md`).
