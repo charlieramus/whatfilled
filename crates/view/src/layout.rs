@@ -256,15 +256,40 @@ impl Layout {
         sums.map(|(bytes, files)| sum(bytes, files)).collect()
     }
 
-    /// The bytes and the number of these files in each block, with everything inside it.
-    fn add_up(&self, files: impl Iterator<Item = (usize, u64)>) -> Vec<(u128, u64)> {
+    /// How many of these bytes belong to each block itself, and not to a block inside it. Each goes
+    /// to the innermost block of a file or folder. What is not on this map is left out.
+    pub(crate) fn own_sums_of(&self, items: impl Iterator<Item = (Item, u64)>) -> Vec<u64> {
+        let items = items.map(|(item, bytes)| {
+            let block = match item {
+                Item::At(at) => self.block_of(at),
+                // These are never inside a chain, so only a block of their own has them.
+                item => {
+                    let mut blocks = self.blocks.iter();
+                    let own = blocks.position(|block| block.kind == Kind::Folder(item));
+                    own.unwrap_or(NOWHERE as usize)
+                }
+            };
+            (block, bytes)
+        });
+        let sums = self.count(items).into_iter();
+        sums.map(|(bytes, files)| sum(bytes, files).bytes).collect()
+    }
+
+    /// The bytes and the number of what is in each of these blocks, without what is inside it.
+    fn count(&self, items: impl Iterator<Item = (usize, u64)>) -> Vec<(u128, u64)> {
         let mut sums = vec![(0_u128, 0_u64); self.blocks.len()];
-        for (at, bytes) in files {
-            if let Some(sum) = sums.get_mut(self.block_of(at)) {
+        for (block, bytes) in items {
+            if let Some(sum) = sums.get_mut(block) {
                 sum.0 += u128::from(bytes);
                 sum.1 += 1;
             }
         }
+        sums
+    }
+
+    /// The bytes and the number of these files in each block, with everything inside it.
+    fn add_up(&self, files: impl Iterator<Item = (usize, u64)>) -> Vec<(u128, u64)> {
+        let mut sums = self.count(files.map(|(at, bytes)| (self.block_of(at), bytes)));
         // From each block to the folder that it is in. Those come first, so this goes backwards.
         for (at, block) in self.blocks.iter().enumerate().rev() {
             let Some(folder) = block.inside else { continue };

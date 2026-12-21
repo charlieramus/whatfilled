@@ -109,7 +109,7 @@ enum Question {
     /// The two answers.
     Lists { from: i64, until: Option<i64> },
     /// What changed since the first reading, a third answer. With the number of the last map, also
-    /// how much is new or grew in each of its blocks.
+    /// how much is new or grew in each of its blocks, and how much is gone from each.
     Compare { map: Option<u32> },
     /// More about a file or folder, and the folders that lead to it.
     Details { item: Place },

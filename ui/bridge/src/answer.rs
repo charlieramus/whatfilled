@@ -466,6 +466,11 @@ pub struct Compared {
     /// Only if a map was given: how much is new or grew in each block, in the order of the map.
     #[serde(skip_serializing_if = "Option::is_none")]
     blocks: Option<Vec<u64>>,
+    /// Only with `blocks`: how much is gone from each block itself, and not from one inside it. It goes
+    /// to the innermost block of the folder that a file was in, or of the nearest one still there. What
+    /// is gone takes no space, so this is never a part of the block's bytes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gone_blocks: Option<Vec<u64>>,
 }
 
 #[derive(Serialize)]
@@ -504,6 +509,9 @@ struct GoneList {
 /// It has no `item`, because it is not in the list that the map shows.
 #[derive(Serialize)]
 struct GoneFile {
+    /// The folder it was in, or the nearest one above it that is still there. `None` if not even the
+    /// top folder is there.
+    folder: Option<Place>,
     /// Where it was at the first reading.
     path: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -558,6 +566,7 @@ pub fn compare(view: &View, changes: &Changes<'_>, layout: Option<&Layout>) -> C
         other_files.bytes = other_files.bytes.saturating_sub(file.bytes);
         let path = gone.path(file);
         GoneFile {
+            folder: file.at.map(|at| view.item(at).into()),
             label: label(&path),
             path,
             bytes: file.bytes,
@@ -571,7 +580,7 @@ pub fn compare(view: &View, changes: &Changes<'_>, layout: Option<&Layout>) -> C
         let entry = folder.at.and_then(|at| view.listing().entries.get(at));
         let path = entry.and_then(|entry| view.listing().paths(entry).next());
         GoneFolder {
-            item: folder.at.map(Place::At),
+            item: folder.at.map(|at| view.item(at).into()),
             path: path.unwrap_or_default(),
             label: folder.at.and_then(|at| label_of(view.listing(), at)),
             sum: folder.sum.into(),
@@ -583,6 +592,14 @@ pub fn compare(view: &View, changes: &Changes<'_>, layout: Option<&Layout>) -> C
         let files = grown.into_iter().flatten();
         let sums = view.sums_of(layout, files.map(|&Change { at, bytes }| (at, bytes)));
         sums.into_iter().map(|sum| sum.bytes).collect()
+    });
+    let gone_blocks = layout.map(|layout| {
+        // All of them, and not only those in the list. Without any folder, it was on the drive.
+        let folders = gone.folders.iter().map(|folder| {
+            let item = folder.at.map_or(Item::Drive, |at| view.item(at));
+            (item, folder.sum.bytes)
+        });
+        view.own_sums_of(layout, folders)
     });
     Compared {
         since: to_milliseconds(changes.since),
@@ -599,5 +616,6 @@ pub fn compare(view: &View, changes: &Changes<'_>, layout: Option<&Layout>) -> C
         },
         unknown: comparison.unknown,
         blocks,
+        gone_blocks,
     }
 }

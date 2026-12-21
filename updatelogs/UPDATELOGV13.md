@@ -123,7 +123,31 @@ Verify: as in Stage 1. Report the colours with their contrast, and what the key 
 
 ## Stage 3 Report
 
-_Pending._
+**How much is gone from each block.** With a map, the answer to `compare` now has `gone_blocks` beside `blocks`: for each block, the bytes that are gone from that block itself, and not from one inside it. `View::own_sums_of` gives each folder's amount to its innermost block. It starts from `gone.folders`, so every gone file is counted, also the small ones, and on a map of the drive they add up to the total to the byte. Four cases that a test covers: a folder in the middle of a chain gives it to the chain's block, a folder that is empty now has no block and gives it to the one around it, a folder that is gone gives it to the nearest one still there, and what is outside of this map is left out.
+
+**On the map.** `markGone` puts a dashed edge around each of these blocks, 3 pixels thick, and thinner in very small ones. The edges lie above all blocks, in a layer of their own, so they can be seen however thin the block's own border is, and the orange part keeps its height. Between the dashes is the colour of the page, so they show on orange too. Beside the name, where there is room: "Downloads · 1.2 GB gone". The details of a block say all that is gone from it, with everything inside: "1.2 GB gone from it."
+
+**What the key says,** only in the comparison: "New or grown since 15:45" with orange, and "Gone" with the dashed edge. The folder that fills the map has no edge, so what is gone from it stands there: "Gone, 1.2 GB from Downloads itself".
+
+**The colours.** Contrast with the page, a quiet block and an open folder, and the distance from orange and blue (OKLab × 100), as seen normally and with protanopia, deuteranopia and tritanopia (Machado 2009, complete):
+
+| | Pink | Contrast | From orange | From blue |
+|---|---|---|---|---|
+| Light | `#c2186b` | 5.8, 4.7, 5.2 | 22, 24, 20, 14 | 30, 22, 19, 33 |
+| Dark | `#ffa3da` | 9.7, 6.7, 8.5 | 23, 26, 22, 18 | 28, 15, 25, 27 |
+| More contrast, light | `#7d0a4a` | 10.4, 8.4, 9.4 | 22, 22, 22, 18 | 23, 17, 15, 24 |
+| More contrast, dark | `#ffc2dd` | 11.8, 8.2, 10.4 | 18, 21, 18, 18 | 18, 9, 17, 22 |
+| Contrast themes | `VisitedText` | Windows' own | | |
+
+The weakest is 9, against blue in the last one, and the two are never on the map at the same time. In a light contrast theme, `VisitedText` can be nearly the same blue as what is new. The dashes and the words tell them apart there.
+
+**The rows under "Gone"** lead to the map now, in both lists: to the folder, or to the nearest one that is still there, for a file whose folder is gone too. For what was directly on the drive, that is the drive: its `item` was the top folder before, which has no name on the page. The text says now: "What is gone takes no space, so the map only marks the folder it was in, with a dashed edge. A click on a row leads there."
+
+**What grew stays orange.** The end of this log says "orange new, blue grew, pink gone", but no stage asks for that, and `docs/design.md` has new and grown in orange on purpose, because both filled the drive. Nothing was changed there. That sentence needs a word from Charlie.
+
+**Tests:** 1 new one in `ask.rs` for the cases above, 1 in `page.test.mjs`, more in the chain test of `view.rs`, and in the browser test the edges, the key, the rows, a gone folder's row, and that nothing pink is left in "What arrived, by date". The test that these rows can't be clicked is gone, because now they can.
+
+**Checked:** fmt, clippy and all tests in both workspaces (195 and 33), the WebAssembly build, the demo build (158,613 bytes as a download), 31 tests with `node --test`, and the browser test in Chrome 159 (12 parts). Looked at in light, dark, more contrast, both forced colours and at 360 pixels.
 
 ---
 

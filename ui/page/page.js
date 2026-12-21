@@ -1,7 +1,7 @@
 // Everything on the page once a drive was read. `ask` takes a question for ui/bridge and gives the
 // answer. Where it comes from is up to start.js: the window or the demo.
 
-import { draw, light, nextBlock } from "./map.js";
+import { draw, light, markGone, nextBlock, within } from "./map.js";
 import { report } from "./report.js";
 import {
   changed,
@@ -239,6 +239,7 @@ export async function show(asked, reveal, readAgain) {
     shown = asked;
     chosen = told = alone = null;
     $("mark").hidden = true;
+    $("gone-marks").replaceChildren();
     $("map").style.height = `${height}px`;
     drawn = draw($("blocks"), map);
     showTrail();
@@ -287,9 +288,11 @@ export async function show(asked, reveal, readAgain) {
         if (showing === "changed") {
           // The same light as for what arrived, with its own words, and no marks for what may have
           // grown: here, how much is measured.
-          lit = { arrived: answer.blocks, may_have_grown: [], kind: null, words: "new or grown" };
+          const { blocks: arrived, gone_blocks: gone } = answer;
+          lit = { arrived, may_have_grown: [], gone, kind: null, words: "new or grown" };
           aloneLit = { of: file };
           light(drawn, map, lit);
+          markGone($("gone-marks"), map, gone);
           showWhatIsLit(during);
           showArrivedInChosen();
           continue;
@@ -297,6 +300,7 @@ export async function show(asked, reveal, readAgain) {
         lit = { ...answer, kind: only };
         aloneLit = { of: file, ...lit.file };
         light(drawn, map, lit);
+        markGone($("gone-marks"), map, []);
         $("answer").textContent = headline(lit.total, during);
         $("files").textContent = about(lit.total);
         showWhatIsLit(during);
@@ -314,13 +318,17 @@ export async function show(asked, reveal, readAgain) {
     return `Only ${what} that arrived are lit: ${size(bytes)} on ${letter}:`;
   }
 
-  /** What orange means on the map, above it. */
+  /** What orange means on the map, above it, and what pink does. The folder that fills the map has no
+   * edge, so what is gone from it and from no block inside stands here. */
   function showWhatIsLit(during) {
     let text = lit.kind ? onlyLit(lit.kind, lit.of_kind.total, during) : "Arrived";
     if (lit.words) text = `New or grown since ${then}`;
     $("lit").textContent = text;
     $("all").hidden = lit.kind === null;
     $("shown").classList.toggle("only", lit.kind !== null);
+    $("gone-key").hidden = !lit.gone;
+    const here = lit.gone?.[0] > 0 ? `, ${size(lit.gone[0])} from ${trail.at(-1).name} itself` : "";
+    $("gone-here").textContent = `Gone${here}`;
   }
 
   function pressKind() {
@@ -434,8 +442,9 @@ export async function show(asked, reveal, readAgain) {
       if (find("shrank")) return `It shrank by ${size(find("shrank").bytes)} since ${then}.`;
       if (alone !== null) return "";
     }
-    const bytes = lit.arrived[told];
-    return bytes > 0 ? `${size(bytes)} new or grown since ${then}.` : `Nothing new or grown since ${then}.`;
+    const [bytes, lost] = [lit.arrived[told], within(map.blocks, lit.gone, told)];
+    const text = bytes > 0 ? `${size(bytes)} new or grown since ${then}.` : `Nothing new or grown since ${then}.`;
+    return lost > 0 ? `${text} ${size(lost)} gone from it.` : text;
   }
 
   function showArrivedInChosen() {
@@ -571,13 +580,13 @@ export async function show(asked, reveal, readAgain) {
 
   // The two answers
 
-  function fill(list, lines, rest) {
+  function fill(list, lines, rest, title = "Show on the map") {
     const rows = lines.map(([bytes, where, label, when, item]) => {
       const row = element("li");
       const what = element("div");
-      // What is gone has no place on the map.
+      // Nothing to show if not even the top folder is known.
       const line = item === null ? element("span", where) : button(where, () => run(() => showOnMap(item, line)));
-      if (item !== null) line.title = "Show on the map";
+      if (item !== null) line.title = title;
       what.append(line);
       // What a well-known file or folder is.
       if (label) what.append(element("p", label, "quiet"));
@@ -782,11 +791,13 @@ export async function show(asked, reveal, readAgain) {
     $("gone-folders").hidden = total.files === 0;
     // Without any file that is known by name, there is only one list.
     $("gone-named").hidden = $("same-total").hidden = files.length === 0;
-    const named = files.map((file) => [file.bytes, path(letter, file.path), file.label, "", null]);
-    fill($("gone-files"), named, rest(otherFiles));
+    // What is gone is not on the map, but its folder is, or the nearest one that is still there.
+    const title = "Show the folder on the map";
+    const named = files.map((file) => [file.bytes, path(letter, file.path), file.label, "", file.folder]);
+    fill($("gone-files"), named, rest(otherFiles), title);
     const where = (folder) => (folder.item === null ? group("unknown") : path(letter, folder.path));
-    const lines = folders.map((folder) => [folder.bytes, where(folder), folder.label, count(folder.files, "file"), null]);
-    fill($("gone"), lines, rest(others));
+    const lines = folders.map((folder) => [folder.bytes, where(folder), folder.label, count(folder.files, "file"), folder.item]);
+    fill($("gone"), lines, rest(others), title);
     const { unknown } = compared;
     $("unknown").hidden = unknown === 0;
     $("unknown").textContent = `${count(unknown, "file")} could not be read in one of the two readings, and are in none of these.`;

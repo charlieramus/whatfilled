@@ -628,6 +628,10 @@ fn a_chain_of_folders_is_one_block() {
             assert_eq!(sums[1].bytes, 7, "{at}");
             assert_eq!(sums[0].bytes, 7);
         }
+        // An amount of a folder itself is not in the block around it.
+        let amounts = above.iter().chain([last, &Item::Drive, &Item::NtfsOwn]);
+        let own = view.own_sums_of(&layout, amounts.map(|&item| (item, 7)));
+        assert_eq!(own, [7, 7 * levels as u64, 0, 0, 0]);
         let light = view.light(&layout, ALWAYS);
         assert_eq!(light[1].arrived, block.sum);
         let period = Period { from: 2, ..ALWAYS };

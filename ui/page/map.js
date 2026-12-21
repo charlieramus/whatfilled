@@ -78,7 +78,7 @@ export function draw(box, { blocks }) {
 /** Shows what arrived, or with `words`, what else is lit, such as what is new or grew since a first
  * reading. Changes only classes, heights and texts, so it is quick enough to follow the slider. */
 export function light(drawn, { blocks }, lit) {
-  const { arrived: all, may_have_grown: grown, of_kind: ofKind, words = "arrived" } = lit;
+  const { arrived: all, may_have_grown: grown, of_kind: ofKind, gone, words = "arrived" } = lit;
   // With a kind chosen, only that is lit, and the texts must not sound like all that arrived.
   const [arrived, what] = ofKind ? [ofKind.arrived, "lit"] : [all, words];
   const marked = new Set(grown);
@@ -96,13 +96,36 @@ export function light(drawn, { blocks }, lit) {
       classList.toggle("grown", marked.has(at));
     }
     if (!block.more) return;
+    const lost = gone?.[at] > 0 ? [`${size(gone[at])} gone`] : [];
     if (block.isOpen) {
-      block.more.textContent = arrived[at] > 0 ? ` · ${size(arrived[at])} ${what}` : "";
+      const amounts = [...(arrived[at] > 0 ? [`${size(arrived[at])} ${what}`] : []), ...lost];
+      block.more.textContent = amounts.map((text) => ` · ${text}`).join("");
     } else {
       const isPart = share > 0 && share < 0.995;
-      block.more.textContent = isPart ? `${size(arrived[at])} ${what}` : size(bytes);
+      block.more.textContent = [isPart ? `${size(arrived[at])} ${what}` : size(bytes), ...lost].join(", ");
     }
   });
+}
+
+/** Puts an edge into `box` for every block that something is gone from. They lie above all blocks, so
+ * that they can be seen however thin the block's own edge is, and change nothing inside of it. The
+ * folder that fills the map has no edge. */
+export function markGone(box, { blocks }, gone) {
+  const marks = blocks.flatMap(({ rect: [left, top, width, height] }, at) => {
+    if (at === 0 || !(gone[at] > 0)) return [];
+    const mark = element("i", "lost");
+    Object.assign(mark.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+    // In a very small block, most of what is inside stays free.
+    mark.style.setProperty("--thick", `${Math.max(1.5, Math.min(3, width / 5, height / 5))}px`);
+    return [mark];
+  });
+  box.replaceChildren(...marks);
+}
+
+/** How much of `own`, which has an amount for each block itself, is in a block with everything in it. */
+export function within(blocks, own, at) {
+  const isIn = (block) => block === at || (block !== null && isIn(blocks[block].inside));
+  return own.reduce((sum, amount, block) => (amount > 0 && isIn(block) ? sum + amount : sum), 0);
 }
 
 /** The next block in the same folder, for the arrow keys. `null` if there is none that way. */

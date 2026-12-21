@@ -415,8 +415,16 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.match(await text("#gone-total"), / in 26 files$/);
         assert.equal(await text("#new li button"), "C:\\Games\\Tidewick Hollow\\data\\patch-01.pak");
         assert.equal(await text("#grew li button"), "C:\\VMs\\workshop.vhdx");
-        // What is gone has no place on the map, so its rows can't be clicked.
-        assert.equal(await page.run(`return document.querySelectorAll("#gone-files button, #gone button").length`), 0);
+        // Pink marks the folders that something is gone from, says how much, and changes nothing else.
+        const marked = () => page.run(`return [...document.querySelectorAll("#gone-marks .lost")].map(({ style: mark }) =>
+          [...document.querySelectorAll(".block")].filter(({ style }) =>
+            ["left", "top", "width", "height"].every((side) => style[side] === mark[side]))
+            .map((block) => block.querySelector(".name")?.textContent ?? ""))`);
+        const places = (await marked()).flat();
+        assert.ok(places.some((name) => /^Downloads.* · \d+(\.\d)? [MG]B gone$/.test(name)), places.join("\n"));
+        assert.equal(places.length, 2);
+        assert.equal(await text("#gone-here"), "Gone");
+        assert.equal(await hidden("gone-key"), false);
         assert.match(await text("#gone"), /C:\\Users\\alex\\Downloads/);
         // The large ones by name, largest first, also from a folder that is gone too. The rest is counted.
         const gone = await page.run(`return [...document.querySelectorAll("#gone-files li")].map((row) => row.textContent)`);
@@ -427,9 +435,22 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.deepEqual(megabytes, megabytes.toSorted((a, b) => b - a));
         assert.equal(await hidden("gone-named"), false);
         assert.match(await text("#gone-folders"), /The same total again, so don't add the two up\./);
-        // A row that can't be clicked doesn't look like one that can.
-        const line = (css) => page.run(`return getComputedStyle(document.querySelector("${css}")).textDecorationLine`);
-        assert.deepEqual([await line("#gone-files li span"), await line("#new li button")], ["none", "underline"]);
+        // Every row leads to the folder it was in, and there the line above the map has the amount.
+        assert.equal(await page.run(`return document.querySelectorAll("#gone-files li button").length`), 25);
+        assert.equal(await page.run(`return document.querySelectorAll("#gone li button").length`), 2);
+        const told = (title) => page.wait(`document.querySelector("#details .title")?.textContent === ${JSON.stringify(title)}`);
+        await page.run(`[...document.querySelectorAll("#gone li button")].find((row) => row.textContent.endsWith("Downloads")).click()`);
+        await told("C:\\Users\\alex\\Downloads");
+        await page.wait(`/ gone from it\\.$/.test(document.getElementById("arrived-in").textContent)`);
+        assert.match(await text("#gone-here"), /^Gone, \d+(\.\d)? [MG]B from Downloads itself$/);
+        assert.deepEqual(await marked(), []);
+        await page.click("#back");
+        // The folder of this one is gone too, so it leads to the nearest one that is still there.
+        await page.run(`[...document.querySelectorAll("#gone-files li button")].find((row) => row.textContent.endsWith("resources.pak")).click()`);
+        await told("C:\\Users\\alex\\AppData\\Local\\Inkwren");
+        await page.click("#trail button");
+        await page.wait(`document.querySelectorAll("#trail li").length === 1`);
+        await page.wait(`document.querySelectorAll("#gone-marks .lost").length === 2`);
         // The map lights what is new or grew, and a row leads to it.
         assert.match(await text("#blocks"), / GB new or grown/);
         assert.doesNotMatch(await text("#blocks"), /arrived/);
@@ -445,6 +466,10 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.equal(await hidden("changes"), true);
         assert.equal(await hidden("lists"), false);
         assert.equal(await text("#lit"), "Arrived");
+        // Pink is only in the comparison.
+        assert.equal(await hidden("gone-key"), true);
+        assert.deepEqual(await marked(), []);
+        assert.doesNotMatch(await text("#blocks"), /gone/);
         assert.match(await text("#also"), /^Separately, \d+ large files may have grown\.$/);
         assert.deepEqual(await pressed(), ["false", "true"]);
         await page.click("#modes [value=changed]");

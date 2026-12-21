@@ -7,6 +7,7 @@
 //! - [`View::light_of`]: the same as the light of a block, for a file that is too small for one.
 //! - [`View::sums_of`]: any amounts of any files in each block, such as what changed since a first
 //!   reading.
+//! - [`View::own_sums_of`]: amounts that belong to a folder and to no file, such as what is gone.
 //!
 //! The two answers come from `whatfilled_arrivals` and are passed on unchanged. They stay apart here
 //! too: what may have grown is only ever a mark on a block, and never a size.
@@ -152,6 +153,26 @@ impl View {
     /// is a file, as a position in [`Listing::entries`], and some bytes, such as how much it grew.
     pub fn sums_of(&self, layout: &Layout, files: impl Iterator<Item = (usize, u64)>) -> Vec<Sum> {
         layout.sums_of(files)
+    }
+
+    /// The same for amounts that have no file here, such as what is gone from a folder: how much
+    /// belongs to each block itself, without the blocks inside it. Each amount goes to the innermost
+    /// block of its file or folder, so together they are all that belongs to anything on this map.
+    pub fn own_sums_of(
+        &self,
+        layout: &Layout,
+        amounts: impl Iterator<Item = (Item, u64)>,
+    ) -> Vec<u64> {
+        layout.own_sums_of(amounts)
+    }
+
+    /// What stands for an entry of the list on the map: for the top folder, that is the drive.
+    pub fn item(&self, at: usize) -> Item {
+        if is_top(self.listing.entries.get(at)) {
+            Item::Drive
+        } else {
+            Item::At(at)
+        }
     }
 
     /// The total of [`Self::arrived`] alone, which takes much less time.
