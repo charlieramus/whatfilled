@@ -168,7 +168,27 @@ Don't say that v0.6.0 is done.
 
 ## Stage 4 Report
 
-_Pending._
+**The timing found a problem in Stage 1, and it is fixed.** With thin borders, folders of a few pixels had room for blocks. On the made-up drive with 2 million files, the map went from 2,439 to 7,753 blocks, and one step of the slider from about 11 to 28 ms until it was painted, at worst 68. Now a folder with less than 20 by 20 pixels inside stays closed, as one block (`SMALLEST_OPEN` in `layout.rs`, with a test). That was measured with 200, 300, 400, 600 and 900 square pixels. 400 is the first that brings the number of blocks back to about what it was.
+
+**Before this log and now,** at 1200 × 456, the median (and the longest) of two runs in Chrome 159:
+
+| | Demo's disk | 2 million files |
+|---|---|---|
+| Blocks | 730 → 894 | 2,439 → 2,695 |
+| Area left for files | 71.4% → 76.7% | 20.1% → 53.9% |
+| The question `map` | 0.2 → 0.3 ms | 10.4 → 11.7 ms |
+| Its answer | 77 → 104 KB | 267 → 331 KB |
+| Drawing the whole map | 11 → 13 ms (38 → 19) | 37 → 43 ms (55 → 71) |
+| The question `light` | below 0.1 ms, both | 0.2 ms, both |
+| One step of the slider until it is painted | 7.1 → 7.0 ms (12 → 12) | 10.3 → 10.2 ms (19 → 19) |
+
+The slider is as quick as it was. A new map is a few milliseconds slower. The numbers of blocks and areas in the reports of Stages 1 and 2 are from before this fix. At 320 × 352, the demo's map has 316 blocks and 67.5% for files now. The paths of 12 folders did not change.
+
+**Documents.** `docs/design.md` has the borders by depth, the chains, and pink with its dashes as the third job of a colour. The rule that rows under "Gone" are no buttons is replaced. `README.md` and `LIMITS.md` have nothing that is no longer true, so they stay as they are. `NOW.md` has V13 in the table and under "New for v0.6.0, not released yet", and V14 is next. The demo's two pictures still show the old borders, and are made again in V15. That is in `NOW.md` too.
+
+**Checked, all green here:** fmt, clippy, `cargo deny check` and all tests in both workspaces (196 and 33), the WebAssembly build, the demo build (158,694 bytes as a download), 31 tests with `node --test`, and the browser test in Chrome 159 (12 parts).
+
+**Not done:** Firefox and Linux were not tried here, CI does that. CI and fuzzing run on the push of this commit, so their result can't stand here: it is in the message of the merge. The window itself was not started, and C: was not read with the new map. No real screen reader was tried. v0.6.0 is not done.
 
 ---
 
@@ -176,3 +196,5 @@ _Pending._
 - Deep folders are readable, and the comparison has its full set: orange new, blue grew, pink gone.
 - **V14 inherits** the map as it is here, and puts tabs above it.
 - Residue goes here, not into tickets.
+- **What grew: orange or blue?** The first line here says blue, `docs/design.md` and the page say orange, together with what is new. No stage asked for a change, so nothing changed. For Charlie to decide.
+- Drawing a whole new map takes a few milliseconds more than before, because more of it is blocks. Not a ticket: it happens after a click, and not at the steps of the slider.

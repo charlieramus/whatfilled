@@ -693,6 +693,32 @@ fn a_chain_of_folders_is_one_block() {
     }
 }
 
+#[test]
+fn a_folder_without_much_room_stays_closed() {
+    let mut drive = Drive::new();
+    let folder = drive.folder("folder", 0);
+    for at in 0..4 {
+        drive.file(&format!("{at}"), folder, 1, MB);
+    }
+    drive.file("beside", 0, 1, 4 * MB);
+    let view = View::new(drive.0);
+    // The folder has half of the map.
+    for (area, blocks) in [(SMALLEST_OPEN - 1.0, 3), (SMALLEST_OPEN, 7)] {
+        let canvas = Canvas {
+            width: 40.0,
+            height: area / 20.0,
+            ..CANVAS
+        };
+        let layout = view.layout(Item::Drive, canvas).unwrap();
+        check(&layout, canvas);
+        assert_eq!(layout.blocks.len(), blocks);
+        // Closed or not, all of it is there, and it can be opened.
+        assert_eq!(view.light(&layout, ALWAYS)[1].arrived.bytes, 4 * MB);
+        let layout = view.layout(Item::At(folder), canvas).unwrap();
+        assert_eq!(layout.blocks.len(), 5);
+    }
+}
+
 /// Folders inside each other, each with a file beside the next one, and one file at the end.
 fn deep(levels: usize) -> (Listing, usize) {
     let mut drive = Drive::new();

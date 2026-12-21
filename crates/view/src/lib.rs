@@ -33,7 +33,7 @@ mod tree;
 use whatfilled_arrivals::{Arrived, ByDate, Category, Grown, Period, Sum, arrived_on};
 use whatfilled_ntfs::Listing;
 
-pub use layout::{Block, Canvas, Kind, Layout, Light, Rect, SMALLEST};
+pub use layout::{Block, Canvas, Kind, Layout, Light, Rect, SMALLEST, SMALLEST_OPEN};
 use tree::{Tree, folder_of, is_top};
 
 /// Something on the drive that can be asked about.

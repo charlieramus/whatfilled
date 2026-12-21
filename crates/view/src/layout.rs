@@ -10,6 +10,10 @@ use crate::tree::{Tree, sum};
 /// Blocks with a smaller area than this, in square pixels, are hard to see and to click. They are
 /// put together in one.
 pub const SMALLEST: f64 = 40.0;
+/// A folder with less room inside than this, in square pixels, is one block: 20 by 20. What is in it
+/// would only be specks, and on a large drive there would be thousands, which the page has to draw at
+/// every step of the slider.
+pub const SMALLEST_OPEN: f64 = 400.0;
 /// No screen is larger, in pixels. A larger canvas would only make more blocks.
 const LARGEST_SIDE: f64 = 16_384.0;
 /// Edges get thinner from folder to folder, towards this, in pixels. They never quite reach it.
@@ -160,6 +164,9 @@ impl Layout {
         let mut folders = VecDeque::from([(0, all, whole, 0)]);
         while let Some((block, nodes, rect, level)) = folders.pop_front() {
             let is_first = block == 0;
+            if !is_first && rect.width * rect.height < SMALLEST_OPEN {
+                continue;
+            }
             let pieces = pieces(listing, tree, nodes, rect.width * rect.height);
             // A block that says "small files" and fills its whole folder would say nothing new.
             if !is_first
