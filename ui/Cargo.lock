@@ -3369,14 +3369,14 @@ dependencies = [
 
 [[package]]
 name = "whatfilled-arrivals"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "whatfilled-ntfs",
 ]
 
 [[package]]
 name = "whatfilled-bridge"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3387,7 +3387,7 @@ dependencies = [
 
 [[package]]
 name = "whatfilled-demo"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde_json",
  "wasm-bindgen",
@@ -3398,7 +3398,7 @@ dependencies = [
 
 [[package]]
 name = "whatfilled-helper"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "whatfilled-ntfs",
  "windows-sys 0.101.0",
@@ -3406,15 +3406,15 @@ dependencies = [
 
 [[package]]
 name = "whatfilled-made-up"
-version = "0.4.0"
+version = "0.5.0"
 
 [[package]]
 name = "whatfilled-ntfs"
-version = "0.4.0"
+version = "0.5.0"
 
 [[package]]
 name = "whatfilled-view"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "whatfilled-arrivals",
  "whatfilled-ntfs",
@@ -3422,7 +3422,7 @@ dependencies = [
 
 [[package]]
 name = "whatfilled-window"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde",
  "tauri",

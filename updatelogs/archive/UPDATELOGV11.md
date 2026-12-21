@@ -163,7 +163,22 @@ all green; CI and fuzzing green on the tag. Report the checksums and attestation
 
 ## Stage 4 Report
 
-_Pending._
+**Done up to the tag: version 0.5.0, the documents and `NOW.md`, and every check green here. Items 4 and 5 wait. The test with a second person has still not happened, and as in V9 the tag is made on `main` after the merge, on Charlie's word. So nothing is tagged, drafted or published yet.**
+
+**1. Version 0.5.0** in both workspaces (`Cargo.toml`, `ui/Cargo.toml`) and in every dependency on our own crates, 12 `Cargo.toml` files in all. `tauri.conf.json` has no version of its own and takes the one from Cargo. In all three lock files, only our own entries changed: 6 in `Cargo.lock`, 8 in `ui/Cargo.lock`, and 2 in `crates/ntfs/fuzz/Cargo.lock`.
+
+**2. The documents**
+- **`README.md`, "Download":** the installer comes first, then the zip, with what each one writes. The installer writes the three programs, the licences and `LIMITS.md` in `C:\Program Files\WhatFilled`, a Start menu entry and an entry in the list of programs, and nothing on the desktop or the PATH. The zip writes only what is extracted. Checking covers both files, and the example of `gh attestation verify` names the setup of v0.5.0. The steps are now: SmartScreen and then "Unknown publisher" for the installer, "Unblock" for the zip. Where the helper may be when its prompt comes, and how to start the command from Program Files. "Build it yourself" says that `package.ps1` makes both, with tauri-cli 2.13.1.
+- **`LIMITS.md`:** a new point, that the installer asks for admin once and why, what it writes outside its folder and that all of it is removed on uninstall, as tried here, and that "Delete the application data" changes nothing.
+- **The demo's download line** ("Get it for your own drive", `ui/demo/top.html`) leads to Releases and doesn't name the zip, so it stays.
+
+**3. `NOW.md`:** V11 is in the table, with its path in `updatelogs/archive/` and that v0.5.0 is not tagged. "New in v0.5.0" has the installer, with what Stage 3 found here. Under "Open", read again by hand is half done, and there are points for the winget manifest and the uninstaller's box. "Next": the second person, then the tag and the checksum on Charlie's word, then the winget request. SignPath comes after that, as before. `PLAN.md` needed no change: its build order says "read again and compare, an installer, and then winget".
+
+**4. The tag, 5. after publishing: not done.** The draft of v0.5.0 is made by tagging `v0.5.0` on the merge commit. Then Charlie publishes it after the test. Then the downloads are checked, and the setup's checksum goes into `scripts/winget/CharlieRamus.WhatFilled.installer.yaml` in place of the zeros. Nothing went to winget.
+
+**Checks, here:** `cargo fmt --check`, `cargo clippy --all-targets -D warnings` and `cargo deny check` for both workspaces, the WebAssembly build, 215 tests with Rust (185 and 30), the demo build (605,241 bytes of WebAssembly, 153,376 as a download), 29 tests with `node --test`, and the browser test in Chrome 159 (12 pass). All green. The chromedriver that Stage 1 installed was gone, so a matching one, 159.0.8154.107, was downloaded from Chrome for Testing into a temporary folder. **CI and fuzzing on the tag can't be reported:** there is no tag yet. CI runs on the push of this branch and of the merge.
+
+**Not filed:** nothing new. The residues are under "After These Stages".
 
 ---
 

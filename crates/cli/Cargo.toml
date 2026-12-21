@@ -14,6 +14,6 @@ path = "src/main.rs"
 
 # Only our own crates, on purpose. See DEPENDENCIES.md.
 [dependencies]
-whatfilled-arrivals = { path = "../arrivals", version = "0.4.0" }
-whatfilled-helper = { path = "../helper", version = "0.4.0" }
-whatfilled-ntfs = { path = "../ntfs", version = "0.4.0" }
+whatfilled-arrivals = { path = "../arrivals", version = "0.5.0" }
+whatfilled-helper = { path = "../helper", version = "0.5.0" }
+whatfilled-ntfs = { path = "../ntfs", version = "0.5.0" }
