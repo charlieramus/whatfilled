@@ -6,6 +6,9 @@
 //! They are separate on purpose, and must never be added up. The size of a file that may have
 //! grown is its full size, and nobody can tell how much of it is new.
 //!
+//! [`compare`] gives a third answer, kept apart from these two: what changed between two readings of
+//! the same drive, measured to the byte.
+//!
 //! [`label`] says in a few words what some well-known files and folders are.
 //! [`Category`] says what kind of file something is, by the ending of its name.
 //!
@@ -26,6 +29,7 @@
 
 mod by_date;
 mod categories;
+mod compare;
 mod labels;
 mod places;
 
@@ -35,6 +39,7 @@ use whatfilled_ntfs::{Entry, Listing};
 
 pub use by_date::{ByDate, Dated};
 pub use categories::{Category, ending};
+pub use compare::{Before, Change, Changes, Comparison, Gone, GoneFrom, compare};
 pub use labels::{label, label_of};
 pub use places::{Place, Where};
 

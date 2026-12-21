@@ -8,10 +8,12 @@ Charlie chose this look, "Daylight", over a second one ("Floor plan", with outli
 
 | | Light | Dark | Also |
 |---|---|---|---|
-| Arrived | `#f47230` | `#e76624` | Filled. The height of the fill is the part that arrived |
+| Arrived, or new or grown since a first reading | `#f47230` | `#e76624` | Filled. The height of the fill is the part that arrived, or that is new or grew |
 | May have grown | `#257de0` | `#338ced` | Always stripes and a border, so that colour is not needed to tell them apart |
 
 Everything else is grey, white or near black. The pair was checked for the common kinds of colour blindness. The orange has less contrast with white than a mark should have (2.9 to 1, not 3), so it never carries anything alone: the sizes are there as text, and the lists have the same answer. The colours are darker if Windows asks for more contrast, and Windows' own in its contrast themes.
+
+**After "Read again"** the page has two views, and shows the first: "What changed since 14:02" and "What arrived, by date". They are pressed buttons above the answer, as "Folders" and "Files" are. What changed has its own large line ("Since 14:02: 6.4 GB new or grown, 2.1 GB gone"), the free space now and how it changed under it, what shrank in the line after that, the map lit with what is new or grew, and four lists in place of the two answers: New, Grew, Shrank and Gone. The slider, the lengths of the period and the two answers are not on the page in this view, so that nothing can look as if it could be added to them. "Read again" stands under the answer in both views, with what it does beside it.
 
 **Before the answer** the window (`ui/page/start.js`) has two more screens: the drives, with C: first and a reason beside each one that can't be read, and how far the reading is. An error is in a box above the drives, with what to do next. The admin prompt is announced on the first screen, with the words that Windows will use.
 
@@ -19,7 +21,9 @@ Everything else is grey, white or near black. The pair was checked for the commo
 
 **Rules**
 - Flat: no gradients, shadows or animation.
-- The two answers never share a number, a list or a colour.
+- The two answers never share a number, a list or a colour. What changed since a first reading is a third answer: it shares the orange with what arrived, because both say what filled the drive, but the two are never on the page at the same time, and nothing is added up. New and grown are together in the large line. Gone and shrank are never subtracted from them.
+- What is gone is listed by folder, because its names were not kept, and its rows are text and not buttons: it has no place on the map. The rows of New, Grew and Shrank lead to the map, as the others do.
+- The files and Windows' free space are never compared on the page. `LIMITS.md` says why they don't match.
 - How full the drive is stands in the line under the answer, without a bar, a colour or a warning. It is about now and not about the period, so the words keep the two apart: "In 611 files on C:, which has 99.5 GB free of 500.0 GB." If Windows doesn't know it, that part is left out. The line at the bottom counts all files. The two don't add up exactly, so they are never side by side.
 - Words and numbers are the same as in the command. `crates/cli/tests/words.txt` has examples that both are tested with.
 - Names from the drive are only ever put in as text.

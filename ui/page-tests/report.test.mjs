@@ -141,3 +141,49 @@ test("a name can't add a line or change how the text looks", () => {
   // It is text for a box and a clipboard, so nothing is escaped.
   assert.ok(text("<b>&amp;</b>").includes("C:\\<b>&amp;</b>\n"));
 });
+
+/** An answer to the question `compare`, with what is in the copied text. */
+const compared = (sizes, space = [null, null]) => {
+  const part = (bytes) => ({ total: { files: bytes > 0 ? 1 : 0, bytes }, files: [], others: { files: 0, bytes: 0 } });
+  const [added, grew, shrank, gone] = sizes.map(part);
+  return { since: new Date(2026, 11, 19, 9, 41).getTime(), space, new: added, grew, shrank, gone: { ...gone, folders: [] }, unknown: 0 };
+};
+
+test("what changed since a first reading is one more line", () => {
+  const given = lists([arrived("a")], [grown("b")]);
+  const without = report(given, "C", WEEK, NOW, { free: 3 * GB, total: 476 * GB });
+  const space = [{ free: 5 * GB, total: 476 * GB }, { free: 3 * GB, total: 476 * GB }];
+  const text = report(given, "C", WEEK, NOW, space[1], compared([2 * GB, GB, GB / 2, 3 * GB], space));
+  const lines = text.split("\n");
+  assert.equal(lines.length, without.split("\n").length + 1);
+  assert.equal(lines[1], "3.0 GB free of 476.0 GB, 2.0 GB less than at 09:41");
+  // After the two answers, and nothing in them changed.
+  assert.equal(lines.at(-2), "CHANGED SINCE 09:41: 3.0 GB new or grown, 3.0 GB gone, 512 MB less in files that shrank");
+  assert.equal(lines.filter((line, at) => line !== without.split("\n")[at]).length, 3);
+  // Nothing changed, and Windows didn't say how full the drive is.
+  const nothing = report(given, "C", WEEK, NOW, null, compared([0, 0, 0, 0]));
+  assert.ok(nothing.endsWith("\nCHANGED SINCE 09:41: nothing\n"), nothing);
+  assert.equal(nothing.split("\n")[1], "");
+  // Another day than today has its date.
+  const old = { ...compared([GB, 0, 0, 0]), since: new Date(2026, 11, 18, 9, 41).getTime() };
+  assert.ok(report(given, "C", WEEK, NOW, null, old).includes("\nCHANGED SINCE Dec 18 09:41: 1.0 GB new or grown\n"));
+});
+
+test("the longest text fits on 30 lines, also with what changed", () => {
+  const places = Array.from({ length: 100 }, (_, at) => arrived(`new ${at}`));
+  const files = Array.from({ length: 100 }, (_, at) => grown(`old ${at}`));
+  const more = {
+    arrived: {
+      total: { files: 1500, bytes: 110 * GB },
+      others: { files: 1400, bytes: 10 * GB },
+      other_places: 1400,
+      in_future: { files: 1, bytes: GB },
+    },
+    grown: { others: 1000, in_future: 1 },
+  };
+  const longest = { ...lists(places, files, more), unreadable: 1 };
+  const space = { free: GB, total: 476 * GB };
+  const all = compared([GB, GB, GB, GB], [space, space]);
+  assert.equal(report(longest, "C", WEEK, NOW, space).split("\n").length - 1, 29);
+  assert.equal(report(longest, "C", WEEK, NOW, space, all).split("\n").length - 1, 30);
+});

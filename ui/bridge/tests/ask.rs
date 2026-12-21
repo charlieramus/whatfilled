@@ -25,24 +25,6 @@ fn session_without(
     folder: usize,
     unreadable: Vec<(u64, Error)>,
 ) -> Session {
-    let entry = |record, text: &str, parent, created, modified, on_disk| Entry {
-        reference: FileReference {
-            record,
-            sequence: 1,
-        },
-        is_directory: record < 101,
-        created: from_milliseconds(created),
-        modified: from_milliseconds(modified),
-        names: [Name {
-            text: text.into(),
-            created: from_milliseconds(created),
-            parent,
-        }]
-        .into(),
-        size: on_disk,
-        on_disk,
-        alternate_streams: Box::default(),
-    };
     let mut entries = vec![
         entry(5, ".", None, 0, 0, 0),
         entry(100, "folder", Some(0), NOW - 9 * DAY, NOW, 0),
@@ -61,7 +43,36 @@ fn session_without(
         entries,
         unreadable,
     };
-    Session::new(listing, 'C', from_milliseconds(NOW), None)
+    Session::new(listing, 'C', from_milliseconds(NOW), None, None)
+}
+
+/// A file or folder: records below 101 are folders.
+fn entry(
+    record: u64,
+    text: &str,
+    parent: Option<usize>,
+    created: i64,
+    modified: i64,
+    on_disk: u64,
+) -> Entry {
+    Entry {
+        reference: FileReference {
+            record,
+            sequence: 1,
+        },
+        is_directory: record < 101,
+        created: from_milliseconds(created),
+        modified: from_milliseconds(modified),
+        names: [Name {
+            text: text.into(),
+            created: from_milliseconds(created),
+            parent,
+        }]
+        .into(),
+        size: on_disk,
+        on_disk,
+        alternate_streams: Box::default(),
+    }
 }
 
 fn ask(session: &mut Session, question: Value) -> Value {
@@ -83,7 +94,8 @@ fn a_whole_conversation() {
     let total = 4 * LARGE + 5;
     let drive = ask(&mut session, json!({"ask": "drive"}));
     let expected = json!({"letter": "C", "now": NOW, "space": null,
-        "total": {"files": 3, "bytes": total}, "first": NOW - 20 * DAY, "unreadable": 0});
+        "total": {"files": 3, "bytes": total}, "first": NOW - 20 * DAY, "unreadable": 0,
+        "since": null});
     assert_eq!(drive, json!({"ok": expected}));
 
     let answer = ask(&mut session, map(json!("drive")));
@@ -129,7 +141,7 @@ fn how_full_the_drive_is_comes_from_outside() {
             unreadable: Vec::new(),
         };
         let space = Some(Space { free, total });
-        let mut session = Session::new(listing, 'C', from_milliseconds(NOW), space);
+        let mut session = Session::new(listing, 'C', from_milliseconds(NOW), space, None);
         let drive = ask(&mut session, json!({"ask": "drive"}));
         assert_eq!(drive["ok"]["space"], json!({"free": free, "total": total}));
         assert_eq!(drive["ok"]["total"], json!({"files": 0, "bytes": 0}));
@@ -179,7 +191,7 @@ fn every_place_leads_somewhere() {
         entries,
         unreadable: Vec::new(),
     };
-    let mut session = Session::new(listing, 'C', from_milliseconds(NOW), None);
+    let mut session = Session::new(listing, 'C', from_milliseconds(NOW), None, None);
     let lists = ask(&mut session, json!({"ask": "lists", "from": NOW - 2 * DAY}));
     let places = lists["ok"]["arrived"]["places"].as_array().unwrap();
     let found: Vec<_> = places
@@ -571,4 +583,138 @@ fn explorer_only_gets_paths_that_windows_takes_as_they_are() {
     assert_eq!(one.path_for_explorer(1).unwrap(), r"C:\folder");
     assert_eq!(one.path_for_explorer(3), None);
     assert_eq!(one.path_for_explorer(usize::MAX), None);
+}
+
+// ---- Reading again ------------------------------------------------------------------------
+
+/// The top folder, a folder in it, and these files in that folder: record, name and size.
+fn drive_with(files: &[(u64, &str, u64)]) -> Listing {
+    let mut entries = vec![
+        entry(5, ".", None, 0, 0, 0),
+        entry(100, "folder", Some(0), NOW - 9 * DAY, NOW, 0),
+    ];
+    for &(record, name, size) in files {
+        entries.push(entry(record, name, Some(1), NOW - DAY, NOW - DAY, size));
+    }
+    Listing {
+        entries,
+        unreadable: Vec::new(),
+    }
+}
+
+#[test]
+fn what_changed_since_the_first_reading() {
+    let first = drive_with(&[
+        (101, "same", 10),
+        (102, "grows", 100),
+        (103, "shrinks", 50),
+        (104, "goes", 7),
+    ]);
+    let space = |free| Some(Space { free, total: 1000 });
+    let first = Session::new(first, 'C', from_milliseconds(NOW), space(400), None);
+    let earlier = first.keep();
+    assert_eq!(earlier.memory(), 6 * 24);
+    drop(first);
+
+    let later = NOW + 3_600_000;
+    let second = drive_with(&[
+        (101, "same", 10),
+        (102, "grows", 160),
+        (103, "shrinks", 20),
+        (105, "new", 30),
+    ]);
+    let mut session = Session::new(
+        second,
+        'C',
+        from_milliseconds(later),
+        space(330),
+        Some(earlier),
+    );
+    assert_eq!(
+        ask(&mut session, json!({"ask": "drive"}))["ok"]["since"],
+        NOW
+    );
+
+    let compared = &ask(&mut session, json!({"ask": "compare"}))["ok"];
+    assert_eq!(compared["since"], NOW);
+    assert_eq!(
+        compared["space"],
+        json!([{"free": 400, "total": 1000}, {"free": 330, "total": 1000}])
+    );
+    let list = |path: &str, bytes: u64, size: u64| {
+        json!({"total": {"files": 1, "bytes": bytes},
+            "files": [{"item": 0, "path": path, "bytes": bytes, "size": size}],
+            "others": {"files": 0, "bytes": 0}})
+    };
+    let at = |list: &Value| list["files"][0]["item"].as_u64().unwrap();
+    let mut expected = list(r"folder\new", 30, 30);
+    expected["files"][0]["item"] = json!(5);
+    assert_eq!(compared["new"], expected);
+    assert_eq!(at(&compared["grew"]), 3);
+    assert_eq!(compared["grew"]["files"][0]["path"], r"folder\grows");
+    assert_eq!(compared["grew"]["total"], json!({"files": 1, "bytes": 60}));
+    assert_eq!(compared["grew"]["files"][0]["size"], 160);
+    assert_eq!(
+        compared["shrank"]["total"],
+        json!({"files": 1, "bytes": 30})
+    );
+    assert_eq!(at(&compared["shrank"]), 4);
+    let gone = json!({"total": {"files": 1, "bytes": 7},
+        "folders": [{"item": 1, "path": "folder", "files": 1, "bytes": 7}],
+        "others": {"files": 0, "bytes": 0}});
+    assert_eq!(compared["gone"], gone);
+    assert_eq!(compared["unknown"], 0);
+    assert!(compared.get("blocks").is_none());
+
+    // What is new or grew, in each block of the map.
+    let map = &ask(&mut session, map(json!("drive")))["ok"];
+    let compared = &ask(&mut session, json!({"ask": "compare", "map": 1}))["ok"];
+    let blocks = compared["blocks"].as_array().unwrap();
+    assert_eq!(blocks.len(), map["blocks"].as_array().unwrap().len());
+    assert_eq!(blocks[0], 90); // The drive: 30 new and 60 more.
+    for (block, bytes) in map["blocks"].as_array().unwrap().iter().zip(blocks) {
+        let expected = match block["item"].as_u64() {
+            Some(1) => 90,
+            Some(3) => 60,
+            Some(5) => 30,
+            Some(_) => 0,
+            None => bytes.as_u64().unwrap(), // The drive.
+        };
+        assert_eq!(bytes, expected, "{block}");
+    }
+    let old_map = ask(&mut session, json!({"ask": "compare", "map": 7}));
+    assert_eq!(old_map, json!({"error": "This is not the last map."}));
+}
+
+#[test]
+fn nothing_changed_or_nothing_to_compare_with() {
+    let files = [(101, "same", 10), (102, "also", 100)];
+    let first = Session::new(drive_with(&files), 'C', from_milliseconds(NOW), None, None);
+    let mut session = Session::new(
+        drive_with(&files),
+        'C',
+        from_milliseconds(NOW),
+        None,
+        Some(first.keep()),
+    );
+    let compared = &ask(&mut session, json!({"ask": "compare"}))["ok"];
+    for part in ["new", "grew", "shrank", "gone"] {
+        assert_eq!(
+            compared[part]["total"],
+            json!({"files": 0, "bytes": 0}),
+            "{part}"
+        );
+    }
+    assert_eq!(compared["space"], json!([null, null]));
+
+    let mut first = first;
+    assert_eq!(
+        ask(&mut first, json!({"ask": "drive"}))["ok"]["since"],
+        Value::Null
+    );
+    let answer = ask(&mut first, json!({"ask": "compare"}));
+    assert_eq!(
+        answer,
+        json!({"error": "There is no first reading to compare with."})
+    );
 }

@@ -13,5 +13,13 @@
   { "ask": "map", "folder": 15, "width": 200, "height": 120, "title": 0, "edge": 0 },
   { "ask": "light", "map": 2, "from": 1780995200000, "file": 30 },
   { "ask": "light", "map": 2, "from": 1780995200000, "kind": "Programs and games" },
-  { "ask": "light", "map": 2, "from": 1780995200000, "kind": "games" }
+  { "ask": "light", "map": 2, "from": 1780995200000, "kind": "games" },
+  { "again": 1781600060000 },
+  { "ask": "drive" },
+  { "ask": "compare" },
+  { "ask": "map", "folder": "drive", "width": 200, "height": 120, "title": 0, "edge": 0 },
+  { "ask": "compare", "map": 1 },
+  { "ask": "compare", "map": 2 },
+  { "again": 1781600120000 },
+  { "ask": "compare" }
 ]

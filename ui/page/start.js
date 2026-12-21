@@ -78,7 +78,7 @@ async function wait() {
     const now = await invoke("state");
     if (now.state === "ready") return ready();
     if (now.state !== "busy") return chooseDrive(now.why);
-    title.textContent = `Reading ${now.letter}:`;
+    title.textContent = now.again ? `Reading ${now.letter}: again, to compare` : `Reading ${now.letter}:`;
     // Only if it changes, so that a screen reader says each step once.
     const text = STEPS[now.step];
     if (step.textContent !== text) step.textContent = text;
@@ -93,11 +93,17 @@ async function wait() {
 
 async function ready() {
   start.hidden = true;
-  const again = button("Read again, or another drive", async () => {
+  const back = button("Back to the start", async () => {
     await invoke("forget");
     location.reload();
   });
-  document.querySelector("header").append(again);
+  document.querySelector("header").append(back);
+  // The page of the second reading comes after the reload, and this one never goes on.
+  const readAgain = async () => {
+    await invoke("again");
+    location.reload();
+    await new Promise(() => {});
+  };
   await show(
     async (question) => {
       const { ok, error } = JSON.parse(await invoke("ask", { question: JSON.stringify(question) }));
@@ -105,6 +111,7 @@ async function ready() {
       return ok;
     },
     (item) => invoke("show", { item }),
+    readAgain,
   );
 }
 

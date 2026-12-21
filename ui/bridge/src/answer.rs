@@ -3,7 +3,9 @@
 use std::cmp::Reverse;
 
 use serde::Serialize;
-use whatfilled_arrivals::{Category, Period, Sum, Where, arrived_on, label, label_of};
+use whatfilled_arrivals::{
+    Category, Change, Comparison, Period, Sum, Where, arrived_on, label, label_of,
+};
 use whatfilled_view::{self as view, Details, Item, Kind, Layout, Rect, View};
 
 use crate::{Place, Space, to_milliseconds};
@@ -41,9 +43,17 @@ pub struct Drive {
     first: Option<i64>,
     /// Records that could not be read. Their files are missing.
     unreadable: usize,
+    /// When the first reading of this drive was, if this is a second one that was compared with it.
+    since: Option<i64>,
 }
 
-pub fn drive(view: &View, letter: char, now: u64, space: Option<Space>) -> Drive {
+pub fn drive(
+    view: &View,
+    letter: char,
+    now: u64,
+    space: Option<Space>,
+    since: Option<u64>,
+) -> Drive {
     let files = view
         .listing()
         .entries
@@ -57,6 +67,7 @@ pub fn drive(view: &View, letter: char, now: u64, space: Option<Space>) -> Drive
         total: total.unwrap_or_default().into(),
         first: files.map(arrived_on).min().map(to_milliseconds),
         unreadable: view.listing().unreadable.len(),
+        since: since.map(to_milliseconds),
     }
 }
 
@@ -406,5 +417,138 @@ pub fn details(view: &View, item: Item, details: Details) -> Info<'_> {
         sum: details.sum.into(),
         arrived: details.dates.map(|dates| to_milliseconds(dates.arrived)),
         modified: details.dates.map(|dates| to_milliseconds(dates.modified)),
+    }
+}
+
+/// What a comparison needs from the session.
+pub struct Changes<'a> {
+    pub since: u64,
+    /// How full the drive was at the first reading, and now.
+    pub before: Option<Space>,
+    pub now: Option<Space>,
+    pub comparison: &'a Comparison,
+}
+
+/// What changed since the first reading: a third answer, never added to the other two. Its four
+/// parts are never added up either.
+#[derive(Serialize)]
+pub struct Compared {
+    /// When the first reading was.
+    since: i64,
+    /// How full the drive was then, and now. `None` if it is not known.
+    space: [Option<Space>; 2],
+    new: ChangeList,
+    grew: ChangeList,
+    shrank: ChangeList,
+    gone: GoneList,
+    /// Files in records that could not be read in one of the two readings.
+    unknown: usize,
+    /// Only if a map was given: how much is new or grew in each block, in the order of the map.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    blocks: Option<Vec<u64>>,
+}
+
+#[derive(Serialize)]
+struct ChangeList {
+    total: Amount,
+    files: Vec<ChangedFile>,
+    /// The files that are not in the list.
+    others: Amount,
+}
+
+#[derive(Serialize)]
+struct ChangedFile {
+    item: Place,
+    path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    label: Option<&'static str>,
+    /// How much is new, or how much more or less there is than before.
+    bytes: u64,
+    /// What it takes now.
+    size: u64,
+}
+
+#[derive(Serialize)]
+struct GoneList {
+    total: Amount,
+    /// Gone files have no names any more, so this is by folder.
+    folders: Vec<GoneFolder>,
+    others: Amount,
+}
+
+#[derive(Serialize)]
+struct GoneFolder {
+    /// The folder, or the nearest one above it that is still there. `None` if not even the top
+    /// folder is there.
+    item: Option<Place>,
+    /// Empty for the top folder.
+    path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    label: Option<&'static str>,
+    #[serde(flatten)]
+    sum: Amount,
+}
+
+pub fn compare(view: &View, changes: &Changes<'_>, layout: Option<&Layout>) -> Compared {
+    let comparison = changes.comparison;
+    let list = |changes: &whatfilled_arrivals::Changes| {
+        let mut others = changes.total;
+        let files = changes
+            .files
+            .iter()
+            .take(LONGEST_LIST)
+            .filter_map(|change| {
+                let file = view.listing().entries.get(change.at)?;
+                others.files = others.files.saturating_sub(1);
+                others.bytes = others.bytes.saturating_sub(change.bytes);
+                Some(ChangedFile {
+                    item: Place::At(change.at),
+                    path: view.listing().paths(file).next().unwrap_or_default(),
+                    label: label_of(view.listing(), change.at),
+                    bytes: change.bytes,
+                    size: file.on_disk,
+                })
+            });
+        let files = files.collect();
+        ChangeList {
+            total: changes.total.into(),
+            files,
+            others: others.into(),
+        }
+    };
+    let gone = &comparison.gone;
+    let mut others = gone.total;
+    let folders = gone.folders.iter().take(LONGEST_LIST).map(|folder| {
+        others.files = others.files.saturating_sub(folder.sum.files);
+        others.bytes = others.bytes.saturating_sub(folder.sum.bytes);
+        let entry = folder.at.and_then(|at| view.listing().entries.get(at));
+        let path = entry.and_then(|entry| view.listing().paths(entry).next());
+        GoneFolder {
+            item: folder.at.map(Place::At),
+            path: path.unwrap_or_default(),
+            label: folder.at.and_then(|at| label_of(view.listing(), at)),
+            sum: folder.sum.into(),
+        }
+    });
+    let folders = folders.collect();
+    let blocks = layout.map(|layout| {
+        let grown = [&comparison.new, &comparison.grew].map(|changes| changes.files.iter());
+        let files = grown.into_iter().flatten();
+        let sums = view.sums_of(layout, files.map(|&Change { at, bytes }| (at, bytes)));
+        sums.into_iter().map(|sum| sum.bytes).collect()
+    });
+    Compared {
+        since: to_milliseconds(changes.since),
+        space: [changes.before, changes.now],
+        new: list(&comparison.new),
+        grew: list(&comparison.grew),
+        shrank: list(&comparison.shrank),
+        gone: GoneList {
+            total: gone.total.into(),
+            folders,
+            others: others.into(),
+        },
+        unknown: comparison.unknown,
+        blocks,
     }
 }

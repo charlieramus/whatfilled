@@ -17,9 +17,13 @@ fn the_same_answers_as_in_the_browser() {
     let questions: Vec<Value> = serde_json::from_str(&read("questions")).unwrap();
 
     let mut demo = Demo::new(NOW).unwrap();
+    // `{"again": now}` reads the disk again, as the page would ask the demo.
     let answers: Vec<String> = questions
         .iter()
-        .map(|question| demo.ask(&question.to_string()))
+        .map(|question| match question["again"].as_f64() {
+            Some(now) => format!("{:?}", demo.again(now).map_err(|_| ()).is_ok()),
+            None => demo.ask(&question.to_string()),
+        })
         .collect();
     let answers = format!("[\n{}\n]\n", answers.join(",\n"));
     if std::env::var_os("WRITE_ANSWERS").is_some() {
@@ -35,4 +39,26 @@ fn any_time_gives_a_disk() {
         let answer = demo.ask(r#"{"ask":"drive"}"#);
         assert!(answer.contains(r#""unreadable":0"#), "{answer}");
     }
+}
+
+#[test]
+fn reading_again_compares_with_the_first_reading() {
+    let mut demo = Demo::new(NOW).unwrap();
+    assert!(
+        demo.ask(r#"{"ask":"compare"}"#)
+            .contains("no first reading")
+    );
+    demo.again(NOW + 60_000.0).unwrap();
+    let compared: Value = serde_json::from_str(&demo.ask(r#"{"ask":"compare"}"#)).unwrap();
+    let compared = &compared["ok"];
+    assert_eq!(compared["since"], NOW as i64);
+    assert_eq!(compared["new"]["total"]["files"], 8);
+    assert_eq!(compared["gone"]["total"]["files"], 26);
+    assert_eq!(compared["shrank"]["total"]["files"], 1);
+    // How full it is fits the files, before and after.
+    let [before, now] = [&compared["space"][0]["free"], &compared["space"][1]["free"]];
+    let [before, now] = [before, now].map(|free| free.as_i64().unwrap());
+    let total = |part: &str| compared[part]["total"]["bytes"].as_i64().unwrap();
+    let changed = total("new") + total("grew") - total("shrank") - total("gone");
+    assert_eq!(before - now, changed);
 }

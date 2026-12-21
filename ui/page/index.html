@@ -18,12 +18,18 @@
 <main id="drive" hidden>
 <p id="spoken" role="status" class="spoken"></p>
 
+<div id="modes" role="group" aria-label="What the page shows" hidden>
+<button type="button" value="changed" aria-pressed="true">What changed since <span class="at"></span></button>
+<button type="button" value="arrived" aria-pressed="false">What arrived, by date</button>
+</div>
+
 <div class="top">
 <div>
 <h2 id="answer"></h2>
 <p class="quiet" id="files"></p>
 <button type="button" id="biggest"></button>
 <p class="quiet" id="also"></p>
+<p class="again"><button type="button" id="again" aria-describedby="about-again">Read again</button> <span class="quiet" id="about-again">Compares with this reading. Nothing is saved.</span></p>
 </div>
 <div id="lengths" role="group" aria-label="Length of the period">
 <button type="button" value="24">24 hours</button>
@@ -35,14 +41,14 @@
 <section aria-label="Map">
 <div class="over">
 <nav aria-label="Folder on the map"><ol id="trail"></ol></nav>
-<p class="keys"><span id="shown"><span class="key new"></span><span id="lit">Arrived</span> <button type="button" id="all" hidden>Show everything</button></span> <span class="key old"></span>May have grown</p>
+<p class="keys"><span id="shown"><span class="key new"></span><span id="lit">Arrived</span> <button type="button" id="all" hidden>Show everything</button></span> <span id="old-key"><span class="key old"></span>May have grown</span></p>
 </div>
 <div id="map" tabindex="0" role="application" aria-label="Map of the drive. The lists below have the same answer." aria-describedby="help"><div id="blocks"></div><div id="mark" hidden></div></div>
 <p id="help" class="spoken">Click a folder to go into it, or a file to see its path, size and dates. With the keyboard: arrow keys, Enter to go in, Escape to go back out.</p>
 <div id="details" role="status"></div>
 </section>
 
-<section aria-label="Period">
+<section id="period" aria-label="Period">
 <div class="slider">
 <div id="bars" aria-hidden="true"></div>
 <div id="chosen"></div>
@@ -83,6 +89,38 @@
 <p class="quiet" id="past" hidden>Windows keeps only the last change of a file. Files that changed again after this period are missing here.</p>
 </section>
 </div>
+<section id="changes" hidden>
+<h3>Changed since <span class="at"></span></h3>
+<p class="quiet">Measured file by file against the first reading, in bytes on the disk. A file that was renamed or moved did not change. Nothing here is added up: what is gone did not make room for what is new.</p>
+<div id="parts">
+<div>
+<h4><span class="key new"></span>New</h4>
+<p id="new-total"></p>
+<ul id="new"></ul>
+<button type="button" hidden></button>
+</div>
+<div>
+<h4><span class="key new"></span>Grew</h4>
+<p id="grew-total"></p>
+<ul id="grew"></ul>
+<button type="button" hidden></button>
+</div>
+<div>
+<h4>Shrank</h4>
+<p id="shrank-total"></p>
+<ul id="shrank"></ul>
+<button type="button" hidden></button>
+</div>
+<div>
+<h4>Gone</h4>
+<p id="gone-total"></p>
+<ul id="gone"></ul>
+<button type="button" hidden></button>
+<p class="quiet">By folder, because the names of gone files were not kept. They have no place on the map.</p>
+</div>
+</div>
+<p class="quiet" id="unknown" hidden></p>
+</section>
 <button type="button" id="as-text">Copy as text</button>
 
 <section id="gaps" hidden>

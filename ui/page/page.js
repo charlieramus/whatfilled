@@ -4,17 +4,20 @@
 import { draw, light, nextBlock } from "./map.js";
 import { report } from "./report.js";
 import {
+  changed,
   count,
   date,
   dates,
   filesOf,
   gaps,
   group,
+  moment,
   number,
   path,
   place,
   safe,
   size,
+  spaceSince,
   space as spaceWords,
 } from "./text.js";
 import { bars, biggestOf, dayStarts, daysIn, last, moved, position, words } from "./time.js";
@@ -42,10 +45,26 @@ function button(text, click) {
   return made;
 }
 
-/** `reveal` selects a file in Explorer. The demo has none. */
-export async function show(ask, reveal) {
+/** The page as it was before `show`, to start again after a second reading. */
+let fresh = null;
+
+/** `reveal` selects a file in Explorer. The demo has none. `readAgain` reads the drive again, to
+ * compare. When it is done, the page starts again with the new reading. */
+export async function show(asked, reveal, readAgain) {
+  fresh ??= { drive: $("drive").cloneNode(true), box: $("box").cloneNode(true) };
+  /** After a second reading, this page is replaced, and nothing that it still has to do goes on. */
+  let isOver = false;
+  const ask = (question) => (isOver ? new Promise(() => {}) : asked(question));
   const drive = await ask({ ask: "drive" });
-  const { now, letter, space } = drive;
+  const { now, letter, space, since } = drive;
+  /** What changed since the first reading, if this is a second one. A third answer: never added to
+   * the other two, and never on the page at the same time as they are. */
+  const compared = since === null ? null : await ask({ ask: "compare" });
+  const then = compared && moment(since, now);
+  /** `changed` while the page shows the comparison, and `arrived` while it shows what arrived. */
+  let mode = compared ? "changed" : "arrived";
+  /** The line about what may have grown, while the page shows what arrived. */
+  let alsoText = "";
   let period = last(7 * 24, now);
   let days = [];
   /** The biggest day of the period, or null if there is none or it is not known yet. */
@@ -162,7 +181,9 @@ export async function show(ask, reveal) {
   /** The line under that. It is always the same button, so that it keeps the focus. */
   function showBiggest() {
     let text = "";
-    if (before) {
+    if (mode === "changed") {
+      text = "";
+    } else if (before) {
       text = `Back to what arrived ${words(before.period, now)}`;
     } else if (biggest) {
       const day = date(biggest.day.from, new Date(now).getFullYear(), false);
@@ -248,17 +269,31 @@ export async function show(ask, reveal) {
     try {
       while (again) {
         again = false;
-        const [asked, during, file, only] = [map, period, alone, kind];
+        const [asked, during, file, only, showing] = [map, period, alone, kind, mode];
         const { from, until } = during;
+        const question =
+          showing === "changed"
+            ? { ask: "compare", map: asked.map }
+            : { ask: "light", map: asked.map, from, until, file, kind: only };
         let answer = null;
         try {
-          answer = await ask({ ask: "light", map: asked.map, from, until, file, kind: only });
+          answer = await ask(question);
         } catch (error) {
           // Fine if there is a new map now, or one on its way, which then asks for its own light.
           if (asked === map && shown === maps) throw error;
         }
-        if (asked !== map) again = true;
-        if (asked !== map || !answer) continue;
+        if (asked !== map || showing !== mode) again = true;
+        if (asked !== map || showing !== mode || !answer) continue;
+        if (showing === "changed") {
+          // The same light as for what arrived, with its own words, and no marks for what may have
+          // grown: here, how much is measured.
+          lit = { arrived: answer.blocks, may_have_grown: [], kind: null, words: "new or grown" };
+          aloneLit = { of: file };
+          light(drawn, map, lit);
+          showWhatIsLit(during);
+          showArrivedInChosen();
+          continue;
+        }
         lit = { ...answer, kind: only };
         aloneLit = { of: file, ...lit.file };
         light(drawn, map, lit);
@@ -281,7 +316,9 @@ export async function show(ask, reveal) {
 
   /** What orange means on the map, above it. */
   function showWhatIsLit(during) {
-    $("lit").textContent = lit.kind ? onlyLit(lit.kind, lit.of_kind.total, during) : "Arrived";
+    let text = lit.kind ? onlyLit(lit.kind, lit.of_kind.total, during) : "Arrived";
+    if (lit.words) text = `New or grown since ${then}`;
+    $("lit").textContent = text;
     $("all").hidden = lit.kind === null;
     $("shown").classList.toggle("only", lit.kind !== null);
   }
@@ -373,10 +410,31 @@ export async function show(ask, reveal) {
 
   const canEnter = ({ item, is_folder: isFolder, files }) => item !== null && isFolder && files > 0;
 
+  /** What changed in the chosen block or file since the first reading. Files are in the lists only if
+   * they are among the largest, so a file without a block may have nothing to say. */
+  function changedInChosen() {
+    const block = map.blocks[told];
+    const item = alone ?? block.item;
+    const isFile = alone !== null || (!block.is_folder && item !== null);
+    if (isFile) {
+      const find = (part) => compared[part].files.find((file) => file.item === item);
+      if (find("new")) return `It is new since ${then}.`;
+      if (find("grew")) return `It grew by ${size(find("grew").bytes)} since ${then}.`;
+      if (find("shrank")) return `It shrank by ${size(find("shrank").bytes)} since ${then}.`;
+      if (alone !== null) return "";
+    }
+    const bytes = lit.arrived[told];
+    return bytes > 0 ? `${size(bytes)} new or grown since ${then}.` : `Nothing new or grown since ${then}.`;
+  }
+
   function showArrivedInChosen() {
     const line = $("arrived-in");
     // The light of a file without a block comes a moment later.
     if (!line || (alone !== null && aloneLit.of !== alone)) return;
+    if (lit.words) {
+      line.textContent = changedInChosen();
+      return;
+    }
     const { is_folder: isFolder, item } = map.blocks[told];
     const isFile = alone !== null || (!isFolder && item !== null);
     const bytes = alone === null ? lit.arrived[told] : aloneLit.arrived.bytes;
@@ -506,8 +564,9 @@ export async function show(ask, reveal) {
     const rows = lines.map(([bytes, where, label, when, item]) => {
       const row = element("li");
       const what = element("div");
-      const line = button(where, () => run(() => showOnMap(item, line)));
-      line.title = "Show on the map";
+      // What is gone has no place on the map.
+      const line = item === null ? element("span", where) : button(where, () => run(() => showOnMap(item, line)));
+      if (item !== null) line.title = "Show on the map";
       what.append(line);
       // What a well-known file or folder is.
       if (label) what.append(element("p", label, "quiet"));
@@ -618,14 +677,16 @@ export async function show(ask, reveal) {
       grown.others > 0 ? `and ${number(grown.others)} more` : "",
     );
     $("past").hidden = asked.until === null;
-    $("also").textContent = many > 0 ? `Separately, ${large} may have grown.` : "";
+    alsoText = many > 0 ? `Separately, ${large} may have grown.` : "";
+    if (mode === "arrived") $("also").textContent = alsoText;
 
     const missing = gaps(lists);
     $("gaps").hidden = missing.length === 0;
     $("gap-list").replaceChildren(...missing.map((text) => element("li", text)));
     $("lists").removeAttribute("aria-busy");
+    if (mode === "changed") return;
     // Not what is on the page, because the map can still be on its way to this period.
-    const texts = [`${headline(arrived.total, asked)}.`, $("also").textContent];
+    const texts = [`${headline(arrived.total, asked)}.`, alsoText];
     if (kind) {
       const amount = arrived.kinds.find((one) => one.kind === kind);
       texts.push(onlyLit(kind, amount ?? { files: 0, bytes: 0 }, asked));
@@ -638,7 +699,7 @@ export async function show(ask, reveal) {
   /** Once there is an answer for the period. Until then, the box is open and empty. */
   function fillBox() {
     if (!$("box").open || answered?.period !== period) return;
-    $("text").value = report(answered.lists, letter, period, now, space);
+    $("text").value = report(answered.lists, letter, period, now, space, compared);
     $("text").setSelectionRange(0, 0);
     $("text").scrollTop = 0;
     $("text").readOnly = false;
@@ -669,6 +730,102 @@ export async function show(ask, reveal) {
     $("text").readOnly = $("copy").disabled = true;
     $("as-text").focus();
   });
+
+  // What changed since the first reading
+
+  /** The large line. New and grown are together, and what is gone is never subtracted. */
+  function changedHeadline() {
+    const what = changed(compared, false);
+    if (what) return `Since ${then}: ${what}`;
+    if (compared.shrank.total.files > 0) return `Since ${then}: nothing new, grown or gone`;
+    return `Nothing changed since ${then}.`;
+  }
+
+  /** How full the drive is now, and how that changed. The files and the free space don't match
+   * exactly, and LIMITS.md says why, so the page doesn't compare them. */
+  function changedSpace() {
+    const after = compared.space[1];
+    if (!after) return "";
+    const difference = spaceSince(compared.space, then);
+    return `${letter}: has ${spaceWords(after)}${difference && `, ${difference}`}.`;
+  }
+
+  function shrankLine() {
+    const { files, bytes } = compared.shrank.total;
+    return files > 0 ? `Separately, ${count(files, "file")} shrank by ${size(bytes)} in all.` : "";
+  }
+
+  function fillChanges() {
+    for (const spot of document.querySelectorAll(".at")) spot.textContent = then;
+    const amount = ({ files, bytes }) => (files > 0 ? `${size(bytes)} in ${count(files, "file")}` : "nothing");
+    const rest = ({ files, bytes }) => (files > 0 ? `${size(bytes)} in ${count(files, "other file")}` : "");
+    for (const part of ["new", "grew", "shrank"]) {
+      const { total, files, others } = compared[part];
+      $(`${part}-total`).textContent = amount(total);
+      const when = (file) => (part === "new" ? "" : `now ${size(file.size)}`);
+      const lines = files.map((file) => [file.bytes, path(letter, file.path), file.label, when(file), file.item]);
+      fill($(part), lines, rest(others));
+    }
+    const { total, folders, others } = compared.gone;
+    $("gone-total").textContent = amount(total);
+    const where = (folder) => (folder.item === null ? group("unknown") : path(letter, folder.path));
+    const lines = folders.map((folder) => [folder.bytes, where(folder), folder.label, count(folder.files, "file"), null]);
+    fill($("gone"), lines, rest(others));
+    const { unknown } = compared;
+    $("unknown").hidden = unknown === 0;
+    $("unknown").textContent = `${count(unknown, "file")} could not be read in one of the two readings, and are in none of these.`;
+  }
+
+  /** Only one of the two views is on the page: what changed, or what arrived by date. */
+  function showMode() {
+    const isChanged = mode === "changed";
+    for (const choice of $("modes").children) {
+      choice.setAttribute("aria-pressed", String(choice.value === mode));
+    }
+    for (const id of ["lengths", "period", "lists", "old-key"]) $(id).hidden = isChanged;
+    $("changes").hidden = !isChanged;
+    if (isChanged) {
+      $("answer").textContent = changedHeadline();
+      $("files").textContent = changedSpace();
+      $("also").textContent = shrankLine();
+    } else {
+      $("also").textContent = alsoText;
+    }
+    showBiggest();
+    run(showLight);
+  }
+
+  for (const choice of $("modes").children) {
+    choice.addEventListener("click", () => {
+      if (mode === choice.value) return;
+      mode = choice.value;
+      forgetLine();
+      showMode();
+      const sentences = mode === "changed" ? [changedHeadline(), shrankLine()] : [$("answer").textContent, alsoText];
+      $("spoken").textContent = sentences.join(" ");
+    });
+  }
+
+  $("again").addEventListener("click", () =>
+    run(async () => {
+      $("again").disabled = true;
+      try {
+        await readAgain();
+      } finally {
+        $("again").disabled = false;
+      }
+      // A new page for the new reading, with nothing left of this one.
+      isOver = true;
+      observer?.disconnect();
+      clearTimeout(resting);
+      clearTimeout(resized);
+      if ($("box").open) $("box").close();
+      $("drive").replaceWith(fresh.drive.cloneNode(true));
+      $("box").replaceWith(fresh.box.cloneNode(true));
+      $("error").hidden = true;
+      await show(asked, reveal, readAgain);
+    }),
+  );
 
   // Everything else
 
@@ -707,8 +864,19 @@ export async function show(ask, reveal) {
   $("span").addEventListener("change", () => run(showDays));
 
   $("drive").hidden = false;
+  $("again").hidden = !readAgain;
+  $("again").parentElement.hidden = !readAgain;
   const { files, bytes } = drive.total;
   $("size").textContent = `${letter}: has ${size(bytes)} in ${count(files, "file")}.`;
+  let observer = null;
+  let resized = 0;
+  if (compared) {
+    $("modes").hidden = false;
+    fillChanges();
+    showMode();
+    $("spoken").textContent = [changedHeadline(), shrankLine()].join(" ");
+    $("modes").firstElementChild.focus({ preventScroll: true });
+  }
   await showDays();
   await showMap();
   await showLists();
@@ -718,11 +886,11 @@ export async function show(ask, reveal) {
     await showMap();
   }
   let width = $("map").clientWidth;
-  let resized = 0;
-  new ResizeObserver(() => {
+  observer = new ResizeObserver(() => {
     if ($("map").clientWidth === width) return;
     width = $("map").clientWidth;
     clearTimeout(resized);
     resized = setTimeout(() => run(fitAgain), 150);
-  }).observe($("map"));
+  });
+  observer.observe($("map"));
 }

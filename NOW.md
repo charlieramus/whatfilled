@@ -16,9 +16,10 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | `UPDATELOGV7.md` | v0.4.0 1/3: from the answer to the file | Done, all 3 stages |
 | `UPDATELOGV8.md` | v0.4.0 2/3: what kind of files | Done, all 4 stages |
 | `UPDATELOGV9.md` | v0.4.0 3/3: how full the drive is, and the release | Done, all 4 stages. **v0.4.0 is published** |
+| `UPDATELOGV10.md` | v0.5.0 1/2: read again and compare | Done, all 6 stages. Stage 1 changed nothing, because the test with a second person has not happened yet. Not released: that is V11 |
 
 ## Working
-**The window.** `whatfilled-window.exe` reads a drive and shows a map and a timeline. Dragging over the timeline lights up what arrived, a click goes into a folder, and a file can be shown in Explorer. Charlie tried it on C: and it told them what filled the drive. It is usable after about half a second, and needs up to about 950 MB of memory while it reads, all parts together. From the click to the answer, C: took between 23 and 40 s, and 29 s the last time.
+**The window.** `whatfilled-window.exe` reads a drive and shows a map and a timeline. Dragging over the timeline lights up what arrived, a click goes into a folder, and a file can be shown in Explorer. Charlie tried it on C: and it told them what filled the drive. It is usable after about half a second, and needs up to about 950 MB of memory while it reads, all parts together, and about 1 GB when it reads again to compare. From the click to the answer, C: took between 23 and 40 s, and 29 s the last time.
 
 **The demo** is the same page and the same parser in the browser, on a made-up disk. It is online at https://charlieramus.github.io/whatfilled/ since 2026-12-19, and every push to `main` that passes CI updates it. `docs/demo.md` says how to build it and how to put it into another page.
 
@@ -33,6 +34,11 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 - **What kind of files.** "Arrived" says how much of it is videos, programs and games, and so on, in eight kinds by the ending of the name. A click lights only that kind on the map, and nothing else changes. The list of endings is `crates/arrivals/src/categories.rs`. On C:, "Other" is 22.4% of what arrived in 7 days, 25.9% in 30 and 26.5% in 90.
 - **How full the drive is,** as Windows says it: beside each drive on the first screen, in the line under the answer, and as the second line of the command and of the copied text. It is left out if Windows doesn't know it.
 
+**New for v0.5.0, not released yet.** In the window and the demo, on `main` once V10 is merged.
+- **Read again.** After a reading, "Read again" reads the same drive once more, while the window is open. The page then shows what changed since the first reading, as its own view beside "What arrived, by date": new, grew, shrank and gone, to the byte, and gone by folder. Rows lead to the map, which lights what is new or grew. "Copy as text" has one line for it. In the demo, it reads the same made-up disk with some changes.
+- **Only in memory.** The first reading is kept small, 24 bytes for each file and without names, until the second one is done. Both are gone when the window closes, another drive is read, or a second reading fails. Files are matched by their record, so a rename or a move is no change. Only the same drive, by Windows' serial number, is compared.
+- **On C:** (V10 Stage 5), a new file of 2 GB, one that grew by 500 MB and a deleted one of 300 MB were found to the byte, and a file that was renamed and moved was no change. The files and Windows' free space agreed within about 1 MB. A second reading needed about 70 MB more memory than a first one, and was not slower. Charlie said that it would have told them what filled the drive, if they had read it before the 40 GB went missing.
+
 **It keeps nothing.** The window's temporary folder was searched for names from C:, while it was open and after it was ended by force, and had none. The exception is a crash of WebView2 itself: it saves a piece of its memory, which Windows can send to Microsoft if its settings allow that. Tauri has no way to switch this off. `LIMITS.md` and `README.md` say so.
 
 **The command.** `whatfilled C: --since 7d` shows what arrived and what may have grown, on the first run. Charlie tried it on C: and found the answer useful. It takes about half a minute after the admin prompt, and up to about 785 MB of memory for both programs together.
@@ -44,10 +50,10 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | `ui/bridge` | Questions and answers between the page and the Rust code, the same for both |
 | `ui/demo` | The demo: the page, with the parser as WebAssembly |
 | `crates/view` | The map and the timeline, as pure logic |
-| `crates/made-up` | Builds made-up NTFS disks, for the demo and the tests |
+| `crates/made-up` | Builds made-up NTFS disks, for the demo and the tests, and the demo's disk a little later |
 | `crates/cli` | `whatfilled.exe`: arguments and the report. Runs as a normal user |
 | `crates/helper` | `whatfilled-helper.exe`, the only part that runs as admin, and the library that starts it and gets the list through a pipe. The window and the command both use it |
-| `crates/arrivals` | The two answers, the labels and the kinds, as pure logic. Builds for WebAssembly |
+| `crates/arrivals` | The two answers, the comparison of two readings, the labels and the kinds, as pure logic. Builds for WebAssembly |
 | `crates/ntfs` | The parser. Builds for WebAssembly |
 
 **Releases.** A tag that starts with `v` makes a draft with a checksum and a build attestation (`.github/workflows/release.yml`). It starts the window on Windows with WebView2, where it reads a real C:, and without WebView2. Only Charlie decides when to publish. [`v0.4.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.4.0) is out since 2026-12-20, and its public download passes its checksum and attestation. [`v0.3.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.3.0) is out since 2026-12-20, and its public download passes its checksum and attestation. [`v0.2.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.2.0), the first one with the window, is out since 2026-12-19, and its public download passes its checksum and attestation. [`v0.1.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.1.0) is out since 2026-12-19, and the public download passes its checksum and attestation. The repo is public since the same day.
@@ -70,7 +76,9 @@ Known, and in `LIMITS.md`:
 
 Not proven yet:
 - Only one real drive of a person has been tried, on one computer. Besides that, the window and the command read the C: of GitHub's Windows machines. Disks with 4096-byte sectors were tested on a virtual disk, not on real hardware.
-- **Nobody but Charlie has used it.** The test of V3's Stage 8, where a second person finds out what filled their own drive without help, was put off.
+- **Nobody but Charlie has used it.** The test of V3's Stage 8, where a second person finds out what filled their own drive without help, was put off. V10's Stage 1 was for what it finds, and changed nothing, because it has not happened yet. What it finds is fixed before `v0.5.0` is released.
+- **Read again on C:** a script pressed the buttons in V10's Stage 5, and Charlie accepted the prompts. Using the comparison view by hand on a real drive is still to do.
+- After three readings, closing the window with `taskkill` and then `CloseMainWindow` left the program running, idle and without a window, until it was ended. Its X after reading again closes it properly, as does `taskkill` on a new window. Not looked into.
 - An admin prompt answered by another account was not tried. The pipe is made for it.
 - A real screen reader, a real phone and Safari were not tried.
 - From the top of the page, nothing says that the lists below can be clicked, or that there is a view of files. With the keyboard, they are 11 and 12 Tabs away. Watch the second person for this before changing it.
@@ -82,12 +90,13 @@ Not proven yet:
 - winget: the manifest worked here with v0.2.0. With v0.3.0 only `winget validate` was run, and Microsoft has not looked at it. Uninstalling leaves an entry on the PATH, which is a known bug of winget.
 
 Could be better:
+- "Copy as text" for a period with an end, with a comparison, has 32 lines, 2 more than the limit of 30. The command has no such periods.
 - The helper and the command both hold the whole list for a moment. Sending it in pieces would nearly halve the memory.
 - Not signed, so Windows warns about it. Applying to SignPath Foundation is planned after the release.
 
 ## Next
-1. The test with a second person, with `v0.4.0`. It can be over a call with a shared screen. What stops them is fixed before `v0.5.0` starts.
-2. `v0.5.0`, not written yet: read again and compare (in memory only), then an installer with an entry in the Start menu.
+1. The test with a second person, with `v0.4.0` or with the branch of V10. It can be over a call with a shared screen. What stops them is fixed before `v0.5.0` is released.
+2. `v0.5.0` 2/2, V11, not written yet: an installer with an entry in the Start menu, and the release. Read again and compare is done in V10.
 3. The winget request, with the installer of `v0.5.0` and on Charlie's word. Only Charlie can accept Microsoft's contributor agreement. The manifest of `v0.3.0` in `scripts/winget` is not sent: it is for a zip, and changing the kind of installer later can stop updates.
 
 After that, once some people use it: apply to SignPath Foundation, after asking them about Microsoft's `WebView2LoaderStatic.lib` in the window, and fix what the first users report. The USN journal and the backup checker stay deferred (see `PLAN.md`).

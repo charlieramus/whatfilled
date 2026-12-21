@@ -5,7 +5,7 @@ arrived, on the first run, with no earlier scan. It reads the index of files tha
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="ui/demo/still-dark.webp">
-  <img src="ui/demo/still-light.webp" alt="WhatFilled's window: 120.0 GB arrived in the last 7 days, and 99.5 GB of 500.0 GB are free. A map of the drive shows in orange what arrived, and striped in blue what may have grown. Below it is a timeline of 90 days with the last 7 chosen.">
+  <img src="ui/demo/still-light.webp" alt="WhatFilled's window: 120.0 GB arrived in the last 7 days, and 99.5 GB of 500.0 GB are free. Under that is a button to read the drive again and compare. A map of the drive shows in orange what arrived, and striped in blue what may have grown. Below it is a timeline of 90 days with the last 7 chosen.">
 </picture>
 
 **[Try it in your browser](https://charlieramus.github.io/whatfilled/).** That is the same parser and
@@ -14,6 +14,9 @@ the same page, on the made-up disk in the picture.
 - **Orange** arrived in the period that you choose on the timeline.
 - **Striped blue** are large files that were there before and changed since. They may have grown, but by
   how much can't be measured from one scan.
+- **Read again** reads the same drive once more while the window is open, and shows what is new, what grew,
+  what shrank and what is gone since the first reading, to the byte. A file that was only renamed or moved
+  is no change.
 - Click a folder to go into it, or a file to see its dates and to show it in Explorer. The lists below the
   map lead there too: by folder, or the **biggest new files** one by one.
 - **What kind of files** arrived, such as videos or programs and games. One click lights only that kind on
@@ -50,7 +53,7 @@ because it is not signed. Before you accept, check that the name is right and th
 folder where you put it ("Show more details").
 
 A drive with 1.5 to 2 million files took between half a minute and a minute and a half. While it is read,
-all parts together need up to about 950 MB of memory.
+all parts together need up to about 950 MB of memory, and about 1 GB when it is read again to compare.
 
 The window needs Microsoft's WebView2, which is a part of Windows 11 and of most Windows 10 PCs. If it is
 missing, the window says where to get it. The command doesn't need it.
@@ -89,6 +92,8 @@ enough to read before you use it.
 ## Promises
 - Read-only. It never changes, deletes or moves your files.
 - Nothing is kept. There are no saved scans and no history. What was read is gone when the program closes.
+  To compare, the window keeps the first reading in memory, small and without names. Both readings are
+  only in memory, and gone when the window closes.
 - No accounts.
 - No telemetry. Our code sends nothing.
 
