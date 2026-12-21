@@ -471,9 +471,24 @@ struct ChangedFile {
 #[derive(Serialize)]
 struct GoneList {
     total: Amount,
-    /// Gone files have no names any more, so this is by folder.
+    /// The largest that are known by name, those of 1 MB or more.
+    files: Vec<GoneFile>,
+    /// The files that are not in that list, also the small ones.
+    other_files: Amount,
+    /// The same total by folder: another view of it, and nothing to add to the files.
     folders: Vec<GoneFolder>,
+    /// What is in folders that are not in the list.
     others: Amount,
+}
+
+/// It has no `item`, because it is not in the list that the map shows.
+#[derive(Serialize)]
+struct GoneFile {
+    /// Where it was at the first reading.
+    path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    label: Option<&'static str>,
+    bytes: u64,
 }
 
 #[derive(Serialize)]
@@ -517,6 +532,18 @@ pub fn compare(view: &View, changes: &Changes<'_>, layout: Option<&Layout>) -> C
         }
     };
     let gone = &comparison.gone;
+    let mut other_files = gone.total;
+    let files = gone.files.iter().take(LONGEST_LIST).map(|file| {
+        other_files.files = other_files.files.saturating_sub(1);
+        other_files.bytes = other_files.bytes.saturating_sub(file.bytes);
+        let path = gone.path(file);
+        GoneFile {
+            label: label(&path),
+            path,
+            bytes: file.bytes,
+        }
+    });
+    let files = files.collect();
     let mut others = gone.total;
     let folders = gone.folders.iter().take(LONGEST_LIST).map(|folder| {
         others.files = others.files.saturating_sub(folder.sum.files);
@@ -545,6 +572,8 @@ pub fn compare(view: &View, changes: &Changes<'_>, layout: Option<&Layout>) -> C
         shrank: list(&comparison.shrank),
         gone: GoneList {
             total: gone.total.into(),
+            files,
+            other_files: other_files.into(),
             folders,
             others: others.into(),
         },

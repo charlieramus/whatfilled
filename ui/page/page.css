@@ -38,6 +38,7 @@ h2, h3 { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-s
 h2 { font-size: clamp(1.75rem, 1.2rem + 2.4vw, 2.75rem); line-height: 1.1; letter-spacing: -0.01em; }
 h3, h4 { display: flex; align-items: center; gap: 0.5rem; font-size: 1.25rem; }
 h4 { margin: 0; font-size: 1.05rem; font-weight: 600; }
+h5 { margin: 0.75rem 0 0; font-size: 0.95rem; font-weight: 600; }
 .quiet { color: var(--soft); font-size: 0.875rem; }
 .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #error { margin: 0.75rem 0; padding: 0.75rem; border: 2px solid var(--ink); }

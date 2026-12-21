@@ -15,8 +15,8 @@ the same page, on the made-up disk in the picture.
 - **Striped blue** are large files that were there before and changed since. They may have grown, but by
   how much can't be measured from one scan.
 - **Read again** reads the same drive once more while the window is open, and shows what is new, what grew,
-  what shrank and what is gone since the first reading, to the byte. A file that was only renamed or moved
-  is no change.
+  what shrank and what is gone since the first reading, to the byte. Gone files of 1 MB or more are listed
+  by name. A file that was only renamed or moved is no change.
 - Click a folder to go into it, or a file to see its dates and to show it in Explorer. The lists below the
   map lead there too: by folder, or the **biggest new files** one by one.
 - **What kind of files** arrived, such as videos or programs and games. One click lights only that kind on
@@ -105,8 +105,9 @@ enough to read before you use it.
 ## Promises
 - Read-only. It never changes, deletes or moves your files.
 - Nothing is kept. There are no saved scans and no history. What was read is gone when the program closes.
-  To compare, the window keeps the first reading in memory, small and without names. Both readings are
-  only in memory, and gone when the window closes.
+  To compare, the window keeps a small part of the first reading: a few numbers for each file, and the
+  names of files of 1 MB or more and of the folders they are in. All of it is only in memory. It is gone
+  when the window closes, when you read another drive, or when the second reading fails.
 - No accounts.
 - No telemetry. Our code sends nothing.
 

@@ -70,6 +70,15 @@ impl Disk {
         self.records.insert(record, bytes);
     }
 
+    /// A file of 1 MB. The volume is only as large as that, so its clusters are those of everything
+    /// else too. The parser doesn't mind.
+    fn large(&mut self, record: u64, sequence: u16, parent: u64, name: &str) {
+        let first_free = std::mem::replace(&mut self.next_cluster, 0);
+        let large = [("", NAMED / CLUSTER)];
+        self.file_with(record, sequence, &[(parent, name)], &large, 1);
+        self.next_cluster = first_free;
+    }
+
     fn remove(&mut self, record: u64) {
         self.records.remove(&record);
     }
@@ -108,6 +117,21 @@ fn check(result: &Comparison) {
     assert_eq!(bytes, result.gone.total.bytes);
     let files: u64 = result.gone.folders.iter().map(|gone| gone.sum.files).sum();
     assert_eq!(files, result.gone.total.files);
+    let sizes: Vec<u64> = result.gone.files.iter().map(|file| file.bytes).collect();
+    assert!(
+        sizes.is_sorted_by(|a, b| a >= b),
+        "largest first: {sizes:?}"
+    );
+    assert!(sizes.iter().all(|&bytes| bytes >= NAMED));
+    assert!(sizes.len() as u64 <= result.gone.total.files);
+}
+
+/// The old path of each gone file that has one, and its bytes.
+fn gone_files(result: &Comparison) -> Vec<(String, u64)> {
+    let files = result.gone.files.iter();
+    files
+        .map(|file| (result.gone.path(file), file.bytes))
+        .collect()
 }
 
 /// The path of each file, and its change.
@@ -318,6 +342,163 @@ fn every_kind_at_once() {
     assert!(result.grew.files.is_empty());
 }
 
+// ---- Names of gone files ------------------------------------------------------------------
+
+/// `a` at 1 with `b` in it at 2, and `top` at 0. A file is a record, a folder and its bytes.
+fn with_files(files: &[(u64, Option<usize>, u64)]) -> Listing {
+    let mut entries = vec![
+        named(5, true, None, 0, "."),
+        named(30, true, Some(0), 0, "a"),
+        named(31, true, Some(1), 0, "b"),
+    ];
+    for &(record, folder, bytes) in files {
+        let name = format!("{record}.bin");
+        entries.push(named(record, false, folder, bytes, &name));
+    }
+    listing(entries)
+}
+
+fn named(
+    record: u64,
+    is_directory: bool,
+    parent: Option<usize>,
+    on_disk: u64,
+    name: &str,
+) -> Entry {
+    let mut entry = entry(record, 1, is_directory, parent, on_disk);
+    entry.names[0].text = name.into();
+    entry
+}
+
+#[test]
+fn a_gone_file_has_its_name_from_1_mb_on() {
+    let first = with_files(&[
+        (40, Some(1), NAMED - 1),
+        (41, Some(1), NAMED),
+        (42, Some(2), NAMED + 1),
+        (43, Some(0), NAMED + 2),
+        (44, None, NAMED + 3),
+        (45, Some(1), 0),
+    ]);
+    let before = Before::new(&first);
+    assert_eq!(before.named(), 4);
+    let result = compare(&before, &with_files(&[]));
+    check(&result);
+    let expected = [
+        ("<unknown location>\\44.bin", NAMED + 3),
+        ("43.bin", NAMED + 2),
+        ("a\\b\\42.bin", NAMED + 1),
+        ("a\\41.bin", NAMED),
+    ];
+    assert_eq!(gone_files(&result), expected.map(|(p, b)| (p.into(), b)));
+    // The paths are the same as those of the parser.
+    for (path, bytes) in gone_files(&result) {
+        let file = first.entries.iter().find(|entry| entry.on_disk == bytes);
+        assert_eq!(first.paths(file.unwrap()).next().unwrap(), path);
+    }
+    // The folders still count all of them.
+    let folders: Vec<_> = result.gone.files.iter().map(|file| file.at).collect();
+    assert_eq!(folders, [Some(0), Some(0), Some(2), Some(1)]);
+    assert_eq!(result.gone.total.files, 6);
+}
+
+#[test]
+fn a_gone_file_has_its_name_also_if_its_folders_are_gone() {
+    let mut first = Disk::new();
+    first.folder(31, 30, "b");
+    first.folder(32, 31, "c");
+    first.large(40, 5, 32, "x.iso");
+    let mut second = first.clone();
+    for record in [31, 32, 40] {
+        second.remove(record);
+    }
+    let (result, listing) = compare_disks(&first, &second);
+    assert_eq!(gone_files(&result), [("a\\b\\c\\x.iso".into(), NAMED)]);
+    let folder = result.gone.files[0].at.unwrap();
+    assert_eq!(listing.paths(&listing.entries[folder]).next().unwrap(), "a");
+}
+
+#[test]
+fn a_large_file_that_was_renamed_or_moved_is_not_gone() {
+    let mut first = Disk::new();
+    first.folder(31, ROOT, "b");
+    first.large(40, 5, 30, "x.iso");
+    for (folder, name) in [(30, "y.iso"), (31, "x.iso")] {
+        let mut second = first.clone();
+        second.large(40, 5, folder, name);
+        let (result, _) = compare_disks(&first, &second);
+        assert!(is_empty(&result), "{result:?}");
+        assert!(result.gone.files.is_empty());
+    }
+    // And its old path is the one of the first reading, also if the folder has another name now.
+    let mut second = first.clone();
+    second.folder(30, ROOT, "renamed");
+    second.remove(40);
+    let (result, listing) = compare_disks(&first, &second);
+    assert_eq!(gone_files(&result), [("a\\x.iso".into(), NAMED)]);
+    assert_eq!(gone(&listing, &result)[0].0, Some("renamed".into()));
+}
+
+#[test]
+fn a_record_used_again_keeps_the_name_of_its_old_file() {
+    let mut first = Disk::new();
+    first.large(40, 5, 30, "old.iso");
+    let mut second = first.clone();
+    second.large(40, 6, 30, "new.iso");
+    let (result, listing) = compare_disks(&first, &second);
+    assert_eq!(gone_files(&result), [("a\\old.iso".into(), NAMED)]);
+    let new = [("a\\new.iso".into(), NAMED)];
+    assert_eq!(paths(&listing, &result.new), new);
+}
+
+#[test]
+fn a_large_file_whose_record_could_not_be_read_is_not_gone() {
+    let first = with_files(&[(40, Some(1), NAMED)]);
+    let mut second = with_files(&[]);
+    second.unreadable.push((40, Error::BadRecord("made up")));
+    let result = compare(&Before::new(&first), &second);
+    check(&result);
+    assert!(is_empty(&result) && result.gone.files.is_empty());
+    assert_eq!(result.unknown, 1);
+}
+
+#[test]
+fn a_name_that_is_not_unicode_is_shown_as_the_parser_reads_it() {
+    let mut first = Disk::new();
+    first.large(40, 5, 30, "x\u{E000}.iso");
+    // Half of a pair, which Windows allows in a name.
+    let record = first.records.get_mut(&40).unwrap();
+    let at = record
+        .windows(2)
+        .position(|two| two == 0xE000_u16.to_le_bytes());
+    put(record, at.unwrap(), &0xD800_u16.to_le_bytes());
+    let mut second = first.clone();
+    second.remove(40);
+    let (result, _) = compare_disks(&first, &second);
+    assert_eq!(gone_files(&result), [("a\\x\u{FFFD}.iso".into(), NAMED)]);
+}
+
+#[test]
+fn folders_inside_each_other_give_a_path_that_ends() {
+    // 1 and 2 are inside each other, and 3 is inside itself.
+    let first = listing(vec![
+        named(5, true, None, 0, "."),
+        named(30, true, Some(2), 0, "a"),
+        named(31, true, Some(1), 0, "b"),
+        named(32, true, Some(3), 0, "c"),
+        named(40, false, Some(1), NAMED + 3, "x"),
+        named(41, false, Some(2), NAMED + 2, "y"),
+        named(42, false, Some(3), NAMED + 1, "z"),
+        named(43, false, Some(99), NAMED, "w"),
+        named(1 << 50, false, Some(0), NAMED, "v"),
+    ]);
+    let result = compare(&Before::new(&first), &listing(Vec::new()));
+    check(&result);
+    let paths: Vec<String> = gone_files(&result).into_iter().map(|(p, _)| p).collect();
+    let expected = ["b\\a\\x", "b\\y", "c\\z", "w"];
+    assert_eq!(paths, expected.map(|p| format!("<unknown location>\\{p}")));
+}
+
 // ---- Memory -------------------------------------------------------------------------------
 
 #[test]
@@ -330,6 +511,17 @@ fn a_reading_is_kept_in_24_bytes_for_each_file_and_folder() {
     let before = Before::new(&listing);
     assert_eq!(before.len(), listing.entries.len());
     assert_eq!(before.memory(), 24 * listing.entries.len());
+    assert_eq!(before.memory_of_names(), 0);
+}
+
+#[test]
+fn a_large_file_adds_its_name_and_each_folder_once() {
+    let listing = with_files(&[(40, Some(2), NAMED), (41, Some(2), NAMED), (42, Some(1), 9)]);
+    let before = Before::new(&listing);
+    // "a", "b" and the two files, with 8 bytes for each name and 16 for each file.
+    let names = "ab40.bin41.bin".len() + 4 * 8 + 2 * 16;
+    assert_eq!(before.memory_of_names(), names);
+    assert_eq!(before.memory(), 24 * listing.entries.len() + names);
 }
 
 // ---- Nonsense -----------------------------------------------------------------------------

@@ -31,8 +31,11 @@ The known ways WhatFilled's answer can be wrong.
 - **Saving by replacing is gone and new.** A program that saves a file by deleting it and making it again,
   or by writing a new file and renaming it over the old one, makes another file for NTFS. A comparison
   shows it as gone and new, even with the same name and size. Renaming or moving a file is no change.
-- **What is gone has no name.** The first reading is kept without names, so what is gone is shown by its
-  folder. If that folder is gone too, by the nearest folder that is still there.
+- **Small files that are gone have no name.** Only files that took 1 MB or more on the disk are kept with
+  their name and path, to save memory. All others that are gone are counted by folder only. If that folder
+  is gone too, they count for the nearest one that is still there. A file with several names is shown with
+  one of them.
+- **"Gone" doesn't say why.** You, a program or Windows may have deleted the file.
 - **Only the same drive is compared.** Windows' serial number of the drive must be the same both times,
   so that a USB stick swapped for another one is never compared with it. If the serial number changed,
   for example because the drive was formatted, the second reading is a first one.

@@ -22,7 +22,7 @@ Everything else is grey, white or near black. The pair was checked for the commo
 **Rules**
 - Flat: no gradients, shadows or animation.
 - The two answers never share a number, a list or a colour. What changed since a first reading is a third answer: it shares the orange with what arrived, because both say what filled the drive, but the two are never on the page at the same time, and nothing is added up. New and grown are together in the large line. Gone and shrank are never subtracted from them.
-- What is gone is listed by folder, because its names were not kept, and its rows are text and not buttons: it has no place on the map. The rows of New, Grew and Shrank lead to the map, as the others do.
+- What is gone is listed by name from 1 MB on, and below that all of it by folder. The page says that both are the same total. Smaller files have no name, because it was not kept. The rows are text and not buttons, without an underline: what is gone has no place on the map. The rows of New, Grew and Shrank lead to the map, as the others do.
 - The files and Windows' free space are never compared on the page. `LIMITS.md` says why they don't match.
 - How full the drive is stands in the line under the answer, without a bar, a colour or a warning. It is about now and not about the period, so the words keep the two apart: "In 611 files on C:, which has 99.5 GB free of 500.0 GB." If Windows doesn't know it, that part is left out. The line at the bottom counts all files. The two don't add up exactly, so they are never side by side.
 - Words and numbers are the same as in the command. `crates/cli/tests/words.txt` has examples that both are tested with.

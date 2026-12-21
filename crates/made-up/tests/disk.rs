@@ -172,6 +172,17 @@ fn the_later_disk_is_the_first_one_with_changes() {
         gone.contains(&(r"Users\alex\Downloads".into(), 10)),
         "{gone:?}"
     );
+    // By name: all but one, which is under 1 MB. Some were in the folder that is gone too.
+    let named: Vec<String> = result
+        .gone
+        .files
+        .iter()
+        .map(|file| result.gone.path(file))
+        .collect();
+    assert_eq!((named.len(), result.gone.total.files), (25, 26));
+    let version = r"Users\alex\AppData\Local\Inkwren\app-2.0.0\";
+    assert!(named.contains(&format!("{version}resources.pak")));
+    assert!(named.contains(&format!("{version}library-13.dll")));
     assert_eq!(result.unknown, 0);
 
     // Read again at once: nothing changed.

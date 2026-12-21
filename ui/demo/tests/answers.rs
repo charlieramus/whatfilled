@@ -54,6 +54,9 @@ fn reading_again_compares_with_the_first_reading() {
     assert_eq!(compared["since"], NOW as i64);
     assert_eq!(compared["new"]["total"]["files"], 8);
     assert_eq!(compared["gone"]["total"]["files"], 26);
+    // All but one take 1 MB or more, and have a name.
+    assert_eq!(compared["gone"]["files"].as_array().unwrap().len(), 25);
+    assert_eq!(compared["gone"]["other_files"]["files"], 1);
     assert_eq!(compared["shrank"]["total"]["files"], 1);
     // How full it is fits the files, before and after.
     let [before, now] = [&compared["space"][0]["free"], &compared["space"][1]["free"]];
