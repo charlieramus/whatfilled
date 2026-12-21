@@ -1,7 +1,7 @@
 //! The two answers, for made-up lists of files.
 
 use whatfilled_arrivals::*;
-use whatfilled_ntfs::{Entry, Error, FileReference, Listing, Name};
+use whatfilled_ntfs::{AlternateStream, Entry, Error, FileReference, Listing, Name};
 
 const MB: u64 = 1024 * 1024;
 /// The period in most tests.
@@ -617,4 +617,60 @@ fn a_date_that_can_not_be_right_has_no_age() {
     assert_eq!(age(missing, days(9)), Age::Unknown);
     assert_eq!(age(days(9), missing), Age::Unknown);
     assert_eq!(age(missing, missing), Age::Unknown);
+}
+
+/// Gives an entry an extra stream with this name, whose own bytes are in `on_disk` of the file already.
+fn add_stream(drive: &mut Drive, at: usize, name: &str) {
+    let stream = AlternateStream {
+        name: name.into(),
+        size: 26,
+        on_disk: 0,
+    };
+    let entry = &mut drive.0.entries[at];
+    entry.alternate_streams = [&*entry.alternate_streams, &[stream]].concat().into();
+}
+
+#[test]
+fn only_the_mark_says_that_a_file_was_downloaded() {
+    let mut drive = Drive::new();
+    let folder = drive.folder("Downloads", 0);
+    drive.file("no stream", folder, 1500, 64);
+    for (at, (name, size)) in [
+        ("Zone.Identifier", 1),
+        ("zone.identifier", 2),
+        ("ZONE.IDENTIFIER", 4),
+        ("Zone.Identifier ", 8),
+        ("Zone.Identifier2", 16),
+        ("", 32),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        // Some have another stream first. The date means nothing here, also if it can't be right.
+        let file = drive.file(name, folder, [0, 1500, 9000][at % 3], size);
+        if at % 2 == 1 {
+            add_stream(&mut drive, file, "SmartScreen");
+        }
+        add_stream(&mut drive, file, name);
+        assert_eq!(is_marked(&drive.0.entries[file]), size < 8, "{name:?}");
+    }
+    // A folder can have streams too, but only files are counted.
+    add_stream(&mut drive, folder, "Zone.Identifier");
+    let found = downloaded(&drive.0);
+    assert_eq!(found.total, Sum { files: 3, bytes: 7 });
+    let sizes = found.files.iter().map(|&at| drive.0.entries[at].on_disk);
+    assert_eq!(sizes.collect::<Vec<_>>(), [4, 2, 1]);
+    assert_eq!(downloaded(&Drive::new().0).total, Sum::default());
+}
+
+#[test]
+fn a_marked_file_with_two_names_counts_once() {
+    let mut drive = Drive::new();
+    let file = drive.file("a.zip", 0, 1500, 100);
+    let mut names = drive.0.entries[file].names.to_vec();
+    names.push(names[0].clone());
+    drive.0.entries[file].names = names.into();
+    add_stream(&mut drive, file, "Zone.Identifier");
+    let found = downloaded(&drive.0);
+    assert_eq!((found.total.files, found.total.bytes), (1, 100));
 }

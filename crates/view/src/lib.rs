@@ -8,6 +8,7 @@
 //! - [`View::sums_of`]: any amounts of any files in each block, such as what changed since a first
 //!   reading.
 //! - [`View::ages`]: how much of each block has not changed for how long.
+//! - [`View::downloaded`]: how much of each block is marked as downloaded.
 //! - [`View::own_sums_of`]: amounts that belong to a folder and to no file, such as what is gone.
 //!
 //! The two answers come from `whatfilled_arrivals` and are passed on unchanged. They stay apart here
@@ -31,7 +32,9 @@
 mod layout;
 mod tree;
 
-use whatfilled_arrivals::{Age, Ages, Arrived, ByDate, Category, Grown, Period, Sum, arrived_on};
+use whatfilled_arrivals::{
+    Age, Ages, Arrived, ByDate, Category, Downloaded, Grown, Period, Sum, arrived_on, downloaded,
+};
 use whatfilled_ntfs::Listing;
 
 pub use layout::{Block, Canvas, Kind, Layout, Light, Rect, SMALLEST, SMALLEST_OPEN};
@@ -170,6 +173,18 @@ impl View {
             (at, age as usize, file.on_disk)
         }));
         (total, blocks)
+    }
+
+    /// The files on the whole drive that are marked as downloaded, and how much of them is in each block
+    /// of `layout`, which must come from this view.
+    pub fn downloaded(&self, layout: &Layout) -> (Downloaded, Vec<Sum>) {
+        let found = downloaded(&self.listing);
+        let files = found.files.iter().filter_map(|&at| {
+            let file = self.listing.entries.get(at)?;
+            Some((at, file.on_disk))
+        });
+        let blocks = layout.sums_of(files);
+        (found, blocks)
     }
 
     /// The same as [`Self::sums_of`] for amounts that have no file here, such as what is gone from a folder: how much

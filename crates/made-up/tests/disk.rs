@@ -1,6 +1,8 @@
 //! The parser and the answers, for the disks of the demo.
 
-use whatfilled_arrivals::{Age, Before, Period, Where, arrived, compare, label_of, may_have_grown};
+use whatfilled_arrivals::{
+    Age, Before, Period, Where, arrived, compare, downloaded, label_of, may_have_grown,
+};
 use whatfilled_made_up::{DISK_SIZE, disk, disk_later};
 use whatfilled_ntfs::{Listing, Volume};
 
@@ -205,4 +207,19 @@ fn the_later_disk_is_the_first_one_with_changes() {
     let changes = [&result.new, &result.grew, &result.shrank];
     assert!(changes.iter().all(|changes| changes.files.is_empty()));
     assert!(result.gone.folders.is_empty());
+}
+
+#[test]
+fn some_files_are_marked_as_downloaded() {
+    for listing in [list(NOW), list_of(disk_later(NOW))] {
+        let found = downloaded(&listing);
+        let path = |at: &usize| listing.paths(&listing.entries[*at]).next().unwrap();
+        let is_in = |at: &usize| path(at).starts_with(r"Users\alex\Downloads\");
+        assert!(found.files.iter().all(is_in));
+        assert!(found.total.bytes > 20 * GB, "{:?}", found.total);
+        // Not all of that folder, so that the map shows a share.
+        let files = (0..listing.entries.len()).filter(|&at| !listing.entries[at].is_directory);
+        let in_folder = files.filter(is_in).count() as u64;
+        assert!(found.total.files < in_folder - 20, "{in_folder}");
+    }
 }

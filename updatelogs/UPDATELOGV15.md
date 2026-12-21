@@ -44,7 +44,30 @@ Look at light, dark, forced colours and 360 pixels. Report what the page says, w
 
 ## Stage 1 Report
 
-_Pending._
+**The mark** is found by `is_marked` in `crates/arrivals/src/downloaded.rs`: one of a file's extra streams has the name `Zone.Identifier`, in any case of letters. `downloaded` adds up all files that have it, with the bytes that they take on the disk, as elsewhere. A file with several names counts once, and folders never count. No date matters. Nothing of WhatFilled ever has what is in the mark: the parser gives only the name and the size of a stream.
+
+**The question** is `{"ask":"downloaded","map":1}`. The answer has the total for the drive, the 100 largest files with their path, label and arrival, how much the others are, and the bytes with the mark for each block of the map. The details of a file have `is_marked` now. The list is made by the same function as the one of the biggest new files. For the made-up list with 2 million files and folders, of which one in ten has the mark, and 2,695 blocks, it takes 26 ms (the median of 9, the longest 29), and 54,182 bytes. It is asked once for each map or change to the tab.
+
+**The tab** is one more entry in `tabs`, and it is there after one reading already. The map is lit by the same function as in "Arrived". The attribute `data-tab` on the panel makes that teal.
+
+**What the page says,** word for word, on the made-up disk:
+- "At least 41.5 GB is marked as downloaded"
+- "In 444 files on C:, which has 97.3 GB free of 500.0 GB."
+- "Browsers and Windows mark files from the internet. Many programs, such as game launchers, set no mark, and it can be removed."
+- Above the map: "Marked as downloaded". In a folder's line on the map: "Downloads · 41.5 GB marked".
+- Above the list: "Largest files marked as downloaded". Below it: "The mark can also be from a local network. WhatFilled only looks whether it is there, and never at what is in it, because that can be the address of the download."
+- In the details of a file: "It is marked as downloaded.", or "It is not marked as downloaded, which does not say where it is from." Of a folder: "41.5 GB in it is marked as downloaded.", or "Nothing in it is marked as downloaded."
+- Without any such file: "Nothing is marked as downloaded", and no list.
+
+**The colours:** `#0b7d7c` in light and `#2fb3ab` in dark, with 5.0 and 6.9 to 1 to the page and to the names on them. With more contrast, `#005e60` and `#5fe3d9` (7.6 and 11.4). The nearest colour of Age is at least 12 away (OKLab × 100), also with protanopia, deuteranopia and tritanopia. In Windows' contrast themes, it is Windows' own colour for what is selected, as in "Arrived": the two are never on the map together.
+
+**The made-up disk:** four of five downloads have the mark, and so do the unzipped photos, because Windows gives them the mark of the archive. The games have none, as from a launcher. The mark is in the record itself, so no size changed.
+
+**Found by a picture:** at 360 pixels, four tabs needed two lines. They have less room at their sides there now, and fit into one.
+
+**Tests,** 5 new ones: the name of the stream in all kinds of letters and names that are only similar, a file with two names, the sum for each block of the drive and the two groups, the question with more files than the list has room for, and the made-up disk. `questions.json` has the question three times, so the WebAssembly is checked with it too. The browser test has one new part, and the test of the tabs by keyboard has the new one.
+
+**Checked:** fmt, clippy and all tests in both workspaces (205 and 36), the WebAssembly build, the demo build (162,652 bytes as a download), 31 tests with `node --test`, and the browser test in Chrome 159 (14 parts). Looked at in light, dark, more contrast, forced colours and at 360 pixels, where nothing is wider than the page. Firefox was not tried here: CI does that. Not tried in the window or on C: yet, that is Stage 3.
 
 ---
 

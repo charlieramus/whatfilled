@@ -48,6 +48,9 @@ function button(text, click) {
   return made;
 }
 
+/** Under the large line about what was downloaded: why it is "at least". */
+const MARK_NOTE = "Browsers and Windows mark files from the internet. Many programs, such as game launchers, set no mark, and it can be removed.";
+
 /** The page as it was before `show`, to start again after a second reading. */
 let fresh = null;
 
@@ -90,6 +93,8 @@ export async function show(asked, reveal, readAgain) {
   let ages = null;
   /** The same as `kind` for these steps, by their number. */
   let step = null;
+  /** Which files are marked as downloaded, once it is known. It stays the same, as `ages` does. */
+  let downloads = null;
   let chosen = null;
   /** The block that the details are about: the chosen one, or 0 for the folder that fills the map. */
   let told = null;
@@ -838,6 +843,30 @@ export async function show(asked, reveal, readAgain) {
     return texts.length > 0 ? `${texts.join(", ")}.` : "";
   }
 
+  // What is marked as downloaded
+
+  function downloadedHeadline() {
+    const { files, bytes } = downloads.total;
+    return files > 0 ? `At least ${size(bytes)} is marked as downloaded` : "Nothing is marked as downloaded";
+  }
+
+  function fillDownloads() {
+    const { files, other_files: others } = downloads;
+    const { one } = dates(0, now);
+    const lines = files.map((file) => [file.bytes, path(letter, file.path), file.label, one(file.arrived), file.item]);
+    const rest = others.files > 0 ? `${size(others.bytes)} in ${count(others.files, "other file")}` : "";
+    fill($("marked"), lines, rest);
+  }
+
+  function markedInChosen() {
+    const block = map.blocks[told];
+    if (alone !== null || (!block.is_folder && block.item !== null)) {
+      return toldInfo.is_marked ? "It is marked as downloaded." : "It is not marked as downloaded, which does not say where it is from.";
+    }
+    const bytes = lit.arrived[told];
+    return `${bytes > 0 ? size(bytes) : "Nothing"} in it is marked as downloaded.`;
+  }
+
   // The tabs
 
   /** Everything that differs from tab to tab. All of them show the same blocks in another way, so a
@@ -935,6 +964,33 @@ export async function show(asked, reveal, readAgain) {
       },
       inChosen: ageInChosen,
     },
+    downloaded: {
+      name: "Downloaded",
+      isThere: true,
+      hasPeriod: false,
+      only: ["shown", "downloads"],
+      top() {
+        // As for the age.
+        if (!downloads) return;
+        $("answer").textContent = downloadedHeadline();
+        $("files").textContent = about(downloads.total);
+        $("also").textContent = MARK_NOTE;
+        $("downloads").hidden = downloads.files.length === 0;
+      },
+      spoken: () => (downloads ? [`${downloadedHeadline()}.`, MARK_NOTE] : []),
+      question: () => ({ ask: "downloaded" }),
+      // The same light as for what arrived. page.css makes it teal.
+      lit: ({ blocks: arrived, ...found }) => ({ arrived, may_have_grown: [], found, words: "marked" }),
+      key() {
+        showWhatIsLit("Marked as downloaded");
+        if (downloads) return;
+        downloads = lit.found;
+        fillDownloads();
+        this.top();
+        speak();
+      },
+      inChosen: markedInChosen,
+    },
   };
   /** The one that is on the page. */
   let tab = compared ? tabs.changed : tabs.arrived;
@@ -951,6 +1007,8 @@ export async function show(asked, reveal, readAgain) {
       choice.tabIndex = isChosen ? 0 : -1;
       if (isChosen) $("panel").setAttribute("aria-labelledby", choice.id);
     }
+    // For the colours that only one tab has.
+    $("panel").dataset.tab = Object.keys(tabs).find((name) => tabs[name] === tab);
     for (const id of Object.values(tabs).flatMap(({ only }) => only)) $(id).hidden = !tab.only.includes(id);
     tab.top();
     showBiggest();

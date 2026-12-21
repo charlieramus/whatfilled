@@ -4,12 +4,12 @@ Charlie chose this look, "Daylight", over a second one ("Floor plan", with outli
 
 **In this order:** the tabs, the answer as one large sentence, in how many files and how full the drive is, as one line, the biggest day, the map over the full width, the details of the chosen block, the slider, the two answers as lists, with the kinds of files at the top of what arrived, and the button that shows them as text.
 
-**The tabs** are ways to colour the same map: "Arrived", then "Changes" after "Read again", then "Age". The blocks, their sizes and the place on the map never change with the tab. They stand above the large line, because all of the page below them belongs to the chosen one (Charlie confirmed the place on 2026-12-21). They have a line under them and not the look of a pressed button, because "Folders", the kinds and the steps of Age change less than they do. They are a real `tablist`: one stop for the Tab key, then the arrow keys, Home and End.
+**The tabs** are ways to colour the same map: "Arrived", then "Changes" after "Read again", then "Age", then "Downloaded". The blocks, their sizes and the place on the map never change with the tab. They stand above the large line, because all of the page below them belongs to the chosen one (Charlie confirmed the place on 2026-12-21). They have a line under them and not the look of a pressed button, because "Folders", the kinds and the steps of Age change less than they do. They are a real `tablist`: one stop for the Tab key, then the arrow keys, Home and End.
 - Each has its own large line, the lines under it, its key, its controls and its lists. What means nothing in a tab is not on the page there.
 - A change of the tab keeps the folder, the mark, the details and the scroll position, and asks for no new map.
 - **To add one:** an entry in `tabs` in `ui/page/page.js`, where each part of an entry is described, and its question in `ui/bridge`. If it needs a key or a list of its own, that goes into `index.html`, with its id in the entry's `only`. If it doesn't draw as "Arrived" does, it needs a function beside `light` and `stack` in `map.js`, which must put back what the others leave on the blocks.
 
-**Colour has four jobs, and no others:**
+**Colour has five jobs, and no others:**
 
 | | Light | Dark | Also |
 |---|---|---|---|
@@ -17,6 +17,7 @@ Charlie chose this look, "Daylight", over a second one ("Floor plan", with outli
 | May have grown | `#257de0` | `#338ced` | Always stripes and a border, so that colour is not needed to tell them apart |
 | Gone since a first reading | `#c2186b` | `#ffa3da` | Always a dashed edge around the folder it was in, with the colour of the page between the dashes, and never a filled block |
 | For how long nothing changed, only in "Age" | `#ade398` `#d5bf36` `#b5861e` `#8f4b25` `#5b1f1a` | `#afe29a` `#cdb936` `#b78a2c` `#a3572c` `#7e302a` | From the newest step to the oldest, always darker, so that colour is not needed. Unknown is grey with lines |
+| Marked as downloaded, only in "Downloaded" | `#0b7d7c` | `#2fb3ab` | Filled by the part that has the mark, as orange is |
 
 Everything else is grey, white or near black. All of them were checked for the common kinds of colour blindness. Pink is only in the comparison, and blue is never there, so the two are never on the map together. The orange has less contrast with white than a mark should have (2.9 to 1, not 3), so it never carries anything alone: the sizes are there as text, and the lists have the same answer. The colours are darker if Windows asks for more contrast, and Windows' own in its contrast themes.
 
@@ -28,6 +29,12 @@ Everything else is grey, white or near black. All of them were checked for the c
 - The key is also the control: each step has its total, and a click lights only that step, as a kind does in "Arrived". It stays pressed until a second click.
 - The third step is near the orange of "Arrived", most of all for people who see red and green alike. That is fine, because the two are never on the map together.
 - In Windows' contrast themes the steps have no colours, but lines that get thicker with the age, up to a full block.
+
+**Downloaded** shows the files with the mark that Windows and browsers put on files from the internet.
+- One colour and no steps, because a file has the mark or not. The list below has the largest ones, and its rows lead to the map as those of "Arrived" do. It has no period and no "Copy as text".
+- The words are "at least" and "marked as downloaded". The page never says that the rest was not downloaded: many programs set no mark, and it can be removed. A single file without it is "not marked as downloaded, which does not say where it is from".
+- What is in the mark can be the address of the download, so it is never read. The page says so under the list.
+- In Windows' contrast themes it has the colour of what arrived, because the two are never on the map together.
 
 **Before the answer** the window (`ui/page/start.js`) has two more screens: the drives, with C: first and a reason beside each one that can't be read, and how far the reading is. An error is in a box above the drives, with what to do next. The admin prompt is announced on the first screen, with the words that Windows will use.
 
@@ -62,6 +69,6 @@ Everything else is grey, white or near black. All of them were checked for the c
 - The page only scrolls by itself after a click on a row, on a kind, or on "Back to the list", and never moves another page around it.
 - The box with the answer as text is the only thing that opens over the page. It is flat, with a border and no shadow. Its text has letters of equal width, because it has columns, and long lines go on in the next one, so that everything can be read before it is copied.
 - The map is a picture. Whatever it says, the lists or the details say too.
-- "Copy as text" is about what arrived and what changed, so it is not there in "Age".
+- "Copy as text" is about what arrived and what changed, so it is not there in "Age" and "Downloaded".
 - The mark around the chosen block has a thin line inside in the colour of the page, so that it can be seen on the darkest colours.
 - It has to work at 360 pixels, at 200% zoom, and with the keyboard alone.
