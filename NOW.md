@@ -7,16 +7,16 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 ## Build state
 | Log | What | State |
 |---|---|---|
-| `UPDATELOGV1.md` | v1 1/3: the NTFS parser | Done, all 7 stages |
-| `UPDATELOGV2.md` | v1 2/3: command line, admin helper, "arrived" and "may have grown", first release | Done, all 7 stages |
-| `UPDATELOGV3.md` | v1 3/3: window, live demo, launch | Done, all 8 stages. **v1 is complete and published** |
-| `UPDATELOGV4.md` | v0.3.0 1/3: say what things are | Done, all 3 stages |
-| `UPDATELOGV5.md` | v0.3.0 2/3: the biggest day | Done, both stages |
-| `UPDATELOGV6.md` | v0.3.0 3/3: copy the answer as text, and the release | Done, all 4 stages. **v0.3.0 is published** |
-| `UPDATELOGV7.md` | v0.4.0 1/3: from the answer to the file | Done, all 3 stages |
-| `UPDATELOGV8.md` | v0.4.0 2/3: what kind of files | Done, all 4 stages |
-| `UPDATELOGV9.md` | v0.4.0 3/3: how full the drive is, and the release | Done, all 4 stages. **v0.4.0 is published** |
-| `UPDATELOGV10.md` | v0.5.0 1/2: read again and compare | Done, all 6 stages. Stage 1 changed nothing, because the test with a second person has not happened yet. Not released: that is V11 |
+| `updatelogs/UPDATELOGV1.md` | v1 1/3: the NTFS parser | Done, all 7 stages |
+| `updatelogs/UPDATELOGV2.md` | v1 2/3: command line, admin helper, "arrived" and "may have grown", first release | Done, all 7 stages |
+| `updatelogs/UPDATELOGV3.md` | v1 3/3: window, live demo, launch | Done, all 8 stages. **v1 is complete and published** |
+| `updatelogs/UPDATELOGV4.md` | v0.3.0 1/3: say what things are | Done, all 3 stages |
+| `updatelogs/UPDATELOGV5.md` | v0.3.0 2/3: the biggest day | Done, both stages |
+| `updatelogs/UPDATELOGV6.md` | v0.3.0 3/3: copy the answer as text, and the release | Done, all 4 stages. **v0.3.0 is published** |
+| `updatelogs/UPDATELOGV7.md` | v0.4.0 1/3: from the answer to the file | Done, all 3 stages |
+| `updatelogs/UPDATELOGV8.md` | v0.4.0 2/3: what kind of files | Done, all 4 stages |
+| `updatelogs/UPDATELOGV9.md` | v0.4.0 3/3: how full the drive is, and the release | Done, all 4 stages. **v0.4.0 is published** |
+| `updatelogs/UPDATELOGV10.md` | v0.5.0 1/2: read again and compare | Done, all 6 stages. Stage 1 changed nothing, because the test with a second person has not happened yet. Not released: that is V11 |
 
 ## Working
 **The window.** `whatfilled-window.exe` reads a drive and shows a map and a timeline. Dragging over the timeline lights up what arrived, a click goes into a folder, and a file can be shown in Explorer. Charlie tried it on C: and it told them what filled the drive. It is usable after about half a second, and needs up to about 950 MB of memory while it reads, all parts together, and about 1 GB when it reads again to compare. From the click to the answer, C: took between 23 and 40 s, and 29 s the last time.
