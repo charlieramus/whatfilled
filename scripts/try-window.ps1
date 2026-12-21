@@ -83,7 +83,7 @@ try {
         }
         if ($Read) {
             $press.Invoke()
-            [void](Wait-For 'the answer' 300 { & $named 'Read again, or another drive' })
+            [void](Wait-For 'the answer' 300 { & $named 'Back to the start' })
             $byId = { param($id) $screen.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::AutomationIdProperty, $id))) }
             Wait-For 'the total' 30 { $found = & $byId 'answer'; if ($found -and $found.Current.Name -match 'arrived') { $found.Current.Name } }
             $places = Wait-For 'the list of places' 30 { $found = & $byId 'arrived'; if ($found) { $found.FindAll('Children', [Windows.Automation.Condition]::TrueCondition).Count } }
