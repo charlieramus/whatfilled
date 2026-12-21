@@ -2,8 +2,11 @@
 <#
 Builds the three programs and packs them for a release, into target\package:
 
-    whatfilled-<tag>-windows-x64.zip
+    whatfilled-<tag>-windows-x64-setup.exe   the installer, for all users, in Program Files
+    whatfilled-<tag>-windows-x64.zip         the same programs, for those who install nothing
     SHA256SUMS.txt
+
+It needs tauri-cli, in the version below, for the installer.
 
     powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package.ps1
 
@@ -15,6 +18,7 @@ param([string]$Tag)
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 $target = 'x86_64-pc-windows-msvc'
+$tauriVersion = '2.13.1' # The same in .github\workflows\release.yml, and scripts\licences\installer.
 Set-Location (Split-Path $PSScriptRoot)
 
 function Invoke-Cargo([string[]]$Arguments) {
@@ -62,8 +66,6 @@ Push-Location ui
 $metadata = (Invoke-Cargo 'metadata', '--format-version', '1', '--locked', '--filter-platform', $target) | ConvertFrom-Json
 $window = $metadata.packages | Where-Object { $_.name -eq 'whatfilled-window' }
 if ("v$($window.version)" -ne $version) { throw "The window has version $($window.version), and the command $version." }
-Invoke-Cargo 'build', '--release', '--locked', '--target', $target, '-p', 'whatfilled-window'
-Copy-Item "target\$target\release\whatfilled-window.exe" $files
 [void](New-Item -ItemType Directory "$files\licences\window")
 foreach ($package in Get-Used 'whatfilled-window' $metadata) {
     # The text that we found for a package that comes without one, or with somebody else's code.
@@ -81,15 +83,44 @@ foreach ($package in Get-Used 'whatfilled-window' $metadata) {
     $all += $texts | ForEach-Object { ''; [IO.File]::ReadAllText($_.FullName).Trim() }
     [IO.File]::WriteAllText("$files\licences\window\$name.txt", ($all -join "`n") + "`n")
 }
+
+# The window and the installer, from Tauri's bundler (app\tauri.conf.json, app\installer.nsh). The
+# installer gets the other two programs and the same licences as the zip. They are named here, and not
+# in tauri.conf.json, because tauri-build copies them on every build, and they only exist here.
+$tauri = try { & cargo tauri --version 2>$null } catch { $null }
+if ($tauri -ne "tauri-cli $tauriVersion") {
+    throw "This needs tauri-cli $tauriVersion, not '$tauri': cargo install tauri-cli --version $tauriVersion --locked"
+}
+$sidecars = (New-Item -ItemType Directory "$out\sidecars").FullName
+foreach ($name in 'whatfilled', 'whatfilled-helper') { Copy-Item "$files\$name.exe" "$sidecars\$name-$target.exe" }
+$slash = { param($path) $path -replace '\\', '/' }
+$bundle = @{ bundle = @{
+    externalBin = @("$(& $slash $sidecars)/whatfilled", "$(& $slash $sidecars)/whatfilled-helper")
+    resources = [ordered]@{
+        "$(& $slash $files)/LICENSE.txt" = 'LICENSE.txt'
+        "$(& $slash $files)/LIMITS.md" = 'LIMITS.md'
+        "$(& $slash $files)/licences/" = 'licences/'
+        # NSIS and Tauri's parts of it, which are in uninstall.exe. Only the installer has them.
+        "$(& $slash $PSScriptRoot)/licences/installer/" = 'licences/installer/'
+    }
+} }
+[IO.File]::WriteAllText("$out\bundle.json", ($bundle | ConvertTo-Json -Depth 5))
+Invoke-Cargo 'tauri', 'build', '--ci', '--target', $target, '--bundles', 'nsis', '--config', "$out\bundle.json", '--', '--locked'
+Copy-Item "target\$target\release\whatfilled-window.exe" $files
+$made = @(Get-ChildItem "target\$target\release\bundle\nsis\*-setup.exe")
+if ($made.Count -ne 1) { throw "Tauri made $($made.Count) installers." }
+$setup = "whatfilled-$Tag-windows-x64-setup.exe"
+Copy-Item $made[0].FullName "$out\$setup"
+Remove-Item -Recurse $sidecars, "$out\bundle.json"
 Pop-Location
 
 $zip = "whatfilled-$Tag-windows-x64.zip"
 Compress-Archive "$files\*" "$out\$zip"
-$hash = (Get-FileHash "$out\$zip" -Algorithm SHA256).Hash.ToLower()
-[IO.File]::WriteAllText("$out\SHA256SUMS.txt", "$hash  $zip`n")
+$sums = foreach ($name in $setup, $zip) { "$((Get-FileHash "$out\$name" -Algorithm SHA256).Hash.ToLower())  $name" }
+[IO.File]::WriteAllText("$out\SHA256SUMS.txt", ($sums -join "`n") + "`n")
 
 "$(@(Get-ChildItem "$files\licences\window").Count) licences for the window, not listed here:"
 Get-ChildItem $files -Recurse -File | Where-Object { $_.Directory.Name -ne 'window' } | ForEach-Object { '{0,10:n0}  {1}' -f $_.Length, $_.FullName.Substring($files.Length + 1) }
-'{0,10:n0}  {1}' -f (Get-Item "$out\$zip").Length, $zip
-"$hash  $zip"
+foreach ($name in $setup, $zip) { '{0,10:n0}  {1}' -f (Get-Item "$out\$name").Length, $name }
+$sums
 Remove-Item -Recurse $files

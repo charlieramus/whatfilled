@@ -1,25 +1,33 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
 
 PackageIdentifier: CharlieRamus.WhatFilled
-PackageVersion: 0.3.0
+PackageVersion: 0.5.0
 Platform:
 - Windows.Desktop
-InstallerType: zip
-NestedInstallerType: portable
-NestedInstallerFiles:
-- RelativeFilePath: whatfilled-window.exe
-  PortableCommandAlias: whatfilled-window
-- RelativeFilePath: whatfilled.exe
-  PortableCommandAlias: whatfilled
-# The folder itself goes on the PATH. Without this, winget puts links to the programs into a folder
-# that all packages share, and the helper would not be beside the program that looks for it.
-ArchiveBinariesDependOnPath: true
+MinimumOSVersion: 10.0.0.0
+# The setup that Tauri's bundler makes with NSIS. It installs for all users, in Program Files, and
+# asks for admin itself, so that no other program of the user can swap whatfilled-helper.exe.
+# The kind of installer can't change later without breaking updates.
+InstallerType: nullsoft
+Scope: machine
+ElevationRequirement: elevatesSelf
+InstallModes:
+- interactive
+- silent
+UpgradeBehavior: install
+# The name of its key under ...\CurrentVersion\Uninstall.
+ProductCode: WhatFilled
+AppsAndFeaturesEntries:
+- DisplayName: WhatFilled
+  Publisher: Charlie Ramus
+  ProductCode: WhatFilled
 Dependencies:
   PackageDependencies:
   - PackageIdentifier: Microsoft.EdgeWebView2Runtime
 Installers:
 - Architecture: x64
-  InstallerUrl: https://github.com/charlieramus/whatfilled/releases/download/v0.3.0/whatfilled-v0.3.0-windows-x64.zip
-  InstallerSha256: 80087C9BE256603369D47CE3B5D20FF2E1B18881032DFA74DB0690C60A33FA04
+  InstallerUrl: https://github.com/charlieramus/whatfilled/releases/download/v0.5.0/whatfilled-v0.5.0-windows-x64-setup.exe
+  # Not the real checksum yet. It is filled in from the public release's SHA256SUMS.txt (V11 Stage 4).
+  InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
 ManifestType: installer
 ManifestVersion: 1.28.0

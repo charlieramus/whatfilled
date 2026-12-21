@@ -30,27 +30,39 @@ the same page, on the made-up disk in the picture.
 ## Download
 You need 64-bit Windows on an Intel or AMD processor, and a drive that uses NTFS, as C: does.
 
-1. Get the zip and `SHA256SUMS.txt` from
-   [Releases](https://github.com/charlieramus/whatfilled/releases).
-2. **Check it.** WhatFilled is **not signed**, so Windows can't tell you who made it. In PowerShell, in
-   the download folder:
+[Releases](https://github.com/charlieramus/whatfilled/releases) has two downloads, and `SHA256SUMS.txt`:
+
+- **The installer,** `whatfilled-v0.5.0-windows-x64-setup.exe`. It asks for admin once, puts the three
+  programs, the licences and `LIMITS.md` into `C:\Program Files\WhatFilled`, and adds **WhatFilled** to
+  the Start menu and to the list of installed programs. It puts nothing on the desktop or on the PATH.
+  Uninstall it from Windows' settings, under Apps. That removes all of it.
+- **The zip,** `whatfilled-v0.5.0-windows-x64.zip`, if you don't want to install anything. It has the
+  same programs. Nothing is written anywhere but where you extract it.
+
+1. **Check the download.** WhatFilled is **not signed**, so Windows can't tell you who made it. In
+   PowerShell, in the download folder:
    ```
-   Get-FileHash whatfilled-*-windows-x64.zip
+   Get-FileHash whatfilled-*-windows-x64*
    ```
    The result must be the same as in `SHA256SUMS.txt`, but capitals don't matter. That only shows that
    the download is complete. With the [GitHub CLI](https://cli.github.com), and a GitHub account to sign
    in with, you can also check that this repo's own release workflow built it:
    ```
-   gh attestation verify whatfilled-v0.4.0-windows-x64.zip --repo charlieramus/whatfilled
+   gh attestation verify whatfilled-v0.5.0-windows-x64-setup.exe --repo charlieramus/whatfilled
    ```
-3. Right-click the zip, choose Properties, tick **Unblock**, and then extract it. Keep the programs in
-   the same folder. Without "Unblock", Windows first shows a blue window, "Windows protected your PC",
-   which it does for every unsigned program from the internet. There, "More info" and "Run anyway" go on.
-4. Start `whatfilled-window.exe` and choose a drive.
+2. **The installer:** start it. Windows first shows a blue window, "Windows protected your PC", which it
+   does for every unsigned program from the internet. There, "More info" and "Run anyway" go on. Then it
+   asks for admin, says **"Unknown publisher"**, and installs in a few seconds. Start WhatFilled from the
+   Start menu.
+
+   **The zip:** right-click it, choose Properties, tick **Unblock**, and then extract it. Keep the programs
+   in the same folder. Without "Unblock", Windows shows the same blue window when it starts. Start
+   `whatfilled-window.exe`.
+3. Choose a drive.
 
 Windows then asks whether to run `whatfilled-helper.exe` as admin, and says **"Unknown publisher"**,
 because it is not signed. Before you accept, check that the name is right and that the file is in the
-folder where you put it ("Show more details").
+folder where you put it, or in `C:\Program Files\WhatFilled` ("Show more details").
 
 A drive with 1.5 to 2 million files took between half a minute and a minute and a half. While it is read,
 all parts together need up to about 950 MB of memory, and about 1 GB when it is read again to compare.
@@ -60,7 +72,8 @@ missing, the window says where to get it. The command doesn't need it.
 
 ## The command
 `whatfilled.exe` gives the same answers as text. Right-click an empty spot in the folder, choose "Open in
-Terminal", and run `.\whatfilled C: --since 7d`. `--since` also takes hours (`24h`) or a date
+Terminal", and run `.\whatfilled C: --since 7d`. The installer puts it in `C:\Program Files\WhatFilled`, and
+not on the PATH, so there run `& "C:\Program Files\WhatFilled\whatfilled.exe" C: --since 7d`. `--since` also takes hours (`24h`) or a date
 (`2026-12-01`).
 
 ```
@@ -147,7 +160,8 @@ The window is a workspace of its own, in `ui`. It looks for the helper in its ow
 `scripts\package.ps1` is the easiest way to get all three programs. How the demo is built is in
 [docs/demo.md](docs/demo.md).
 
-`cargo test` runs the tests of a workspace. `scripts\package.ps1` makes the same zip as a release. The
+`cargo test` runs the tests of a workspace. `scripts\package.ps1` makes the same zip and installer as a
+release, with Tauri's CLI (`cargo install tauri-cli --version 2.13.1`). The
 parser is a library of its own, and also reads images of NTFS volumes. This prints everything in one:
 
 ```

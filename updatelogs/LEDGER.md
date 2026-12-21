@@ -1,0 +1,21 @@
+# LEDGER — every build log, one line each
+
+**Read this, not the logs.** A log is a set of instructions written for an agent to
+execute; once executed it is a historical artifact and usually misleading. This table is
+the history. The logs are beside it, as `UPDATELOGV<N>.md`.
+
+Statuses: `planned` · `in progress` · `done` · `abandoned`
+
+| # | Title | Status | Date | What it actually changed |
+|---|---|---|---|---|
+| 1 | v1 1/3: the NTFS parser | done | 2026-12-18 | Our own MFT parser, matched to Windows on the test volume, fuzzed in CI |
+| 2 | v1 2/3: command line, admin helper, first release | done | 2026-12-19 | `whatfilled C: --since 7d`, the admin helper and its pipe, "arrived" and "may have grown", v0.1.0 |
+| 3 | v1 3/3: window, live demo, launch | done | 2026-12-19 | The Tauri window, the WebAssembly demo on GitHub Pages, v0.2.0, repo public |
+| 4 | v0.3.0 1/3: say what things are | done | 2026-12-20 | Labels for 29 well-known places (`crates/arrivals/src/labels.rs`) |
+| 5 | v0.3.0 2/3: the biggest day | done | 2026-12-20 | The day of the period on which the most arrived, in the window and the demo |
+| 6 | v0.3.0 3/3: copy as text, and the release | done | 2026-12-20 | "Copy as text", the same as the command's report; v0.3.0 |
+| 7 | v0.4.0 1/3: from the answer to the file | done | 2026-12-20 | Rows lead to the map, with "Show in Explorer" |
+| 8 | v0.4.0 2/3: what kind of files | done | 2026-12-20 | The biggest new files, and eight kinds by ending (`categories.rs`) |
+| 9 | v0.4.0 3/3: how full the drive is, and the release | done | 2026-12-20 | Windows' free space on the first screen, the answer and the command; v0.4.0 |
+| 10 | v0.5.0 1/2: read again and compare | done | 2026-12-20 | "Read again" and a comparison of two readings in memory, by record; not released |
+| 11 | v0.5.0 2/2: the installer and the release | done | 2026-12-21 | An NSIS installer for all users in Program Files beside the zip (`ui/app/tauri.conf.json`, `installer.nsh`, `package.ps1`), installed, read with and uninstalled by CI (`try-installer.ps1`) and by Charlie on C: with nothing left; version 0.5.0; winget manifests for `nullsoft`/machine, checksum still zeros; v0.5.0 not tagged: waits for Charlie and the second person, whose test still has not happened |

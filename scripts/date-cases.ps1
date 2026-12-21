@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 Makes one file for each way that a file can arrive on a drive, to see what its two created dates
-say afterwards. See the Stage 4 Report in UPDATELOGV2.md.
+say afterwards. See the Stage 4 Report in updatelogs/UPDATELOGV2.md.
 
     powershell -NoProfile -ExecutionPolicy Bypass -File scripts\date-cases.ps1 C:\dates D:\dates
 

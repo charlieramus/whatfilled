@@ -56,6 +56,13 @@ function Wait-For([string]$What, [int]$Seconds, [scriptblock]$Find) {
         if ($program.HasExited) { throw "It ended with $($program.ExitCode) before: $What" }
         Start-Sleep -Milliseconds 100
     }
+    # What the window shows instead: its own words only, without anything that looks like a path.
+    if (Get-Variable screen -ErrorAction SilentlyContinue) {
+        $shown = $screen.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) |
+            ForEach-Object { $_.Current.Name } | Where-Object { $_ -and $_ -notmatch '[\\/:]' } | Select-Object -Unique -First 30
+        Write-Host "The window shows: $($shown -join ' | ')"
+    }
+    Write-Host "The helper is $(if (Get-Process whatfilled-helper -ErrorAction SilentlyContinue) { 'running' } else { 'not running' })."
     throw "Not within $Seconds s: $What"
 }
 
@@ -83,7 +90,7 @@ try {
         }
         if ($Read) {
             $press.Invoke()
-            [void](Wait-For 'the answer' 300 { & $named 'Read again, or another drive' })
+            [void](Wait-For 'the answer' 300 { & $named 'Back to the start' })
             $byId = { param($id) $screen.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::AutomationIdProperty, $id))) }
             Wait-For 'the total' 30 { $found = & $byId 'answer'; if ($found -and $found.Current.Name -match 'arrived') { $found.Current.Name } }
             $places = Wait-For 'the list of places' 30 { $found = & $byId 'arrived'; if ($found) { $found.FindAll('Children', [Windows.Automation.Condition]::TrueCondition).Count } }

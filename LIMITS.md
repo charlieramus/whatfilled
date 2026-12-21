@@ -62,6 +62,13 @@ The known ways WhatFilled's answer can be wrong.
   searched it for names from the drive and found none. But if WebView2's own part crashes, it saves a piece
   of its memory there, which could have names in it. Depending on your Windows settings for diagnostic data,
   that can also be sent to Microsoft.
+- **The installer asks for admin once, and writes outside its folder.** It installs for all users, in
+  `C:\Program Files\WhatFilled`, so that no other program of yours can swap `whatfilled-helper.exe`, which
+  runs as admin. Besides that folder, it writes a Start menu entry, an entry in the list of installed
+  programs, and one registry key with the folder, all of them removed again on uninstall. On the PC we
+  tried, nothing of it was left after uninstalling. Its uninstaller offers "Delete the application data":
+  WhatFilled has none, so that box changes nothing. Nothing about a drive is ever written by it. The zip
+  writes nothing but what you extract.
 - **Windows can keep what you copy.** If the clipboard history of Windows is on, the text from "Copy as
   text" stays in it, and Windows can also sync it to your other devices. That is a setting of Windows,
   under System and then Clipboard, and WhatFilled doesn't change it.
