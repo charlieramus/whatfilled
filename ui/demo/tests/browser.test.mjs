@@ -94,7 +94,7 @@ async function browser(path) {
       await call("POST", `${session}/element/${Object.values(found)[0]}/click`, {});
     },
     press: (key) => {
-      const value = { Escape: "\uE00C", Enter: "\uE007", ArrowRight: "\uE014" }[key];
+      const value = { Escape: "\uE00C", Enter: "\uE007", ArrowLeft: "\uE012", ArrowRight: "\uE014", Home: "\uE011", End: "\uE010" }[key];
       const actions = ["keyDown", "keyUp"].map((type) => ({ type, value }));
       return call("POST", `${session}/actions`, { actions: [{ type: "key", id: "keys", actions }] });
     },
@@ -388,7 +388,7 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         await page.wait(READY);
         const text = (css) => page.run(`return document.querySelector(${JSON.stringify(css)})?.textContent`);
         const hidden = (id) => page.run(`return document.getElementById("${id}").hidden`);
-        assert.equal(await hidden("modes"), true);
+        assert.equal(await hidden("tabs"), true);
         assert.equal(await hidden("changes"), true);
         // What it does, for a screen reader too.
         const about = await page.run(`const again = document.getElementById("again");
@@ -405,10 +405,11 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         for (const id of ["lists", "period", "lengths", "old-key"]) assert.equal(await hidden(id), true, id);
         assert.equal(await hidden("changes"), false);
         assert.match(await text("#lit"), /^New or grown since \d\d:\d\d$/);
-        const pressed = () => page.run(`return [...document.querySelectorAll("#modes button")]
-          .map((mode) => mode.getAttribute("aria-pressed"))`);
-        assert.deepEqual(await pressed(), ["true", "false"]);
-        assert.match(await page.run("return document.activeElement.textContent"), /^What changed since \d\d:\d\d$/);
+        const tabs = () => page.run(`return [...document.querySelectorAll("#tabs [role=tab]")]
+          .map((tab) => [tab.textContent, tab.getAttribute("aria-selected"), tab.tabIndex])`);
+        assert.deepEqual(await tabs(), [["Arrived", "false", -1], ["Changes", "true", 0]]);
+        assert.equal(await page.run("return document.activeElement.textContent"), "Changes");
+        assert.equal(await page.run(`return document.getElementById("panel").getAttribute("aria-labelledby")`), "tab-changed");
         assert.match(await text("#new-total"), / in 8 files$/);
         assert.match(await text("#grew-total"), / in 2 files$/);
         assert.equal(await text("#shrank-total"), "754 MB in 1 file");
@@ -460,8 +461,8 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         await page.click("#back");
         assert.equal(await page.run("return document.activeElement.textContent"), "C:\\VMs\\workshop.vhdx");
 
-        // The other view is the page as before.
-        await page.click("#modes [value=arrived]");
+        // The other tab is the page as before.
+        await page.click("#tab-arrived");
         await page.wait(`document.getElementById("answer").textContent.includes("arrived")`);
         assert.equal(await hidden("changes"), true);
         assert.equal(await hidden("lists"), false);
@@ -471,9 +472,39 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.deepEqual(await marked(), []);
         assert.doesNotMatch(await text("#blocks"), /gone/);
         assert.match(await text("#also"), /^Separately, \d+ large files may have grown\.$/);
-        assert.deepEqual(await pressed(), ["false", "true"]);
-        await page.click("#modes [value=changed]");
-        await page.wait(`document.getElementById("answer").textContent.startsWith("Since")`);
+        assert.equal(await text("#spoken"), `${await text("#answer")}. ${await text("#also")}`);
+        assert.deepEqual(await tabs(), [["Arrived", "true", 0], ["Changes", "false", -1]]);
+
+        // With the keyboard. The folder, the mark and the place on the page stay, and the map is not
+        // made again.
+        await page.click("#trail button");
+        await page.wait(`document.querySelectorAll("#trail li").length === 1`);
+        await page.run(`document.querySelector(".block.open").click()`);
+        await page.wait(`document.querySelectorAll("#trail li").length > 1`);
+        await page.run(`document.querySelector(".block:not(.folder)").click()`);
+        await page.wait(`!document.getElementById("mark").hidden && document.getElementById("arrived-in")?.textContent`);
+        await page.run(`document.querySelector("#blocks .block").isSame = true; scrollTo(0, 30);
+          document.getElementById("tab-arrived").focus({ preventScroll: true })`);
+        const place = () => page.run(`return [scrollY, document.getElementById("trail").textContent,
+          document.getElementById("mark").getAttribute("style"), document.getElementById("mark").hidden,
+          document.querySelector("#details .title").textContent, document.querySelector("#blocks .block").isSame]`);
+        const here = await place();
+        assert.deepEqual([here[0], here[3], here[5]], [30, false, true]);
+        for (const [key, name, start, said] of [
+          ["ArrowRight", "changed", "Since ", " since "],
+          ["ArrowRight", "arrived", "", " arrived "],
+          ["End", "changed", "Since ", " since "],
+          ["Home", "arrived", "", " arrived "],
+          ["ArrowLeft", "changed", "Since ", " since "],
+        ]) {
+          await page.press(key);
+          assert.equal(await page.run("return document.activeElement.id"), `tab-${name}`);
+          await page.wait(`document.getElementById("arrived-in").textContent.includes("${said}")`);
+          assert.equal((await text("#answer")).startsWith("Since "), start !== "");
+          assert.deepEqual(await place(), here);
+        }
+        await page.click("#trail button");
+        await page.wait(`document.querySelectorAll("#trail li").length === 1`);
 
         // The copied text has one more line, after the two answers.
         await page.click("#as-text");

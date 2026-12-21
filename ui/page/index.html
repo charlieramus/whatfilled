@@ -18,11 +18,8 @@
 <main id="drive" hidden>
 <p id="spoken" role="status" class="spoken"></p>
 
-<div id="modes" role="group" aria-label="What the page shows" hidden>
-<button type="button" value="changed" aria-pressed="true">What changed since <span class="at"></span></button>
-<button type="button" value="arrived" aria-pressed="false">What arrived, by date</button>
-</div>
-
+<div id="tabs" role="tablist" aria-label="What the map shows" hidden></div>
+<div id="panel">
 <div class="top">
 <div>
 <h2 id="answer"></h2>
@@ -131,6 +128,7 @@
 </div>
 <p class="quiet" id="unknown" hidden></p>
 </section>
+</div>
 <button type="button" id="as-text">Copy as text</button>
 
 <section id="gaps" hidden>

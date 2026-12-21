@@ -42,7 +42,31 @@ the tabs by mouse and keyboard. Nothing that worked before may be lost: list wha
 
 ## Stage 1 Report
 
-_Pending._
+**The tabs** are real ones: a `tablist` with one stop for the Tab key, and the left and right arrow keys, Home and End to go on from there. They stand where the two buttons were, above the large line, because that line and everything below it belong to the chosen tab. That part of the page is the `tabpanel` now. With one reading there is only "Arrived", so there are no tabs. After "Read again" there are "Arrived" and "Changes", and "Changes" is chosen first, as before. The time that was on the old button is in the large line ("Since 16:00: …"). They have a line under them and not the look of a pressed button, because they change more of the page than those do.
+
+**One entry for each tab.** `tabs` in `ui/page/page.js` has for each one: its name, if it is there at all, if it goes by the period, the parts of the page that only some tabs have, the large line and those under it, the words for a screen reader, its question about the blocks, what the map needs from the answer, its key, and its line in the details. The buttons are made from it, and the `mode` with its ifs is gone. V15 needs one more entry, and new parts in `index.html` if it has some.
+
+**What each tab shows,** the same as before this stage:
+
+| | Arrived | Changes |
+|---|---|---|
+| Large line | "56.2 GB arrived in the last 7 days" | "Since 16:00: 12.7 GB new or grown, 1.8 GB gone" |
+| Under it | Files and free space, the biggest day, what may have grown | Free space and how it changed, what shrank |
+| Controls | 24 hours, 7 and 30 days, the slider, the kinds, "Folders" and "Files" | None |
+| Key | "Arrived" or the one kind, "May have grown" | "New or grown since", "Gone" |
+| Lists | Arrived, May have grown | New, Grew, Shrank, Gone |
+
+In both: "Read again", the trail, the map with its mark, the details, "Copy as text", what is not complete, and the count of all files.
+
+**A change of the tab** asks one question about the light of the map and none for a new map. The folder, the mark, the details and the scroll position stay. "Back to the list" goes away, as before, because its list is not on the page any more.
+
+**A small error from V10 is gone with it:** after a change to "Arrived", a screen reader got the large line of the comparison again, because the new one was not there yet. It gets the right one now.
+
+**`scripts/try-window.ps1`** needs no change: it looks for "Read C:", "Back to the start" and the ids `answer` and `arrived`, and none of them changed.
+
+**Tests:** in the browser test, the tabs by mouse, and by keyboard with all four keys. After each step, the scroll position, the trail, the mark, the title in the details and the blocks themselves are the same ones.
+
+**Checked:** fmt, clippy and all tests in both workspaces (196 and 33), the WebAssembly build, the demo build (158,694 bytes as a download), 31 tests with `node --test`, and the browser test in Chrome 159 (12 parts). Looked at in light, dark and forced colours, and at 360 pixels, where nothing is wider than the page. Firefox was not tried here: CI does that.
 
 ---
 

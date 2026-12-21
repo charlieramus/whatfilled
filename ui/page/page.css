@@ -65,9 +65,13 @@ button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); 
 h2 + .quiet { margin-top: 0.4rem; }
 #biggest { display: block; min-height: 2rem; padding: 0.1rem 0; border: 0; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 #biggest:empty { visibility: hidden; }
-#lengths, #views, #modes { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-#modes { margin: 0.75rem 0 0.5rem; }
+#lengths, #views { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .again { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-top: 0.4rem; }
+
+/* Not like the pressed buttons, because all of the page below belongs to the chosen one. */
+#tabs { display: flex; flex-wrap: wrap; gap: 0 0.25rem; margin: 0.5rem 0 1rem; border-bottom: 1px solid var(--control); }
+#tabs button { margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--soft); }
+#tabs [aria-selected="true"] { border-bottom-color: var(--ink); color: var(--ink); font-weight: 600; }
 
 /* The map */
 .over { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1.5rem; min-height: 2.25rem; }
@@ -199,6 +203,9 @@ button:disabled { color: var(--soft); border-style: dashed; cursor: default; }
   .block:not(.grown) { border-color: GrayText; }
   .name { color: var(--ink); }
   button[aria-pressed="true"] { background: Highlight; color: HighlightText; }
+  /* Windows would draw the clear line under the other tabs too. */
+  #tabs button { forced-color-adjust: none; background: Canvas; color: CanvasText; }
+  #tabs [aria-selected="true"] { border-bottom-color: Highlight; }
   /* A frame and no background, because the key in it has the colour of the map. */
   #shown.only { background: Canvas; color: CanvasText; outline: 2px solid Highlight; }
   #kinds [aria-pressed="true"] i { --new: HighlightText; --quiet: Highlight; }
