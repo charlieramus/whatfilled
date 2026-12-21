@@ -44,7 +44,22 @@ Report the before and after numbers.
 
 ## Stage 1 Report
 
-_Pending._
+**Edges and names get smaller with each level.** `Border` in `crates/view/src/layout.rs` replaces `inner()`. The first level has the edge and the name of the canvas, as before: 3 and 20 pixels. Then the edge goes towards a hairline of 0.5 pixels, which it never quite reaches (3, 2, 1.4, 1.04, ...). The strip for the name shrinks to 80% at the fourth level and stays there, because the letters keep their size and 16 pixels is the least that they need. A folder has a strip only if it is 3 times as high as that, plus once more for each level, so many names above each other can't take all of the height. It has to be 2.8 times as wide as the first strip is high, or 56 pixels, which is what `map.js` asked for before. Until now, folders between 40 and 56 pixels kept a strip free and had no name in it.
+
+**One set of rules.** Each block has its `edge` and `title` in the answer to `map`. The page draws by them: the line around a block is a quarter of its edge, the corners are as round as the edge is thick, and an open folder has a name exactly if the layout kept a strip for it. At the first level that is what `page.css` said before: 0.75 and 3 pixels. A browser draws at least one of the screen's own pixels, so neighbours always have a line between them.
+
+**Before and after,** with an edge of 3 and a name of 20 pixels:
+
+| | Area left for files | Blocks |
+|---|---|---|
+| Demo's disk, 1200 × 456 | 71.4% → 76.3% | 730 → 980 |
+| Demo's disk, 320 × 352 | 53.2% → 65.0% | 267 → 309 |
+| 12 folders deep with a file beside each, 1200 × 456 | 30.1% → 50.0% | 85 → 85 |
+| The same, 320 × 352 | 9.2% → 46.2% | 78 → 85 |
+
+**Tests:** 1 new one in `crates/view/tests/view.rs`, `borders_shrink_with_depth`: the first level has all of it, no level has more than the one above, the deepest file has more room than equal borders would leave, deep folders on a low map have no name, everything stays inside its folder, and a folder that is opened starts again. The canvases that make no sense check the new numbers too. `ui/demo/tests/answers.json` was written again: only the maps changed, by the new `edge`.
+
+**Checked:** fmt, clippy and all tests in both workspaces (194 and 31), the WebAssembly build, the demo build (156,900 bytes as a download), 29 tests with `node --test`, and the browser test in Chrome 159. Looked at in light, dark, forced colours (light and dark) and more contrast at 1280 pixels, and at 360 pixels, where nothing is wider than the page. Neighbouring folders can be told apart in all of them. In forced colours, many small deep folders beside each other look heavy, because each line there is a full pixel of grey. That was so before too. Firefox was not tried here: CI does that.
 
 ---
 

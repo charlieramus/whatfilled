@@ -12,8 +12,16 @@ use crate::tree::{Tree, sum};
 pub const SMALLEST: f64 = 40.0;
 /// No screen is larger, in pixels. A larger canvas would only make more blocks.
 const LARGEST_SIDE: f64 = 16_384.0;
+/// Edges get thinner from folder to folder, towards this, in pixels. They never quite reach it.
+const HAIRLINE: f64 = 0.5;
+/// What is left of the edge at each level, above the hairline, and of the height for a name.
+const NEXT_EDGE: f64 = 0.6;
+const NEXT_TITLE: f64 = 0.93;
+/// A name needs to be readable, so this much of its height is always left.
+const LEAST_TITLE: f64 = 0.8;
 
-/// What there is to draw on, in pixels.
+/// What there is to draw on, in pixels. The title and the edge are those of the folders at the first
+/// level, directly in the folder that fills the canvas. Deeper ones have less of both.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Canvas {
     pub width: f64,
@@ -50,6 +58,11 @@ pub struct Block {
     pub inside: Option<usize>,
     /// Space on the disk, and the number of files.
     pub sum: Sum,
+    /// The space between the edge of a folder and what is in it. A file has the same as a folder
+    /// beside it.
+    pub edge: f64,
+    /// The height that a folder keeps free for its name, above what is in it. 0 if there is no room.
+    pub title: f64,
     /// The bytes, even if they are more than `sum` can count.
     exact: u128,
 }
@@ -111,7 +124,7 @@ impl Layout {
         let mut blocks = Vec::new();
         // For every node of this folder, the innermost block that it is in.
         let mut innermost = vec![NOWHERE; all.len()];
-        let mut add = |kind, nodes: Range<usize>, rect, inside| {
+        let mut add = |kind, nodes: Range<usize>, rect, inside, border: Border| {
             let (bytes, files) = tree.exact(nodes.clone());
             let here = nodes.start.saturating_sub(first)..nodes.end.saturating_sub(first);
             if let Some(nodes) = innermost.get_mut(here) {
@@ -122,20 +135,19 @@ impl Layout {
                 rect,
                 inside,
                 sum: sum(bytes, files),
+                edge: border.edge,
+                title: border.title,
                 exact: bytes,
             });
             blocks.len() - 1
         };
 
-        add(kind, all.clone(), whole, None);
-        let mut folders = VecDeque::from([(0, all, whole)]);
-        while let Some((block, nodes, rect)) = folders.pop_front() {
+        let (title, edge) = (side(canvas.title), side(canvas.edge));
+        add(kind, all.clone(), whole, None, Border::default());
+        // With the room inside each folder, and the level of what is in it.
+        let mut folders = VecDeque::from([(0, all, whole, 0)]);
+        while let Some((block, nodes, rect, level)) = folders.pop_front() {
             let is_first = block == 0;
-            let rect = if is_first {
-                rect
-            } else {
-                inner(rect, side(canvas.title), side(canvas.edge))
-            };
             let pieces = pieces(listing, tree, nodes, rect.width * rect.height);
             // A block that says "small files" and fills its whole folder would say nothing new.
             if !is_first
@@ -150,9 +162,12 @@ impl Layout {
                 continue;
             }
             place(&pieces, rect, |piece, rect| {
-                let at = add(piece.kind, piece.nodes.clone(), rect, Some(block));
-                if matches!(piece.kind, Kind::Folder(_)) {
-                    folders.push_back((at, piece.nodes.clone(), rect));
+                let is_folder = matches!(piece.kind, Kind::Folder(_));
+                let title = if is_folder { title } else { 0.0 };
+                let border = Border::new(rect, title, edge, level);
+                let at = add(piece.kind, piece.nodes.clone(), rect, Some(block), border);
+                if is_folder {
+                    folders.push_back((at, piece.nodes.clone(), border.inner(rect), level + 1));
                 }
             });
         }
@@ -259,18 +274,39 @@ fn kind(listing: &Listing, tree: &Tree, node: usize) -> Kind {
     }
 }
 
-/// The room inside a folder's block. Without enough of it, there is no title.
-fn inner(rect: Rect, title: f64, edge: f64) -> Rect {
-    let title = if rect.height >= 3.0 * title && rect.width >= 2.0 * title {
-        title
-    } else {
-        0.0
-    };
-    Rect {
-        x: rect.x + edge,
-        y: rect.y + edge + title,
-        width: (rect.width - 2.0 * edge).max(0.0),
-        height: (rect.height - 2.0 * edge - title).max(0.0),
+/// What a folder's block keeps free around what is in it.
+#[derive(Debug, Clone, Copy, Default)]
+struct Border {
+    title: f64,
+    edge: f64,
+}
+
+impl Border {
+    /// `title` and `edge` are those of level 0. Each level has less, so that what is deep inside many
+    /// folders still has room.
+    fn new(rect: Rect, title: f64, edge: f64, level: i32) -> Border {
+        let hairline = edge.min(HAIRLINE);
+        let edge = hairline + (edge - hairline) * NEXT_EDGE.powi(level);
+        let height = title * NEXT_TITLE.powi(level).max(LEAST_TITLE);
+        // A third of the block's height at most, and less at each level: many names above each other
+        // would leave no room for the files.
+        let has_room =
+            rect.height >= (3.0 + f64::from(level)) * height && rect.width >= 2.8 * title;
+        Border {
+            title: if has_room { height } else { 0.0 },
+            edge,
+        }
+    }
+
+    /// The room inside.
+    fn inner(self, rect: Rect) -> Rect {
+        let Border { title, edge } = self;
+        Rect {
+            x: rect.x + edge,
+            y: rect.y + edge + title,
+            width: (rect.width - 2.0 * edge).max(0.0),
+            height: (rect.height - 2.0 * edge - title).max(0.0),
+        }
     }
 }
 

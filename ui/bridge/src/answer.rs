@@ -104,6 +104,11 @@ struct Block<'a> {
     inside: Option<usize>,
     /// Left, top, width and height, in pixels.
     rect: [f64; 4],
+    /// How thick its edge is, in pixels: less from folder to folder. The page draws its lines by it.
+    edge: f64,
+    /// The height for the name above the blocks inside. Left out if there is no room for one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    title: Option<f64>,
     #[serde(flatten)]
     sum: Amount,
 }
@@ -121,14 +126,17 @@ pub fn map<'a>(view: &'a View, layout: &Layout, number: u32) -> Map<'a> {
             width,
             height,
         } = block.rect;
+        // More digits can't be seen, and would double the size of the answer.
+        let short = |length: f64| (length * 100.0).round() / 100.0;
         let has_room = width >= ROOM_FOR_NAME.0 && height >= ROOM_FOR_NAME.1;
         Block {
             item: item.map(Place::from),
             is_folder: matches!(block.kind, Kind::Folder(_)),
             name: item.filter(|_| has_room).and_then(|item| name(view, item)),
             inside: block.inside,
-            // More digits can't be seen, and would double the size of the answer.
-            rect: [x, y, width, height].map(|side| (side * 100.0).round() / 100.0),
+            rect: [x, y, width, height].map(short),
+            edge: short(block.edge),
+            title: (block.title > 0.0).then(|| short(block.title)),
             sum: block.sum.into(),
         }
     });

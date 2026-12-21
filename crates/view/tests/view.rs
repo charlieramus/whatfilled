@@ -574,6 +574,78 @@ fn folders_thousands_deep() {
     assert_eq!(view.light(&layout, ALWAYS)[0].arrived.bytes, MB);
 }
 
+/// Folders inside each other, each with a file beside the next one, and one file at the end.
+fn deep(levels: usize) -> (Listing, usize) {
+    let mut drive = Drive::new();
+    let mut parent = 0;
+    for level in 0..levels {
+        parent = drive.folder(&format!("level {level}"), parent);
+        drive.file("beside", parent, 1, 20 * MB);
+    }
+    let last = drive.file("last", parent, 1, 1000 * MB);
+    (drive.0, last)
+}
+
+#[test]
+fn borders_shrink_with_depth() {
+    let canvas = Canvas {
+        width: 1200.0,
+        height: 456.0,
+        title: 20.0,
+        edge: 3.0,
+    };
+    let (listing, last) = deep(12);
+    let view = View::new(listing);
+    let layout = view.layout(Item::Drive, canvas).unwrap();
+    check(&layout, canvas);
+    let mut way = vec![
+        (layout.blocks.iter())
+            .position(|block| block.kind == Kind::File(last))
+            .expect("there is room for it"),
+    ];
+    while let Some(folder) = layout.blocks[way[way.len() - 1]].inside {
+        way.push(folder);
+    }
+    way.reverse();
+    let way: Vec<&Block> = way.iter().map(|&at| &layout.blocks[at]).collect();
+    assert_eq!(way.len(), 14);
+    // The folder that fills the map has none, and the first level has all of it.
+    assert_eq!((way[0].edge, way[0].title), (0.0, 0.0));
+    assert_eq!((way[1].edge, way[1].title), (3.0, 20.0));
+    for pair in way[1..].windows(2) {
+        assert!(pair[1].edge < pair[0].edge && pair[1].edge > 0.0);
+    }
+    for pair in way[1..13].windows(2) {
+        assert!(pair[1].title <= pair[0].title);
+    }
+    // Where it is low, the deep ones have no name, so that the files keep some room.
+    let low = Canvas {
+        height: 150.0,
+        ..canvas
+    };
+    let layout = view.layout(Item::Drive, low).unwrap();
+    let folders = (layout.blocks.iter()).filter(|block| matches!(block.kind, Kind::Folder(_)));
+    let names: Vec<bool> = folders.skip(1).map(|block| block.title > 0.0).collect();
+    assert_eq!(names.len(), 12);
+    assert!(names[0] && !names[11] && names.is_sorted_by(|a, b| a >= b));
+    // With the same edge and name at every level, there would not even be this much.
+    let Rect { width, height, .. } = way[13].rect;
+    assert!(width * height > (1200.0 - 12.0 * 6.0) * (456.0 - 12.0 * 26.0));
+
+    // In a folder of its own, everything starts again.
+    let Kind::Folder(folder) = way[5].kind else {
+        panic!("it is a folder");
+    };
+    let layout = view.layout(folder, canvas).unwrap();
+    assert_eq!(layout.blocks[0].edge, 0.0);
+    assert!(layout.blocks[1..].iter().any(|block| block.edge == 3.0));
+    // An edge that is thinner than a hairline stays as it is, and none stays none.
+    for edge in [0.0, 0.2] {
+        let layout = view.layout(Item::Drive, Canvas { edge, ..canvas }).unwrap();
+        assert!(layout.blocks[1..].iter().all(|block| block.edge == edge));
+    }
+}
+
 #[test]
 fn sizes_and_dates_that_make_no_sense() {
     let mut drive = Drive::new();
@@ -632,6 +704,8 @@ fn canvases_that_make_no_sense() {
                     } = block.rect;
                     assert!([x, y, width, height].iter().all(|side| side.is_finite()));
                     assert!(width >= 0.0 && height >= 0.0);
+                    assert!(block.edge >= 0.0 && block.edge.is_finite());
+                    assert!(block.title >= 0.0 && block.title.is_finite());
                 }
                 assert_eq!(view.light(&layout, ALWAYS).len(), layout.blocks.len());
             }

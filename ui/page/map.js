@@ -2,7 +2,8 @@
 
 import { safe, size } from "./text.js";
 
-/** Names are only useful in blocks of at least this size, in pixels, and sizes need more room. */
+/** Names are only useful in blocks of at least this size, in pixels, and sizes need more room. This is
+ * for blocks with nothing inside. The layout says which others have a name, and how high it is. */
 const ROOM = { name: { width: 56, height: 19 }, size: { width: 76, height: 42 } };
 
 const element = (name, className) => {
@@ -24,14 +25,16 @@ export function draw(box, { blocks }) {
       width: `${width}px`,
       height: `${height}px`,
     });
+    outside.style.setProperty("--edge", `${block.edge}px`);
     outside.dataset.at = at;
     if (block.is_folder && block.item !== null) outside.classList.add("folder");
     const part = element("i", "part");
     if (!open.has(at)) outside.append(part);
     let more = null;
     const hasRoom = ({ width: least, height: low }) => width >= least && height >= low;
-    if (block.name !== undefined && hasRoom(ROOM.name)) {
+    if (block.name !== undefined && (open.has(at) ? block.title : hasRoom(ROOM.name))) {
       const name = element("span", "name");
+      if (open.has(at)) name.style.setProperty("--title", `${block.title}px`);
       name.append(safe(block.name));
       if (open.has(at) || hasRoom(ROOM.size)) {
         more = element("small", "");
