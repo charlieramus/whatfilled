@@ -82,10 +82,24 @@ draft with both, its checksums and attestations, and the new job passes. Delete 
 
 ## Stage 2 Report
 
-_In progress (red)._ Built here, not yet tried in CI.
-- **Done:** NSIS through Tauri's bundler (`ui/app/tauri.conf.json`, `ui/app/installer.nsh`), `scripts/package.ps1` makes `whatfilled-v0.4.0-windows-x64-setup.exe` (2,301,855 bytes) beside the zip and puts both in `SHA256SUMS.txt`, `scripts/try-installer.ps1`, and the `install` job, attestation and draft in `.github/workflows/release.yml`.
-- **Not yet checked:** the trial draft and the new job. The trial is `v0.4.0-rc.1` through `workflow_dispatch`, because `package.ps1` takes only a tag of the version in `Cargo.toml`, and 0.5.0 is Stage 4.
-- **Next step:** `gh workflow run release.yml --ref updatelog/v11 -f tag=v0.4.0-rc.1`, read the `install` job's output, check the draft's checksums and `gh attestation verify` for both files, then delete the draft.
+**A release now makes an installer beside the zip, and CI installs it, reads C: with it and uninstalls it on a plain Windows.** Three `stage2v11-red` commits came before this one, while the trial ran in CI.
+
+- **The bundler,** `ui/app/tauri.conf.json`: NSIS only, `perMachine` (Program Files, for all users, one admin prompt), WebView2 `skip`, the existing `icons/icon.ico`, `mainBinaryName` `whatfilled-window` so that the program has the same name as in the zip, and `publisher` "Charlie Ramus". Without that, Tauri takes "github" from the identifier, for the list of programs and the registry.
+- **`ui/app/installer.nsh`,** three hooks into Tauri's template. Tauri puts a shortcut on the desktop when installing silently, and offers one on its last page. The hooks remove both, so the only entry is "WhatFilled" in the Start menu. Tauri also keeps `HKLM\Software\Charlie Ramus\WhatFilled`, the install folder, unless "Delete the application data" is ticked. WhatFilled has no such data, so the hooks always delete that key, except for an update.
+- **`scripts/package.ps1`** builds the window once, with `cargo tauri build` (tauri-cli 2.13.1, checked), and the zip and the installer get the same `whatfilled-window.exe`. `whatfilled.exe` and `whatfilled-helper.exe` go in as Tauri's "externalBin", beside the window, and `LICENSE.txt`, `LIMITS.md` and `licences\` as resources. **Deviation:** these are given in a `--config` file that the script writes, and not in `tauri.conf.json`, because `tauri-build` copies them on every build, and `cargo clippy` and `cargo test` of `ui` would fail without them. The setup file is `whatfilled-<tag>-windows-x64-setup.exe`, and `SHA256SUMS.txt` has two lines.
+- **Licences of the installer itself.** NSIS 3.13, Tauri's NSIS plugin `nsis_tauri_utils` 0.6.1 and `tauri-bundler` 2.11.1 are in `uninstall.exe` and the setup file. Their texts are in `scripts/licences/installer/`, and are installed under `licences\installer\`. The zip doesn't have them, as it has nothing of the installer.
+- **`scripts/try-installer.ps1`,** for the new `install` job in `release.yml` (`windows-2025`, after `build`): installs with `/S`, checks the three programs, `uninstall.exe`, the licences, the Start menu entry and where it leads, that there is no desktop shortcut, and the uninstall entry. Then `try-window.ps1 -Read C` on `C:\Program Files\WhatFilled`. Then it uninstalls with `/S`, waits, because the uninstaller copies itself away and returns at once, and checks that the folder, both shortcuts, the uninstall entry and the key of the publisher are gone. It times each step. `attest` needs `start` and `install` now, attests the setup file too, and `draft` adds it.
+- **A bug that V10 left, found by the trial.** V10's Stage 4 renamed "Read again, or another drive" to "Back to the start", and `scripts/try-window.ps1` still waited for the old name. Only a release runs it, so CI didn't see it. In the first trial, both window jobs waited 300 s for it after C: was read. Fixed. `try-window.ps1` now also says what the window shows when it waits in vain, its own words only and nothing that looks like a path, and whether the helper is running.
+
+**The trial,** `v0.4.0-rc.1` through `workflow_dispatch` on this branch, not `v0.5.0-rc.1`: `package.ps1` takes only a tag of the version in `Cargo.toml`, and 0.5.0 is Stage 4. The third run (`50724526776`) was green in every job.
+- `install`: installed in 1.6 s, 135 files of 11,430,756 bytes. In the Start menu, and in the list of programs as 0.4.0. The window read C: of the runner, with the answer after 27.4 s (1.1 GB in 7 days, 8 lines). Uninstalled in 0.5 s, and nothing was left in Program Files, the Start menu, the desktop or the registry.
+- `start`, the zip as before: the answer after 21.5 s, and the message without WebView2 in the container.
+- The draft had the setup (2,303,894 bytes), the zip (3,285,524 bytes) and `SHA256SUMS.txt`. Downloaded here, both passed `sha256sum --check` and `gh attestation verify`. Setup `7024d9f62dd82700d25f2904a916a04afb336e3bf84e1514616f28c26bb2dbe1`, zip `3e4ed7b75d91be9d4a22b1843bd1ff5a55f48116be8a7752f97e75285dafc4d3`. **The draft was deleted** by its id, because a draft of V9 has the same tag. The two files are kept in `D:\tmp\whatfilled-v11-rc\`, outside the repo, for Stage 3.
+- In the second run, `install` was green, and `start` read C: from the zip and still had no answer after 300 s. The third run read it in 21.5 s, with the same code apart from the new text. Not explained, see "After These Stages".
+
+**Local:** `package.ps1` made both files here (setup 2,301,855 bytes, zip 3,070,668), and the script that NSIS gets has the three programs, the licences and the hooks. `cargo clippy` and `cargo test` of `ui` pass with the new `tauri.conf.json` (30 tests). The setup file was not run here: that is Stage 3, with Charlie at the admin prompt.
+
+**Not filed:** the timeout of the second run fails the filing test, because the next release runs the same job, and a second timeout would show there. It goes under "After These Stages". The old trial drafts `v0.2.0-rc.1`, `v0.3.0-rc.1` and `v0.4.0-rc.1` of earlier logs are still on GitHub, and were not touched.
 
 ---
 
@@ -141,3 +155,5 @@ _Pending._
 - WhatFilled installs like any other program, and v0.5.0 brings read again and compare to people.
 - **Next:** the winget request on Charlie's word, then SignPath once some people use it (`NOW.md`). The USN journal and the backup checker stay deferred (`PLAN.md`).
 - Residue goes here, not into tickets: wait times, prompts and the exact files the installer writes, as measured once.
+- Stage 2: in one trial run (`50721712106`), the `start` job had no answer from C: after 300 s, with the window from the zip. In the next run, the same job read it in 21.5 s. `try-window.ps1` now says what the window shows when this happens. Seen once.
+- Stage 2: the trial drafts `v0.2.0-rc.1`, `v0.3.0-rc.1` and `v0.4.0-rc.1` of earlier logs are still on GitHub. Only Charlie can see them.
