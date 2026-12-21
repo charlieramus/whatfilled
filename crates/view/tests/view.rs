@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use whatfilled_arrivals::{Category, LARGE, Period, Sum, arrived, may_have_grown};
+use whatfilled_arrivals::{Age, Ages, Category, LARGE, Period, Sum, arrived, may_have_grown};
 use whatfilled_ntfs::{Entry, FileReference, Listing, Name};
 use whatfilled_view::*;
 
@@ -875,4 +875,52 @@ fn an_empty_list() {
     assert_eq!(view.light(&layout, ALWAYS), [Light::default()]);
     assert_eq!(view.timeline(&[1, 2], 3).days.len(), 2);
     assert_eq!(view.total(ALWAYS), Sum::default());
+}
+
+#[test]
+fn the_ages_of_every_block_are_all_of_it() {
+    const DAY: u64 = 24 * 3600 * 10_000_000;
+    // Every date is some number of months, and some are missing or after `now`.
+    let mut listing = mixed(3000);
+    for entry in &mut listing.entries {
+        entry.created *= 30 * DAY;
+        entry.modified *= 30 * DAY;
+        for name in &mut entry.names {
+            name.created *= 30 * DAY;
+        }
+    }
+    let now = 36 * 30 * DAY;
+    let view = View::new(listing);
+    let mut expected = Ages::default();
+    let files = view.listing().entries.iter();
+    for file in files.filter(|entry| !entry.is_directory) {
+        expected.add(Age::of(file, now), file.on_disk);
+    }
+    assert!(expected.0.iter().all(|sum| sum.bytes > 0), "{expected:?}");
+
+    let folders = view.listing().entries.iter().enumerate();
+    let folders = folders.filter(|(_, entry)| entry.is_directory);
+    let folders = folders.map(|(at, _)| Item::At(at)).skip(1).step_by(9);
+    let groups = [Item::Drive, Item::NtfsOwn, Item::Unknown];
+    for folder in groups.into_iter().chain(folders) {
+        let layout = view.layout(folder, CANVAS).unwrap();
+        let (total, blocks) = view.ages(&layout, now);
+        // The totals are about the whole drive, whatever the map shows.
+        assert_eq!(total, expected);
+        assert_eq!(blocks.len(), layout.blocks.len());
+        for (block, ages) in layout.blocks.iter().zip(&blocks) {
+            assert_eq!(ages.iter().sum::<u64>(), block.sum.bytes, "{block:?}");
+            if let Kind::File(at) = block.kind {
+                let age = Age::of(&view.listing().entries[at], now) as usize;
+                assert_eq!(ages[age], block.sum.bytes);
+            }
+        }
+        if folder == Item::Drive {
+            assert_eq!(blocks[0], expected.0.map(|sum| sum.bytes));
+        }
+    }
+    // NTFS's own files count as any others do.
+    let layout = view.layout(Item::NtfsOwn, CANVAS).unwrap();
+    let (_, blocks) = view.ages(&layout, now);
+    assert_eq!(blocks[0].iter().sum::<u64>(), 340 * MB);
 }

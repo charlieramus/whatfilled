@@ -1,4 +1,4 @@
-//! Measures the question `lists`, as the page asks it, and reading again, for a made-up drive with
+//! Measures the questions `lists` and `age`, as the page asks them, and reading again, for a made-up drive with
 //! 2 million files and folders. From the folder `ui`:
 //!
 //!     cargo run --release -p whatfilled-bridge --example speed
@@ -29,6 +29,22 @@ fn main() {
         let (median, longest) = (times[4], times[8]);
         println!("{days} days: median {median:.0} ms, longest {longest:.0} ms, {length} bytes");
     }
+
+    // How old everything is, with a map in the size of the window.
+    let map = r#"{"ask":"map","folder":"drive","width":1200,"height":456,"title":20,"edge":3}"#;
+    let blocks = session.ask(map).matches(r#""rect""#).count();
+    let mut times: Vec<f64> = Vec::new();
+    let mut length = 0;
+    for _ in 0..9 {
+        let start = Instant::now();
+        length = session.ask(r#"{"ask":"age","map":1}"#).len();
+        times.push(start.elapsed().as_secs_f64() * 1000.0);
+    }
+    times.sort_by(f64::total_cmp);
+    let (median, longest) = (times[4], times[8]);
+    println!(
+        "age, {blocks} blocks: median {median:.1} ms, longest {longest:.1} ms, {length} bytes"
+    );
 
     // Reading again: the first reading is kept small, and compared with a second one in which some
     // files grew, and some records were used again.

@@ -11,6 +11,7 @@
 //!
 //! [`label`] says in a few words what some well-known files and folders are.
 //! [`Category`] says what kind of file something is, by the ending of its name.
+//! [`Age`] says for how long a file has been on the drive without a change.
 //!
 //! All dates count 100 ns units since 1601, in UTC, as NTFS does.
 
@@ -27,6 +28,7 @@
     clippy::unreachable
 )]
 
+mod age;
 mod by_date;
 mod categories;
 mod compare;
@@ -37,6 +39,7 @@ use std::cmp::Reverse;
 
 use whatfilled_ntfs::{Entry, Listing};
 
+pub use age::{Age, Ages};
 pub use by_date::{ByDate, Dated};
 pub use categories::{Category, ending};
 pub use compare::{Before, Change, Changes, Comparison, Gone, GoneFile, GoneFrom, NAMED, compare};

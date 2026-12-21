@@ -65,3 +65,28 @@ fn reading_again_compares_with_the_first_reading() {
     let changed = total("new") + total("grew") - total("shrank") - total("gone");
     assert_eq!(before - now, changed);
 }
+
+#[test]
+fn the_ages_of_every_block_are_all_of_it() {
+    let mut demo = Demo::new(NOW).unwrap();
+    let mut ask = |question: &str| -> Value {
+        let answer: Value = serde_json::from_str(&demo.ask(question)).unwrap();
+        answer["ok"].clone()
+    };
+    let map = r#"{"ask":"map","folder":"drive","width":1200,"height":456,"title":20,"edge":3}"#;
+    let map = ask(map);
+    let ages = ask(r#"{"ask":"age","map":1}"#);
+    let sum = |steps: &Value| -> u64 {
+        let steps = steps.as_array().unwrap().iter();
+        steps.map(|bytes| bytes.as_u64().unwrap()).sum()
+    };
+    let blocks = map["blocks"].as_array().unwrap();
+    assert!(blocks.len() > 500);
+    assert_eq!(ages["blocks"].as_array().unwrap().len(), blocks.len());
+    for (at, block) in blocks.iter().enumerate() {
+        assert_eq!(sum(&ages["blocks"][at]), block["bytes"], "block {at}");
+    }
+    for (at, step) in ages["steps"].as_array().unwrap().iter().enumerate() {
+        assert_eq!(step["bytes"], ages["blocks"][0][at]);
+    }
+}

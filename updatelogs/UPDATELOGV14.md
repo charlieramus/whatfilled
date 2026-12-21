@@ -89,7 +89,19 @@ answer takes for a large made-up list, and its size in bytes.
 
 ## Stage 2 Report
 
-_Pending._
+**The step of a file** is `Age::of` in `crates/arrivals/src/age.rs`. It counts from the later of `arrived_on`, the same date that "arrived" uses, and the modified date, up to when the list was finished. The limits are 30, 183, 365 and 730 days, and the moment of a limit itself still belongs to the younger step. These are days and not calendar months, so the answer doesn't depend on the time zone.
+
+**"Unknown"** is a file whose later date is in the future, by however little, or that has no date in one of the two places (a zero in NTFS). One missing date is enough: it could be the later one, so the other one can't tell the age. It is a group of its own at the end, and never the newest step.
+
+**In each block:** `View::ages` goes through all files once, and `Layout::parts_of` adds up the bytes of the six groups for each block with everything inside it. For every block, they add up to exactly its bytes. NTFS's own files, and files whose folder could not be found, are counted like any others.
+
+**The question** is `{"ask":"age","map":1}`. The answer has `steps`, the files and bytes of all six for the whole drive with the words for the page, also those with nothing in them, and `blocks`, six numbers for each block of the map. An old number of a map is an error, as for the light. The check for that was there twice, and is one function now.
+
+**How long it takes,** for the made-up list with 2 million files and folders and a map of 1200 × 456 with 2,695 blocks: 57 ms (the median of 9, the longest 68), and 125,892 bytes. It is asked once for each map or change to the tab, and never by the slider, so nothing is prepared or kept in memory for it.
+
+**Tests,** 6 new ones. `crates/arrivals`: both sides of each limit, for either date as the later one; a copied file with an old modified date and an unzipped one with only the date of its name; and future and missing dates. `crates/view`: the sum for every block of the drive, of the two groups and of every ninth folder, on a list with all six groups, NTFS's own files and lost ones. `ui/bridge`: the question. `ui/demo`: the sum for every block of the made-up disk. `questions.json` has the question twice, so the WebAssembly is checked with it too.
+
+**Checked:** fmt, clippy and all tests in both workspaces (200 and 35), the WebAssembly build, the demo build (161,117 bytes as a download, 2,423 more), 31 tests with `node --test`, and the browser test in Chrome 159 (12 parts).
 
 ---
 
