@@ -19,7 +19,7 @@ Statuses: `planned` · `in progress` · `done` · `abandoned`
 | 9 | v0.4.0 3/3: how full the drive is, and the release | done | 2026-12-20 | Windows' free space on the first screen, the answer and the command; v0.4.0 |
 | 10 | v0.5.0 1/2: read again and compare | done | 2026-12-20 | "Read again" and a comparison of two readings in memory, by record; not released |
 | 11 | v0.5.0 2/2: the installer and the release | done | 2026-12-21 | An NSIS installer for all users in Program Files beside the zip (`ui/app/tauri.conf.json`, `installer.nsh`, `package.ps1`), installed, read with and uninstalled by CI (`try-installer.ps1`) and by Charlie on C: with nothing left; version 0.5.0; winget manifests for `nullsoft`/machine, with the checksum of the public setup; v0.5.0, published before the test with a second person, which still has not happened |
-| 12 | v0.6.0 1/4: what is gone, by name | planned | | |
+| 12 | v0.6.0 1/4: what is gone, by name | done | 2026-12-21 | The first reading keeps the names of files of 1 MB or more (`Names` in `crates/arrivals/src/compare.rs`; 39,281 files and 2.5 MB on C:), and "Gone" lists them with their old path above the folders, in the window and the demo; `README.md` and `LIMITS.md` say so; not released |
 | 13 | v0.6.0 2/4: the map's borders, and pink for gone | planned | | |
 | 14 | v0.6.0 3/4: map tabs and Age | planned | | |
 | 15 | v0.6.0 4/4: Downloaded, and the release | planned | | |

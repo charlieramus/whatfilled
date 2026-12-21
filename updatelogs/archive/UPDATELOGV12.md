@@ -150,7 +150,19 @@ Don't say that v0.6.0 is done: V13 to V15 are still to come.
 
 ## Stage 3 Report
 
-_Pending._
+**Done. The documents say which names are kept, and all checks pass here. v0.6.0 is not done: V13 to V15 are still to come.**
+
+- **`README.md`:** the promise now says that a small part of the first reading is kept, with the names of files of 1 MB or more and of their folders, only in memory, and when it is gone: when the window closes, another drive is read, or the second reading fails. "Read again" says that gone files of 1 MB or more are listed by name.
+- **`LIMITS.md`:** "What is gone has no name" is now "Small files that are gone have no name", with the 1 MB limit and what is still by folder only. A new point says that "gone" doesn't say why. "Saving by replacing is gone and new" was there already.
+- **`docs/design.md`:** the rule about the gone list. Nothing else in `docs/` was about it.
+- **`PLAN.md` did not change.** "Keeps nothing: no scan and no history is written" still fits, and so does "both are only in memory, and gone when it closes". Nothing new is written to the disk.
+- **`NOW.md`:** V12 in the table, "New for v0.6.0, not released yet", the point under "Could be better" removed, and V13 is next. Under "Not proven yet": nobody has read again on C: in the window with this list.
+
+**Checked here:** fmt, clippy, `cargo deny check` and all tests in both workspaces (193 and 31), the WebAssembly build, the demo build, 29 tests with `node --test`, and the browser test in Chrome 159.
+
+**CI and fuzzing** run on the commit that has this report, so their result can't be in it. It is in the message of the merge.
+
+**Skipped:** Firefox here (CI runs it), and a release build, as decided.
 
 ---
 
@@ -158,3 +170,6 @@ _Pending._
 - Reading again answers "what exactly was deleted?" for every file of 1 MB or more.
 - **V13 inherits** the gone files with their folder of today, which is what pink on the map needs.
 - Residue goes here, not into tickets.
+- A comparison holds the names of all large files of the first reading, not only of the gone ones (2.5 MB on C:). It is not worth more code.
+- Reading again on C: in the window, with this list, was not tried. V15's release needs that anyway.
+- On `main`, `README.md` says which names are kept, but the published v0.5.0 keeps none and lists gone files by folder only. That is so until V15's release.
