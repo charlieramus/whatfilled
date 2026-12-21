@@ -82,7 +82,10 @@ draft with both, its checksums and attestations, and the new job passes. Delete 
 
 ## Stage 2 Report
 
-_Pending._
+_In progress (red)._ Built here, not yet tried in CI.
+- **Done:** NSIS through Tauri's bundler (`ui/app/tauri.conf.json`, `ui/app/installer.nsh`), `scripts/package.ps1` makes `whatfilled-v0.4.0-windows-x64-setup.exe` (2,301,855 bytes) beside the zip and puts both in `SHA256SUMS.txt`, `scripts/try-installer.ps1`, and the `install` job, attestation and draft in `.github/workflows/release.yml`.
+- **Not yet checked:** the trial draft and the new job. The trial is `v0.4.0-rc.1` through `workflow_dispatch`, because `package.ps1` takes only a tag of the version in `Cargo.toml`, and 0.5.0 is Stage 4.
+- **Next step:** `gh workflow run release.yml --ref updatelog/v11 -f tag=v0.4.0-rc.1`, read the `install` job's output, check the draft's checksums and `gh attestation verify` for both files, then delete the draft.
 
 ---
 

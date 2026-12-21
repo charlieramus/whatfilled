@@ -1,5 +1,6 @@
 {
   "productName": "WhatFilled",
+  "mainBinaryName": "whatfilled-window",
   "identifier": "io.github.charlieramus.whatfilled",
   "build": { "frontendDist": "../page" },
   "app": {
@@ -11,5 +12,19 @@
       "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     }
   },
-  "bundle": { "active": false }
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "Charlie Ramus",
+    "shortDescription": "Shows what arrived on a Windows drive, and when.",
+    "icon": ["icons/icon.ico"],
+    "windows": {
+      "webviewInstallMode": { "type": "skip" },
+      "nsis": {
+        "installMode": "perMachine",
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "installer.nsh"
+      }
+    }
+  }
 }

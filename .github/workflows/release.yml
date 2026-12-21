@@ -23,6 +23,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # For the installer. The same version as in scripts/package.ps1.
+      - run: cargo install tauri-cli --version 2.13.1 --locked
       - run: ./scripts/package.ps1 -Tag $env:TAG
         env:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
@@ -59,8 +61,23 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "whatfilled-window.exe without WebView2: $LASTEXITCODE" }
           exit 0
 
+  # The installer on a plain Windows: install, start the window from Program Files and read C:,
+  # uninstall, and check that nothing is left. The programs run as admin here too.
+  install:
+    needs: build
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - run: ./scripts/try-installer.ps1 -Setup (Get-Item release\*-setup.exe).FullName -Read C
+
   attest:
-    needs: start
+    needs: [start, install]
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -72,7 +89,9 @@ jobs:
           path: release
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: release/*.zip
+          subject-path: |
+            release/*.zip
+            release/*-setup.exe
 
   draft:
     needs: attest
@@ -91,6 +110,7 @@ jobs:
         run: |
           sha256sum --check SHA256SUMS.txt
           zip=$(echo whatfilled-*-windows-x64.zip)
+          setup=$(echo whatfilled-*-windows-x64-setup.exe)
           tag=${zip#whatfilled-}
           tag=${tag%-windows-x64.zip}
           trial=
@@ -100,4 +120,4 @@ jobs:
           if [ "$GITHUB_REF_TYPE" != tag ]; then target="--target $GITHUB_SHA"; fi
           gh release create "$tag" --draft $trial $target --title "WhatFilled $tag" \
             --notes "How to check and run this: https://github.com/$GH_REPO#download" \
-            "$zip" SHA256SUMS.txt
+            "$setup" "$zip" SHA256SUMS.txt
