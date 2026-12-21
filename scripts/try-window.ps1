@@ -56,6 +56,13 @@ function Wait-For([string]$What, [int]$Seconds, [scriptblock]$Find) {
         if ($program.HasExited) { throw "It ended with $($program.ExitCode) before: $What" }
         Start-Sleep -Milliseconds 100
     }
+    # What the window shows instead: its own words only, without anything that looks like a path.
+    if (Get-Variable screen -ErrorAction SilentlyContinue) {
+        $shown = $screen.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) |
+            ForEach-Object { $_.Current.Name } | Where-Object { $_ -and $_ -notmatch '[\\/:]' } | Select-Object -Unique -First 30
+        Write-Host "The window shows: $($shown -join ' | ')"
+    }
+    Write-Host "The helper is $(if (Get-Process whatfilled-helper -ErrorAction SilentlyContinue) { 'running' } else { 'not running' })."
     throw "Not within $Seconds s: $What"
 }
 
