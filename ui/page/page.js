@@ -1,7 +1,7 @@
 // Everything on the page once a drive was read. `ask` takes a question for ui/bridge and gives the
 // answer. Where it comes from is up to start.js: the window or the demo.
 
-import { draw, light, markGone, nextBlock, within } from "./map.js";
+import { draw, light, markGone, nextBlock, stack, within } from "./map.js";
 import { report } from "./report.js";
 import {
   changed,
@@ -26,6 +26,9 @@ import { bars, biggestOf, dayStarts, daysIn, last, moved, position, words } from
 const LINES = 8;
 /** The lists take longer than the map on a large drive, so they wait until the slider rests. */
 const REST = 250;
+
+/** Under the large line about the age. It must never sound like advice. */
+const AGE_NOTE = "Counted from when a file arrived or last changed, whichever is later. Not from when it was last used.";
 
 const $ = (id) => document.getElementById(id);
 
@@ -82,14 +85,19 @@ export async function show(asked, reveal, readAgain) {
   /** Only files of this kind are lit on the map. Null for all of them. Nothing else on the page goes
    * by it: the answer, the lists and the text stay about everything. */
   let kind = null;
+  /** How much on the drive has not changed for how long, once it is known: it stays the same until the
+   * drive is read again. */
+  let ages = null;
+  /** The same as `kind` for these steps, by their number. */
+  let step = null;
   let chosen = null;
   /** The block that the details are about: the chosen one, or 0 for the folder that fills the map. */
   let told = null;
   /** The file that the details are about if it is too small for a block, and its light. */
   let alone = null;
   let aloneLit = null;
-  /** What kind of file the details are about, or undefined if it is not one file. */
-  let toldKind;
+  /** The answer about the file that the details are about. For anything else, it has no kind. */
+  let toldInfo = null;
   /** What is chosen again when the map is drawn again. `isHere` is true for a file in the folder that
    * fills the map, which is chosen even if it has no block. */
   let wanted = null;
@@ -269,7 +277,7 @@ export async function show(asked, reveal, readAgain) {
     try {
       while (again) {
         again = false;
-        const [asked, showing, during] = [map, tab, { period, file: alone, kind }];
+        const [asked, showing, during] = [map, tab, { period, file: alone, kind, step }];
         let answer = null;
         try {
           answer = await ask({ ...showing.question(during), map: asked.map });
@@ -281,7 +289,7 @@ export async function show(asked, reveal, readAgain) {
         if (asked !== map || showing !== tab || !answer) continue;
         lit = { ...showing.lit(answer, during), tab: showing };
         aloneLit = { of: during.file, ...answer.file };
-        light(drawn, map, lit);
+        (showing.paint ?? light)(drawn, map, lit);
         markGone($("gone-marks"), map, lit.gone ?? []);
         showing.key(during);
         showInChosen();
@@ -441,7 +449,7 @@ export async function show(asked, reveal, readAgain) {
       const what = filesOf(lit.kind);
       const part = of === bytes ? "all" : of > 0 ? size(of) : "none";
       if (!isFile) text += `, ${part} of it ${what}`;
-      else if (toldKind !== lit.kind) text += `. It is not lit, because only ${what} are`;
+      else if (toldInfo.kind !== lit.kind) text += `. It is not lit, because only ${what} are`;
     }
     if (hasGrown) text += isFile ? ". It may have grown" : ". A large file in it may have grown";
     return `${text}.`;
@@ -468,7 +476,7 @@ export async function show(asked, reveal, readAgain) {
     const isSame = () => asked === map && told === at && item === (alone ?? block.item);
     const info = item === null ? null : await ask({ ask: "details", item });
     if (!isSame()) return;
-    toldKind = info?.kind;
+    toldInfo = info;
 
     let title = "Many small files and folders together";
     if (info?.paths.length) title = info.paths.map((text) => path(letter, text)).join(" and ");
@@ -773,6 +781,64 @@ export async function show(asked, reveal, readAgain) {
     $("unknown").textContent = `${count(unknown, "file")} could not be read in one of the two readings, and are in none of these.`;
   }
 
+  // For how long nothing changed
+
+  /** The large line, and how many files that is: the oldest step that has something in it, and so all
+   * that is at least that old. */
+  function oldest() {
+    const limits = ["30 days", "6 months", "1 year", "2 years"];
+    const at = ages.slice(0, 5).findLastIndex(({ files }) => files > 0);
+    if (at < 1) return { text: "Nothing is known to be unchanged for more than 30 days", files: 0 };
+    const { files, bytes } = ages[at];
+    return { text: `${size(bytes)} has not changed for more than ${limits[at - 1]}`, files };
+  }
+
+  function setStep(next) {
+    step = next;
+    pressStep();
+    const { age } = ages[step] ?? {};
+    const only = age === "unknown" ? "what has no known age" : `what has not changed for ${age}`;
+    $("spoken").textContent = age ? `Only ${only} is lit on the map.` : "Everything is lit on the map.";
+    run(showLight);
+  }
+
+  function pressStep() {
+    for (const row of $("age-key").querySelectorAll("button")) {
+      row.setAttribute("aria-pressed", String(Number(row.value) === step));
+    }
+  }
+
+  /** The key is the way to light one step too. */
+  function fillAges() {
+    const rows = ages.map(({ age, files, bytes }, at) => {
+      const row = button(undefined, () => setStep(step === at ? null : at));
+      row.value = at;
+      row.title = "Light only this on the map";
+      row.disabled = files === 0;
+      const colour = element("i", undefined, "key");
+      colour.style.background = `var(--step-${at})`;
+      row.append(colour, element("span", age), " ", element("b", files > 0 ? size(bytes) : "nothing"));
+      return row;
+    });
+    $("age-key").replaceChildren(...rows);
+    pressStep();
+  }
+
+  function ageInChosen() {
+    const block = map.blocks[told];
+    if (alone !== null || (!block.is_folder && block.item !== null)) {
+      const { age, arrived, modified } = toldInfo;
+      if (age === "unknown") return "For how long it has not changed is unknown: a date is missing or in the future.";
+      return `Not changed for ${age}, since ${arrived >= modified ? "it arrived" : "its last change"}.`;
+    }
+    // The oldest first, as the large line, and without what is not there.
+    const parts = lit.parts[told].flatMap((bytes, at) => (bytes > 0 ? [[ages[at].age, bytes]] : []));
+    const unknown = parts.at(-1)?.[0] === "unknown" ? parts.pop() : null;
+    const texts = parts.reverse().map(([age, bytes], at) => `${size(bytes)} ${at === 0 ? "not changed " : ""}for ${age}`);
+    if (unknown) texts.push(`${size(unknown[1])} unknown`);
+    return texts.length > 0 ? `${texts.join(", ")}.` : "";
+  }
+
   // The tabs
 
   /** Everything that differs from tab to tab. All of them show the same blocks in another way, so a
@@ -786,6 +852,7 @@ export async function show(asked, reveal, readAgain) {
    * - `spoken`: the same for a screen reader, in sentences.
    * - `question`: what it asks about the blocks of the map. The number of the map is added to it.
    * - `lit`: makes from the answer what `light` in map.js needs.
+   * - `paint`: what draws that on the blocks, if it is not `light`.
    * - `key`: writes what the colours mean, once `lit` is there.
    * - `inChosen`: its line in the details of a block or file. */
   const tabs = {
@@ -793,7 +860,7 @@ export async function show(asked, reveal, readAgain) {
       name: "Arrived",
       isThere: true,
       hasPeriod: true,
-      only: ["lengths", "shown", "old-key", "period", "lists"],
+      only: ["lengths", "shown", "old-key", "period", "lists", "as-text"],
       top() {
         $("also").textContent = alsoText;
         // While the slider moves, the light of the map is there before the lists.
@@ -823,7 +890,7 @@ export async function show(asked, reveal, readAgain) {
       name: "Changes",
       isThere: compared !== null,
       hasPeriod: false,
-      only: ["shown", "gone-key", "changes"],
+      only: ["shown", "gone-key", "changes", "as-text"],
       top() {
         $("answer").textContent = changedHeadline();
         $("files").textContent = changedSpace();
@@ -842,6 +909,32 @@ export async function show(asked, reveal, readAgain) {
         $("gone-here").textContent = `Gone${here}`;
       },
       inChosen: changedInChosen,
+    },
+    age: {
+      name: "Age",
+      isThere: true,
+      hasPeriod: false,
+      only: ["age-key"],
+      top() {
+        // Known after the first answer about the map, and `key` comes back here then.
+        if (!ages) return;
+        const { text, files } = oldest();
+        $("answer").textContent = text;
+        $("files").textContent = about({ files });
+        $("also").textContent = AGE_NOTE;
+      },
+      spoken: () => (ages ? [`${oldest().text}.`, AGE_NOTE] : []),
+      question: () => ({ ask: "age" }),
+      lit: ({ steps, blocks: parts }, { step: only }) => ({ steps, parts, only }),
+      paint: stack,
+      key() {
+        if (ages) return;
+        ages = lit.steps;
+        fillAges();
+        this.top();
+        speak();
+      },
+      inChosen: ageInChosen,
     },
   };
   /** The one that is on the page. */

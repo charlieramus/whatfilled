@@ -388,7 +388,7 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         await page.wait(READY);
         const text = (css) => page.run(`return document.querySelector(${JSON.stringify(css)})?.textContent`);
         const hidden = (id) => page.run(`return document.getElementById("${id}").hidden`);
-        assert.equal(await hidden("tabs"), true);
+        assert.equal(await text("#tabs"), "ArrivedAge");
         assert.equal(await hidden("changes"), true);
         // What it does, for a screen reader too.
         const about = await page.run(`const again = document.getElementById("again");
@@ -407,7 +407,7 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.match(await text("#lit"), /^New or grown since \d\d:\d\d$/);
         const tabs = () => page.run(`return [...document.querySelectorAll("#tabs [role=tab]")]
           .map((tab) => [tab.textContent, tab.getAttribute("aria-selected"), tab.tabIndex])`);
-        assert.deepEqual(await tabs(), [["Arrived", "false", -1], ["Changes", "true", 0]]);
+        assert.deepEqual(await tabs(), [["Arrived", "false", -1], ["Changes", "true", 0], ["Age", "false", -1]]);
         assert.equal(await page.run("return document.activeElement.textContent"), "Changes");
         assert.equal(await page.run(`return document.getElementById("panel").getAttribute("aria-labelledby")`), "tab-changed");
         assert.match(await text("#new-total"), / in 8 files$/);
@@ -473,7 +473,7 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.doesNotMatch(await text("#blocks"), /gone/);
         assert.match(await text("#also"), /^Separately, \d+ large files may have grown\.$/);
         assert.equal(await text("#spoken"), `${await text("#answer")}. ${await text("#also")}`);
-        assert.deepEqual(await tabs(), [["Arrived", "true", 0], ["Changes", "false", -1]]);
+        assert.deepEqual(await tabs(), [["Arrived", "true", 0], ["Changes", "false", -1], ["Age", "false", -1]]);
 
         // With the keyboard. The folder, the mark and the place on the page stay, and the map is not
         // made again.
@@ -492,9 +492,11 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.deepEqual([here[0], here[3], here[5]], [30, false, true]);
         for (const [key, name, start, said] of [
           ["ArrowRight", "changed", "Since ", " since "],
+          ["ArrowRight", "age", "", "Not changed for "],
           ["ArrowRight", "arrived", "", " arrived "],
-          ["End", "changed", "Since ", " since "],
+          ["End", "age", "", "Not changed for "],
           ["Home", "arrived", "", " arrived "],
+          ["ArrowLeft", "age", "", "Not changed for "],
           ["ArrowLeft", "changed", "Since ", " since "],
         ]) {
           await page.press(key);
@@ -523,6 +525,81 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.equal(await text("#gone-total"), "nothing");
         assert.deepEqual([await hidden("gone-named"), await hidden("gone-folders")], [true, true]);
         assert.equal(await hidden("error"), true);
+      });
+
+      await t.test("how old everything is", async () => {
+        await page.open(DEMO);
+        await page.wait(READY);
+        const text = (css) => page.run(`return document.querySelector(${JSON.stringify(css)})?.textContent`);
+        const parts = () => page.run(`return [...document.querySelectorAll(".block")].map((block) =>
+          [block.dataset.step ?? "", block.className, block.querySelector(".part")?.getAttribute("style") ?? ""].join())`);
+        const steps = () => page.run(`return [...document.querySelectorAll(".block:not(.open)")].map((block) => block.dataset.step)`);
+        const arrived = await parts();
+        await page.click("#tab-age");
+        await page.wait(`document.querySelector("#age-key button")`);
+        const rows = await page.run(`return [...document.querySelectorAll("#age-key button")].map((row) =>
+          [row.querySelector("span").textContent, row.querySelector("b").textContent])`);
+        const names = ["up to 30 days", "30 days to 6 months", "6 months to 1 year", "1 to 2 years", "more than 2 years", "unknown"];
+        assert.deepEqual(rows.map(([name]) => name), names);
+        assert.equal(await text("#answer"), `${rows[4][1]} has not changed for more than 2 years`);
+        assert.match(await text("#files"), /^In \d+ files on C:, which has /);
+        assert.equal(await text("#spoken"), `${await text("#answer")}. ${await text("#also")}`);
+        // Nothing of the other tab, and no control that means nothing here.
+        const isHidden = `return ["lengths", "shown", "old-key", "gone-key", "period", "lists", "changes", "as-text"]
+          .every((id) => document.getElementById(id).hidden)`;
+        assert.equal(await page.run(isHidden), true);
+        assert.equal(await text("#biggest"), "");
+        // Every step is on the map, and so are blocks with more than one.
+        const all = await steps();
+        assert.deepEqual([...new Set(all)].toSorted(), ["0", "1", "2", "3", "4", "5", "mixed"]);
+        assert.doesNotMatch(await text("#blocks"), /arrived|lit/);
+
+        // One step alone, and all again.
+        await page.click("#age-key [value='4']");
+        await page.wait(`document.querySelector("[data-step=none]")`);
+        assert.equal(await text("#spoken"), "Only what has not changed for more than 2 years is lit on the map.");
+        assert.equal(await page.run(`return document.querySelector("#age-key [aria-pressed=true]").value`), "4");
+        const lit = await steps();
+        assert.deepEqual([...new Set(lit)].toSorted(), ["4", "mixed", "none"]);
+        assert.deepEqual(lit.flatMap((step, at) => (step === "4" ? [at] : [])), all.flatMap((step, at) => (step === "4" ? [at] : [])));
+        assert.match(await text("#blocks"), /Windows · \d+\.\d GB lit/);
+        // The others are grey, and nothing on this map has the orange of what arrived.
+        const colours = await page.run(`return [...new Set([...document.querySelectorAll("[data-step=none] .part")]
+          .map((part) => [getComputedStyle(part).backgroundColor, getComputedStyle(part).backgroundImage].join()))]`);
+        assert.deepEqual(colours, ["rgba(0, 0, 0, 0),none"]);
+        await page.click("#age-key [value='4']");
+        await page.wait(`!document.querySelector("[data-step=none]")`);
+        assert.deepEqual(await steps(), all);
+
+        // Which date counts: a copy has an old last change, and the virtual disk an old arrival.
+        const file = async (folders, name) => {
+          await page.click("#trail li:first-child button").catch(() => {});
+          await page.wait(`document.querySelectorAll("#trail li").length === 1`);
+          const block = (name) => `[...document.querySelectorAll(".block")].find((block) =>
+            block.querySelector(".name")?.firstChild.data.startsWith("${name}"))`;
+          for (const folder of folders) {
+            await page.wait(block(folder));
+            await page.run(`${block(folder)}.click()`);
+            await page.wait(`document.querySelector("#trail [aria-current]").textContent === "${folder}"`);
+          }
+          await page.wait(block(name));
+          await page.run(`${block(name)}.click()`);
+          await page.wait(`document.querySelector("#details .title")?.textContent.includes("${name}")`);
+          return text("#arrived-in");
+        };
+        assert.equal(await file(["VMs"], "workshop.vhdx"), "Not changed for up to 30 days, since its last change.");
+        assert.equal(await file(["Videos", "From my phone"], "VID_"), "Not changed for up to 30 days, since it arrived.");
+        assert.match(await file(["Pictures", "Action camera"], "GO00"), /^For how long it has not changed is unknown/);
+        await page.click("#trail li:first-child button");
+        await page.wait(`document.querySelectorAll("#trail li").length === 1`);
+        // A folder says all steps, the oldest first.
+        await page.press("ArrowRight");
+        await page.wait(`document.getElementById("arrived-in")?.textContent`);
+        assert.match(await text("#arrived-in"), /^\d+(\.\d)? [MG]B not changed for 1 to 2 years, .* for up to 30 days, 2\.\d GB unknown\.$/);
+        // The other tab is as it was.
+        await page.click("#tab-arrived");
+        await page.wait(`!document.querySelector("[data-step]")`);
+        assert.deepEqual(await parts(), arrived);
       });
 
       await t.test("inside another page", async () => {

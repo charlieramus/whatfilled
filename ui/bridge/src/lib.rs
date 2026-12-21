@@ -311,7 +311,12 @@ impl Session {
             Question::Details { item } => {
                 let details = self.view.details(item.into());
                 let details = details.ok_or("There is no such file or folder.")?;
-                Ok(ok(&answer::details(&self.view, item.into(), details)))
+                Ok(ok(&answer::details(
+                    &self.view,
+                    item.into(),
+                    details,
+                    self.now,
+                )))
             }
         }
     }

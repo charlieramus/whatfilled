@@ -11,7 +11,7 @@ const CLUSTER: u64 = 4096;
 const DAY: f64 = 24.0 * 36_000_000_000.0;
 const ROOT: u64 = 5;
 /// Windows was installed this many days ago. Nothing on the disk arrived earlier.
-const INSTALLED: f64 = 420.0;
+const INSTALLED: f64 = 900.0;
 
 /// The C: drive of Alex, who does not exist. Only the boot sector and the Master File Table are
 /// there, because a list of files never needs more.
@@ -100,7 +100,7 @@ impl Disk {
     }
 
     fn date(&self, days_ago: f64) -> u64 {
-        self.now.saturating_sub((days_ago * DAY) as u64)
+        self.now.saturating_add_signed((-days_ago * DAY) as i64)
     }
 
     fn record(&mut self) -> u64 {
@@ -455,6 +455,14 @@ impl Disk {
             3 * GB + 640 * MB
         };
         self.file(mail, "archive.mbox", size, 405.0, 0.2);
+
+        // The clock of this camera is most of a year ahead, so nobody can tell how old these are.
+        let camera = self.folder(pictures, "Action camera", 240.0);
+        for number in 1..=40 {
+            let filmed = -120.0 - f64::from(number);
+            let size = 40 * MB + self.size(0, 50 * MB);
+            self.file(camera, &format!("GO{number:04}.mp4"), size, 240.0, filmed);
+        }
     }
 
     fn finish(mut self) -> Vec<u8> {

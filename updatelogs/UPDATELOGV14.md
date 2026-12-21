@@ -125,7 +125,36 @@ picture of the colours in both themes before going on, and report what Charlie s
 
 ## Stage 3 Report
 
-_Pending._
+**The tab "Age"** is one more entry in `tabs`, and it is there after one reading already, so the page always has tabs now. A block of one step has its colour. A folder or a block of small files that is too small to open is stacked by share, with the oldest at the bottom and what is unknown on top (`stack` in `map.js`). It has no slider, no lengths of a period, no lists and no "Copy as text", because that text is about what arrived.
+
+**The key** has all five steps and "unknown", each with its total for the drive. The words changed since Stage 2: "30 days to 6 months" and not "up to 6 months", because that would sound as if the newer ones were in it. Each is a button that lights only its step, and a second click shows all again. A step with nothing in it can't be pressed.
+
+**The large line** is about the oldest step that has something in it: "14.2 GB has not changed for more than 2 years", "In 656 files on C:, …". Without files of that age it says "1 year", and so on, and at last "Nothing is known to be unchanged for more than 30 days". Below: "Counted from when a file arrived or last changed, whichever is later. Not from when it was last used."
+
+**The details** have both dates of a file as before, and then which one counts: "Not changed for 6 months to 1 year, since it arrived", or "since its last change". For a folder they have all steps, the oldest first.
+
+**The colours,** with their contrast to the page, and the smallest distance between two steps beside each other (OKLab × 100), as seen normally and with protanopia, deuteranopia and tritanopia (Machado 2009, complete):
+
+| | Newest to oldest | Contrast | Distance |
+|---|---|---|---|
+| Light | `#ade398` `#d5bf36` `#b5861e` `#8f4b25` `#5b1f1a` | 1.5, 1.9, 3.3, 6.6, 12.7 | 11, 12, 9, 13 |
+| Dark | `#afe29a` `#cdb936` `#b78a2c` `#a3572c` `#7e302a` | 12.0, 9.0, 5.7, 3.3, 2.0 | 12, 13, 10, 12 |
+| More contrast, light | `#64bd50` `#928a07` `#855e02` `#6b3413` `#430f0d` | 2.3, 3.6, 5.8, 9.9, 16.0 | 12, 13, 10, 12 |
+| More contrast, dark | `#c5ffaa` `#e4cc2b` `#d59c28` `#c86830` `#a73e37` | 15.4, 11.0, 7.3, 4.6, 2.9 | 12, 13, 11, 11 |
+
+The lightness goes down at every step, in all four and with each kind of colour blindness. The third step is the nearest to the orange of "Arrived" (11 to 12), and with protanopia or deuteranopia it is nearly the same colour. The two are never on the map together, and the key says which one it is. "Unknown" is grey with lines. In contrast themes, the steps have no colours: lines that get thicker, up to a full block. Names are dark on the three newer steps and light on the two oldest, with at least 5.3 to 1 in light and dark. On a block with several steps they have a grey ground.
+
+**Charlie** saw pictures of the map in light, dark and with one step lit on 2026-12-21, and said: keep the colours. Charlie also confirmed that the tabs stand above the large line.
+
+**A mistake that only a picture showed:** with one step lit, all other blocks were orange instead of grey. The browser test checks that now.
+
+**The mark** around a chosen block has a thin line inside now, in the colour of the page, in all tabs. Without it, it was lost on the darkest step.
+
+**The made-up disk** was set up 900 days ago and not 420, so that Windows' own files are older than 2 years. It has 40 videos from a camera with a clock that is ahead, for "unknown". They take 2.2 GB, so the drive has 97.3 GB free, and not 99.5. The demo's two pictures still show the old number, and are made again in V15.
+
+**Tests:** 1 new one for the disk (at least 2 GB of every step), the age in the details, the keyboard with three tabs, and one new part of the browser test: the key, the large line, what is not there, all steps on the map, one step alone and back, the three kinds of details, and that "Arrived" is the same afterwards.
+
+**Checked:** fmt, clippy and all tests in both workspaces (201 and 35), the WebAssembly build, the demo build (161,283 bytes as a download), 31 tests with `node --test`, and the browser test in Chrome 159 (13 parts). Looked at in light, dark, more contrast, both forced colours and at 360 pixels, where nothing is wider than the page.
 
 ---
 

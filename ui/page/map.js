@@ -86,8 +86,11 @@ export function light(drawn, { blocks }, lit) {
     if (!block) return;
     const { bytes, rect } = blocks[at];
     const share = bytes > 0 ? Math.min(1, arrived[at] / bytes) : 0;
-    const { classList } = block.outside;
+    const { classList, dataset } = block.outside;
     if (!block.isOpen) {
+      // From another tab.
+      block.part.style.background = "";
+      delete dataset.step;
       // What arrived is never too small to see.
       const height = share > 0 ? Math.max(2, share * rect[3]) : 0;
       block.part.style.height = `${height}px`;
@@ -104,6 +107,40 @@ export function light(drawn, { blocks }, lit) {
       const isPart = share > 0 && share < 0.995;
       block.more.textContent = [isPart ? `${size(arrived[at])} ${what}` : size(bytes), ...lost].join(", ");
     }
+  });
+}
+
+/** Fills the blocks with the colours of steps. `parts` has the bytes of each step for each block. Where
+ * there is more than one, they are stacked by their share, with the oldest at the bottom and what is
+ * unknown on top. With `only`, that step alone is lit. */
+export function stack(drawn, { blocks }, { parts, only }) {
+  drawn.forEach((block, at) => {
+    if (!block) return;
+    const { bytes, rect } = blocks[at];
+    const own = parts[at];
+    const lit = only === null ? null : own[only];
+    if (!block.isOpen) {
+      const { classList, dataset } = block.outside;
+      classList.remove("full", "some", "grown");
+      const there = own.flatMap((amount, step) => (amount > 0 && (lit === null || step === only) ? [step] : []));
+      const isWhole = there.length === 1 && own[there[0]] === bytes;
+      dataset.step = isWhole ? there[0] : there.length > 0 ? "mixed" : "none";
+      block.part.style.height = "100%";
+      // Each layer goes from the bottom to the top of its step, and lies over those after it.
+      const order = [4, 3, 2, 1, 0, 5].filter((step) => there.includes(step));
+      let up = 0;
+      const layers = order.map((step) => {
+        up += (100 * own[step]) / bytes;
+        // One step alone is never too small to see, as what arrived.
+        const height = lit === null ? `${up}%` : `${Math.max(2, (up * rect[3]) / 100)}px`;
+        return `var(--step-${step}) bottom / 100% ${height} no-repeat`;
+      });
+      block.part.style.background = isWhole ? `var(--step-${there[0]})` : layers.join(", ") || "none";
+    }
+    if (!block.more) return;
+    const isPart = lit > 0 && lit / bytes < 0.995;
+    if (block.isOpen) block.more.textContent = lit > 0 ? ` · ${size(lit)} lit` : "";
+    else block.more.textContent = isPart ? `${size(lit)} lit` : size(bytes);
   });
 }
 

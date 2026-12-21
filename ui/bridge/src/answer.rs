@@ -431,6 +431,9 @@ pub struct Info<'a> {
     /// What kind of file it is. Left out for folders.
     #[serde(skip_serializing_if = "Option::is_none")]
     kind: Option<&'static str>,
+    /// For how long it has not changed. Left out for folders.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    age: Option<&'static str>,
     #[serde(flatten)]
     sum: Amount,
     arrived: Option<i64>,
@@ -449,7 +452,7 @@ struct Folder<'a> {
     leads_on: bool,
 }
 
-pub fn details(view: &View, item: Item, details: Details) -> Info<'_> {
+pub fn details(view: &View, item: Item, details: Details, now: u64) -> Info<'_> {
     let folders = details.folders.into_iter().map(|folder| Folder {
         item: folder.into(),
         name: name(view, folder),
@@ -459,9 +462,15 @@ pub fn details(view: &View, item: Item, details: Details) -> Info<'_> {
         Item::At(at) => view.category(at).map(Category::words),
         _ => None,
     };
+    let file = match item {
+        Item::At(at) => view.listing().entries.get(at),
+        _ => None,
+    };
+    let file = file.filter(|entry| !entry.is_directory);
     Info {
         folders: folders.collect(),
         kind,
+        age: file.map(|file| Age::of(file, now).words()),
         item: item.into(),
         is_folder: details.is_folder,
         label: details.paths.iter().find_map(|path| label(path)),

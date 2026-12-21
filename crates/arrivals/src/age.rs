@@ -55,13 +55,14 @@ impl Age {
         }
     }
 
-    /// As the page says it, after "not changed for".
+    /// As the page says it, after "not changed for". Both ends, because the steps are never added up:
+    /// "up to 1 year" would sound as if the newer ones were in it.
     pub fn words(self) -> &'static str {
         match self {
             Age::Month => "up to 30 days",
-            Age::HalfYear => "up to 6 months",
-            Age::Year => "up to 1 year",
-            Age::TwoYears => "up to 2 years",
+            Age::HalfYear => "30 days to 6 months",
+            Age::Year => "6 months to 1 year",
+            Age::TwoYears => "1 to 2 years",
             Age::Older => "more than 2 years",
             Age::Unknown => "unknown",
         }
