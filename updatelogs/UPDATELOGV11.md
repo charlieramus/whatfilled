@@ -122,7 +122,23 @@ passes. Report what Windows showed that a first user would find strange.
 
 ## Stage 3 Report
 
-_Pending._
+**Charlie installed the rc's setup on this PC, read C: and read again with it, and uninstalled it from Windows' settings. Nothing of it was left, and nothing that was searched had a name from C: that WhatFilled wrote. The winget manifests are for 0.5.0 and the installer now, and pass `winget validate`. Nothing was sent.**
+
+The setup was `whatfilled-v0.4.0-rc.1-windows-x64-setup.exe` from Stage 2's trial (`7024d9f6…`, checked against its `SHA256SUMS.txt`). An earlier session had installed it at 21:48 and left no notes. So I removed that install first, with `uninstall.exe /S` and one admin prompt (2.9 s, and nothing was left), and the walkthrough started from nothing.
+
+**The walkthrough, 2026-12-20:**
+- **Install.** The setup was started at 22:31:49. Windows showed one admin prompt, **"Unknown publisher"**, and no SmartScreen warning, as the file came from this disk and not from a browser. The last file was written at 22:31:53, so the prompt, the installer's pages and the copying took about 4 s together. The window started at 22:31:56, from the installer's last page. It wrote 135 files of 11,430,756 bytes to `C:\Program Files\WhatFilled`, the same as in CI, and "WhatFilled" in the Start menu. There was no desktop shortcut, for this user or for all users, and no new folder in `%LOCALAPPDATA%`.
+- **Read C: and read again.** Charlie read C:, then read again, which said that about 45 MB had arrived since the first reading. Charlie: "looked good". Only one reading was timed: the helper ran from 23:37:57 to 23:38:12, 14.3 s from its start to its end. My process logger had a gap from 23:12 to 23:37, so that was probably the second reading, but it isn't certain. The window was closed with its X at 23:38:55, and no WhatFilled program was left running.
+- **Uninstall** from Settings > Apps. Windows asked for admin, and Tauri's uninstaller opened a window of its own, with its pages. Afterwards there was nothing in `C:\Program Files\WhatFilled`, no Start menu entry, no key under `HKLM\…\Uninstall\WhatFilled` or under HKCU, no `HKLM\Software\Charlie Ramus`, and nothing with "whatfilled" or "charlieramus" in its name in `%LOCALAPPDATA%`, `%APPDATA%` or `%ProgramData%`.
+- **What a first user would find strange:** Charlie found nothing strange. What I would point out: "Unknown publisher" at install, until it is signed (`LIMITS.md` already says so), and the uninstaller's window. Tauri's uninstaller offers "Delete the application data", and WhatFilled has none. The hook in `installer.nsh` deletes its one key whether that box is ticked or not, so the box changes nothing.
+
+**The search for names (2.).** After the window was closed, and before the uninstall: 152 names from C:, the four page, swap and hibernation files and the 146 largest files of 10 characters or more in Downloads, Documents, Videos and Desktop. Searched in UTF-8 and UTF-16 in 4,226 files: every file in `%LOCALAPPDATA%` (except Claude's own temporary folder) that was written after the setup started, up to 64 MB each, and the install folder. **One file matched:** `%LOCALAPPDATA%\Microsoft\Windows\Caches\{3DA71D5A-…}.db` had the name of a file in Downloads. That folder is Windows' own index cache, which follows what Explorer and the search index see. WhatFilled doesn't write there. **The install folder itself was not surely searched:** the search listed it while Charlie was uninstalling, with an error, so its files may not be among the 4,226. Its newest file, at 22:33, was from 22:31:53, but it was not looked at again after reading. **No folder of WhatFilled or of WebView2 for it** (`io.github.charlieramus.whatfilled`) was made in `%LOCALAPPDATA%`.
+
+**The winget manifests (3.),** `scripts/winget/`, version 0.5.0: `InstallerType: nullsoft`, `Scope: machine`, `ElevationRequirement: elevatesSelf` (the setup asks for admin itself), silent and interactive, `UpgradeBehavior: install`, `ProductCode` and `AppsAndFeaturesEntries` "WhatFilled" by "Charlie Ramus", as in the registry above, and `Microsoft.EdgeWebView2Runtime` as before. The URL is that of the v0.5.0 setup. **`InstallerSha256` is all zeros, on purpose,** with a comment: the real one comes from the public release in Stage 4. The description now says to start it from the Start menu, that the command is in the install folder and not on the PATH, and that installing asks for admin. The aliases and `ArchiveBinariesDependOnPath` of the zip are gone. `winget validate --manifest scripts/winget` (winget 1.30.320): "Manifest validation succeeded", with the usual note that the WebView2 dependency was not checked. **Nothing was sent to winget.**
+
+**Checks:** `winget validate` passes. The walkthrough is above. No code changed, so no Rust, demo or browser checks were run for this stage.
+
+**Not filed:** the timings are from one run on one PC, and one of them is unsure. That fails the filing test and goes under "After These Stages".
 
 ---
 
@@ -156,4 +172,6 @@ _Pending._
 - **Next:** the winget request on Charlie's word, then SignPath once some people use it (`NOW.md`). The USN journal and the backup checker stay deferred (`PLAN.md`).
 - Residue goes here, not into tickets: wait times, prompts and the exact files the installer writes, as measured once.
 - Stage 2: in one trial run (`50721712106`), the `start` job had no answer from C: after 300 s, with the window from the zip. In the next run, the same job read it in 21.5 s. `try-window.ps1` now says what the window shows when this happens. Seen once.
+- Stage 3: installed here in about 4 s, one prompt "Unknown publisher", 135 files of 11,430,756 bytes. One reading of C: from the installed program, timed at 14.3 s for the helper, probably read again. Timing it was cut short by a gap in the logger. Measured once.
+- Stage 3: Tauri's uninstaller offers "Delete the application data", which changes nothing for WhatFilled, because the hook deletes its one key either way. Charlie found nothing strange.
 - Stage 2: the trial drafts `v0.2.0-rc.1`, `v0.3.0-rc.1` and `v0.4.0-rc.1` of earlier logs are still on GitHub. Only Charlie can see them.
