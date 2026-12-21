@@ -56,8 +56,8 @@ pub struct Session {
     compared: Option<Compared>,
 }
 
-/// A first reading of a drive, kept small, to compare a second reading of the same drive with. It
-/// has no names, and is only ever in memory.
+/// A first reading of a drive, kept small, to compare a second reading of the same drive with. Of the
+/// names, it has only those of large files. It is only ever in memory.
 #[derive(Debug)]
 pub struct Earlier {
     before: Before,

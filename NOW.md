@@ -99,7 +99,7 @@ Could be better:
 - Not signed, so Windows warns about it. Applying to SignPath Foundation is planned after the release.
 
 ## Next
-1. v0.6.0: the names of large files that are gone, and some simple changes to the page that Charlie wants. Not planned in a log yet.
+1. v0.6.0, in four logs: V12 what is gone by name, V13 the map's borders and pink for gone, V14 map tabs and Age, V15 Downloaded and the release.
 2. The test with a second person, after those changes. It can be over a call with a shared screen.
 3. The winget request, with that manifest and on Charlie's word. Only Charlie can accept Microsoft's contributor agreement.
 

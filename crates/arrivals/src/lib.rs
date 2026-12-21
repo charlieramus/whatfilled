@@ -39,7 +39,7 @@ use whatfilled_ntfs::{Entry, Listing};
 
 pub use by_date::{ByDate, Dated};
 pub use categories::{Category, ending};
-pub use compare::{Before, Change, Changes, Comparison, Gone, GoneFrom, compare};
+pub use compare::{Before, Change, Changes, Comparison, Gone, GoneFile, GoneFrom, NAMED, compare};
 pub use labels::{label, label_of};
 pub use places::{Place, Where};
 

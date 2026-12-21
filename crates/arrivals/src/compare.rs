@@ -1,15 +1,21 @@
 //! What changed on one drive between two readings in the same open window.
 //!
-//! The first reading is kept small, as a [`Before`]: no names and no dates, only what is needed to
-//! find each file again and to measure it. Files are found again by their record and its sequence
-//! number, never by their path, so a file that was renamed or moved did not change.
+//! The first reading is kept small, as a [`Before`]: no dates, only what is needed to find each file
+//! again and to measure it, and the names of the files that take at least [`NAMED`]. Files are found
+//! again by their record and its sequence number, never by their path, so a file that was renamed or
+//! moved did not change.
 
 use std::cmp::Reverse;
 use std::collections::HashMap;
+use std::sync::Arc;
 
-use whatfilled_ntfs::{FileReference, Listing};
+use whatfilled_ntfs::{FileReference, Listing, UNKNOWN_LOCATION};
 
 use crate::Sum;
+
+/// A file that takes at least this much on the disk is still known by name when it is gone: 1 MB, as
+/// Windows counts.
+pub const NAMED: u64 = 1024 * 1024;
 
 /// The record of the drive's top folder.
 const ROOT: u64 = 5;
@@ -23,13 +29,17 @@ const FOLDER: u64 = u64::MAX;
 
 /// A reading, kept small. For each file and folder, 24 bytes: its reference, the reference of the
 /// folder its first name is in, and its bytes on the disk. About 46 MB for the 1.9 million records
-/// of a large C: drive, where the whole list takes about 450 MB.
+/// of a large C: drive, where the whole list takes about 450 MB. The names of large files, and of the
+/// folders that lead to them, come on top.
 #[derive(Debug, Clone, Default)]
 pub struct Before {
     /// In order of reference.
     kept: Box<[Kept]>,
     /// Records that could not be read. What is in them now is neither new nor gone.
     unreadable: Box<[u64]>,
+    /// Shared with the [`Gone`] of a comparison, so that a path is only put together when it is
+    /// asked for. On a damaged drive, all of them together could be many GB.
+    names: Arc<Names>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,6 +54,127 @@ struct Kept {
 impl Kept {
     fn is_folder(&self) -> bool {
         self.on_disk == FOLDER
+    }
+}
+
+/// The names of the large files, and once each those of the folders above them. Every name comes
+/// after that of its folder, so a path always ends, whatever was on the disk.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Names {
+    /// All names, one after another.
+    text: Box<str>,
+    names: Box<[Name]>,
+    /// The reference of each large file and the position of its name, in order of reference.
+    files: Box<[(u64, u32)]>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Name {
+    /// The position of the folder's name, or [`TOP`] or [`UNKNOWN`].
+    folder: u32,
+    /// Where the name ends in [`Names::text`]. It starts where the one before it ends.
+    end: u32,
+}
+
+/// In the place of a folder's name: directly in the top folder.
+const TOP: u32 = u32::MAX;
+/// In the place of a folder's name: in an unknown location.
+const UNKNOWN: u32 = u32::MAX - 1;
+
+impl Names {
+    fn new(listing: &Listing) -> Names {
+        let mut text = String::new();
+        let mut names = Vec::new();
+        let mut files = Vec::new();
+        // `None` if there are more names than fit. A file without one is still counted by folder.
+        let mut add = |folder: u32, name: &str| {
+            let at = u32::try_from(names.len()).ok().filter(|&at| at < UNKNOWN)?;
+            let end = u32::try_from(text.len().checked_add(name.len())?).ok()?;
+            text.push_str(name);
+            names.push(Name { folder, end });
+            Some(at)
+        };
+        // For each folder that was looked at, by its position in the listing.
+        let mut folders: HashMap<usize, u32> = HashMap::new();
+        let mut way = Vec::new();
+        'files: for entry in &listing.entries {
+            if entry.is_directory || entry.on_disk < NAMED {
+                continue;
+            }
+            let (Some(reference), Some(name)) = (pack(entry.reference), entry.names.first()) else {
+                continue;
+            };
+            // Up to the first folder that is known already, and then down again.
+            way.clear();
+            let mut next = name.parent;
+            let mut folder = loop {
+                let Some((at, above)) = next.and_then(|at| Some((at, listing.entries.get(at)?)))
+                else {
+                    break UNKNOWN;
+                };
+                if above.reference.record == ROOT {
+                    break TOP;
+                }
+                if let Some(&known) = folders.get(&at) {
+                    break known;
+                }
+                let Some(name) = above.names.first() else {
+                    break UNKNOWN;
+                };
+                // Until its name is added. A folder that is inside itself is met again on the way,
+                // and is in an unknown location then.
+                folders.insert(at, UNKNOWN);
+                way.push((at, &*name.text));
+                next = name.parent;
+            };
+            for &(at, name) in way.iter().rev() {
+                let Some(added) = add(folder, name) else {
+                    break 'files;
+                };
+                folders.insert(at, added);
+                folder = added;
+            }
+            let Some(at) = add(folder, &name.text) else {
+                break;
+            };
+            files.push((reference, at));
+        }
+        files.sort_unstable();
+        Names {
+            text: text.into(),
+            names: names.into(),
+            files: files.into(),
+        }
+    }
+
+    fn memory(&self) -> usize {
+        self.text.len() + size_of_val(&*self.names) + size_of_val(&*self.files)
+    }
+
+    fn find(&self, reference: u64) -> Option<u32> {
+        let at = self.files.binary_search_by_key(&reference, |file| file.0);
+        at.ok().and_then(|at| self.files.get(at)).map(|file| file.1)
+    }
+
+    /// As [`Listing::paths`] writes it.
+    fn path(&self, at: u32) -> String {
+        let mut parts = Vec::new();
+        let mut next = at;
+        while next != TOP {
+            // Also for `UNKNOWN`, which is no position.
+            let index = next as usize;
+            let Some(name) = self.names.get(index) else {
+                parts.push(UNKNOWN_LOCATION);
+                break;
+            };
+            let before = index.checked_sub(1).and_then(|at| self.names.get(at));
+            let start = before.map_or(0, |name| name.end as usize);
+            let text = self.text.get(start..name.end as usize);
+            parts.push(text.unwrap_or_default());
+            next = name.folder;
+        }
+        parts.reverse();
+        parts.join("\\")
     }
 }
 
@@ -84,12 +215,23 @@ impl Before {
         Before {
             kept: kept.into_boxed_slice(),
             unreadable: unreadable.into_boxed_slice(),
+            names: Arc::new(Names::new(listing)),
         }
     }
 
     /// The memory that this takes, in bytes, without the few bytes of the struct itself.
     pub fn memory(&self) -> usize {
-        size_of_val(&*self.kept) + size_of_val(&*self.unreadable)
+        size_of_val(&*self.kept) + size_of_val(&*self.unreadable) + self.names.memory()
+    }
+
+    /// The part of [`Before::memory`] that the names take.
+    pub fn memory_of_names(&self) -> usize {
+        self.names.memory()
+    }
+
+    /// How many files were kept with their name: those of at least [`NAMED`].
+    pub fn named(&self) -> usize {
+        self.names.files.len()
     }
 
     /// How many files and folders were kept.
@@ -124,7 +266,7 @@ pub struct Comparison {
     pub grew: Changes,
     /// Files that take less space on the disk than before, by how much less.
     pub shrank: Changes,
-    /// Files that are not there any more, by the folder they were in.
+    /// Files that are not there any more, by the folder they were in, and the large ones by name.
     pub gone: Gone,
     /// Records that could not be read in one of the two readings, or that make no sense. Their
     /// files are in none of the four.
@@ -147,12 +289,36 @@ pub struct Change {
     pub bytes: u64,
 }
 
-/// What is not there any more. Its names were not kept, so it is shown by folder.
+/// What is not there any more. Nobody can tell why: a program that saves a file by replacing it makes
+/// the old one gone too.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Gone {
     pub total: Sum,
     /// Largest first. Together they make up the total.
     pub folders: Vec<GoneFrom>,
+    /// Those that took at least [`NAMED`], largest first: another view of the same total, and nothing
+    /// to add to the folders.
+    pub files: Vec<GoneFile>,
+    names: Arc<Names>,
+}
+
+impl Gone {
+    /// The path that this file had at the first reading, without a drive letter: that of its first
+    /// name, as [`Listing::paths`] writes it.
+    pub fn path(&self, file: &GoneFile) -> String {
+        self.names.path(file.name)
+    }
+}
+
+/// A file that is not there any more. [`Gone::path`] has its old path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GoneFile {
+    /// What it took on the disk.
+    pub bytes: u64,
+    /// The folder it was in, as in [`GoneFrom::at`].
+    pub at: Option<usize>,
+    /// Its position in [`Names::names`].
+    name: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -229,10 +395,23 @@ pub fn compare(before: &Before, listing: &Listing) -> Comparison {
             continue;
         }
         result.gone.total.add(kept.on_disk);
-        gone.entry(places.folder_now(kept.folder))
-            .or_default()
-            .add(kept.on_disk);
+        let at = places.folder_now(kept.folder);
+        gone.entry(at).or_default().add(kept.on_disk);
+        if kept.on_disk >= NAMED
+            && let Some(name) = before.names.find(kept.reference)
+        {
+            result.gone.files.push(GoneFile {
+                bytes: kept.on_disk,
+                at,
+                name,
+            });
+        }
     }
+    result.gone.names = Arc::clone(&before.names);
+    result
+        .gone
+        .files
+        .sort_unstable_by_key(|file| (Reverse(file.bytes), file.name));
     let mut folders: Vec<GoneFrom> = gone
         .into_iter()
         .map(|(at, sum)| GoneFrom { at, sum })

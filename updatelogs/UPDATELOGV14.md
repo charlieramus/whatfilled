@@ -1,0 +1,120 @@
+charlie
+
+# WhatFilled — v0.6.0 3/4: Map Tabs and Age
+# Work on one stage at a time. Do NOT combine stages.
+
+---
+
+## Context
+Read `NOW.md` ("New for v0.6.0", "Direction") and `docs/design.md`. V12 and V13 are done: gone files have names, borders shrink, chains are one box, pink means gone. Don't redo them. The page (`ui/page/page.js`) has one map, and a `mode` that is `arrived` or, after "Read again", `changed`. This is log 3 of the v0.6.0 set (V12 → V13 → V14 → V15 Downloaded and the release).
+
+**A map tab = another way to colour the same blocks. The blocks, their sizes and the place on the map stay the same.**
+
+This log builds the tabs and the Age map. It does **not** build Downloaded (V15) or release anything.
+
+## Decisions
+- **Tabs above the map** (Charlie, 2026-12-21): "Arrived", then "Changes" only after "Read again", then "Age". V15 adds "Downloaded". The switch that the comparison has now becomes one of these tabs, so there is only one switch.
+- **Age = how long a file has been here unchanged:** the later of when it arrived and when it was last changed. The changed date alone would call a game installed yesterday three years old. Confirmed by Charlie on 2026-12-21.
+- **Never "unused".** Windows' dates for opening files can't be trusted, so the page doesn't use them, and says "not changed for", never "not used for".
+- **Colours like a leaf:** fresh green, through yellow, to a dark red-brown for the oldest. Lightness changes in one direction as well, so it reads without seeing red and green apart. Clearly not the orange of "Arrived". Green to red for Age: confirmed by Charlie on 2026-12-21. The exact colours are shown to Charlie in Stage 3.
+- **Five steps:** up to 30 days, 6 months, 1 year, 2 years, and older. A folder or a block of small files too small to open shows each step by its share, not an average.
+- **No advice.** Old is not "safe to delete".
+- **CI:** don't wait for it between stages. Look at it once, on the last commit. No release build.
+- Four stages.
+
+---
+
+# Stage 1 — The Tabs
+
+```
+1. Put real tabs above the map in ui/page/index.html and page.js, with the roles and arrow keys that
+   tabs have. Move the present choice between "What arrived, by date" and the changes into them.
+   With one reading there is "Arrived" only, so show no tabs until Stage 3 adds "Age".
+2. Give each tab its own key, large line, controls and lists, in one place in the code, so that a new
+   tab is an entry and not another set of ifs. Controls that mean nothing in a tab are not shown.
+3. Changing the tab keeps the folder, the mark and the scroll position, and asks for no new map.
+4. scripts/try-window.ps1 looks for buttons by their names, and only a release runs it. Update it if
+   a name changed.
+
+Verify: fmt, clippy and tests for both workspaces, the demo build, node --test, the browser test with
+the tabs by mouse and keyboard. Nothing that worked before may be lost: list what each tab shows.
+```
+
+## Stage 1 Report
+
+_Pending._
+
+---
+
+# Stage 2 — Age, Counted
+
+```
+1. In crates/arrivals, as pure logic: the age step of each file, from the later of its arrival date
+   (the one that "arrived" uses already) and its modified date, at the time of the reading. A date in
+   the future or a missing one is "unknown", its own group, never the newest step.
+2. In crates/view, the bytes of each step in each block, with Layout::sums_of or something like it.
+   For every block, the steps and unknown add up to exactly the block's bytes.
+3. A new question "age" in ui/bridge, with the number of the map: the totals of the steps for the
+   drive, and the bytes of each step for each block.
+4. Tests: both sides of each limit, a copied file with an old modified date, a future date, no date,
+   NTFS's own files, and the sum for every block of the made-up disk.
+
+Verify: fmt, clippy and tests for both workspaces, and the WebAssembly build. Report how long the
+answer takes for a large made-up list, and its size in bytes.
+```
+
+## Stage 2 Report
+
+_Pending._
+
+---
+
+# Stage 3 — The Age Map
+
+```
+1. Add the tab "Age". Blocks are filled by step, stacked by share where there is more than one. The
+   key names all five steps and "unknown", each with its total.
+2. The large line says one true thing, such as "212 GB has not changed for more than 2 years". The
+   slider for the period is not shown here.
+3. A click on a step in the key lights only that step on the map, in the same way as a kind does in
+   "Arrived". A second click shows all again.
+4. The details of a file say when it arrived and was last changed, as now, and which one counts.
+5. Colours for light, dark, more contrast and forced colours. Names on the blocks must stay readable
+   on every step. Check the five steps with the common kinds of colour blindness.
+6. Give the made-up disk files of every step, so that the demo shows all the colours.
+
+Verify: as in Stage 1. Look at it in light, dark, forced colours and at 360 pixels. Show Charlie a
+picture of the colours in both themes before going on, and report what Charlie says.
+```
+
+## Stage 3 Report
+
+_Pending._
+
+---
+
+# Stage 4 — Coherence and Hand-off
+
+```
+1. docs/design.md: the tabs, how to add one, and the colours of Age. README.md: a point for Age.
+   LIMITS.md: what the dates can't say. Programs can set them, an update can touch a file without
+   anyone using it, and "not changed" is not "not needed".
+2. Read the page from the top as a new user. It was "almost too crowded with text" in v0.4.0, so the
+   tabs must take away more than they add. Cut words that say the same thing twice, and list them.
+3. NOW.md: V14 in the table and under "New for v0.6.0, not released yet". Next is V15.
+4. Run the full check set for both workspaces.
+
+Verify: all checks green here, and CI and fuzzing green on the last commit. Report anything skipped.
+Don't say that v0.6.0 is done.
+```
+
+## Stage 4 Report
+
+_Pending._
+
+---
+
+# After These Stages
+- One map, several questions: what arrived, what changed, how old it is.
+- **V15 inherits** the tabs, and adds "Downloaded" as one more entry.
+- Residue goes here, not into tickets.
