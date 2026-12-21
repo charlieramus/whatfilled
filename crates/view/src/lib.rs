@@ -218,6 +218,13 @@ impl View {
         folders
     }
 
+    /// Whether all that takes space in this folder is one other folder, so that the map draws the two
+    /// as one block.
+    pub fn only_leads_on(&self, folder: Item) -> bool {
+        let node = self.tree.node(folder);
+        node.is_some_and(|node| layout::only_folder(&self.listing, &self.tree, node).is_some())
+    }
+
     /// `None` if there is no such item.
     pub fn details(&self, item: Item) -> Option<Details> {
         let sum = self.tree.sum(self.tree.node(item)?);

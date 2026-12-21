@@ -6,6 +6,25 @@ import { safe, size } from "./text.js";
  * for blocks with nothing inside. The layout says which others have a name, and how high it is. */
 const ROOM = { name: { width: 56, height: 19 }, size: { width: 76, height: 42 } };
 
+/** The names of a chain of folders in one line. If they don't fit into `room`, the first ones are left
+ * out, because the last one says the most. `measure` gives the width of a text. */
+export function chainName(names, room, measure) {
+  for (let from = 0; from < names.length - 1; from += 1) {
+    const text = [...(from > 0 ? ["…"] : []), ...names.slice(from)].join(" › ");
+    if (measure(text) <= room) return text;
+  }
+  return names.length > 1 ? `… › ${names.at(-1)}` : names[0];
+}
+
+/** Measures without drawing anything on the page. */
+function measuring(box) {
+  const context = document.createElement("canvas").getContext("2d");
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  // As .open > .name in page.css, the widest that a name can be.
+  context.font = `600 ${0.75 * rem}px ${getComputedStyle(box).fontFamily}`;
+  return (text) => context.measureText(text).width;
+}
+
 const element = (name, className) => {
   const made = document.createElement(name);
   made.className = className;
@@ -15,6 +34,14 @@ const element = (name, className) => {
 /** Puts the blocks into `box`, and gives what `light` needs. */
 export function draw(box, { blocks }) {
   const open = new Set(blocks.map((block) => block.inside));
+  let measure = null;
+  const nameOf = ({ name, chain, rect }, isOpen) => {
+    if (!chain) return safe(name);
+    measure ??= measuring(box);
+    // How much arrived is on the same line, and says more than where the chain starts.
+    const amount = isOpen ? measure(" · 88.8 GB arrived") : 0;
+    return chainName([...chain, name].map(safe), rect[2] - 12 - amount, measure);
+  };
   const drawn = blocks.map((block, at) => {
     if (at === 0) return null;
     const [left, top, width, height] = block.rect;
@@ -35,7 +62,7 @@ export function draw(box, { blocks }) {
     if (block.name !== undefined && (open.has(at) ? block.title : hasRoom(ROOM.name))) {
       const name = element("span", "name");
       if (open.has(at)) name.style.setProperty("--title", `${block.title}px`);
-      name.append(safe(block.name));
+      name.append(nameOf(block, open.has(at)));
       if (open.has(at) || hasRoom(ROOM.size)) {
         more = element("small", "");
         name.append(more);

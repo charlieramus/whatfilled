@@ -93,8 +93,9 @@ async function browser(path) {
       const found = await call("POST", `${session}/element`, { using: "css selector", value: css });
       await call("POST", `${session}/element/${Object.values(found)[0]}/click`, {});
     },
-    escape: () => {
-      const actions = ["keyDown", "keyUp"].map((type) => ({ type, value: "\uE00C" }));
+    press: (key) => {
+      const value = { Escape: "\uE00C", Enter: "\uE007", ArrowRight: "\uE014" }[key];
+      const actions = ["keyDown", "keyUp"].map((type) => ({ type, value }));
       return call("POST", `${session}/actions`, { actions: [{ type: "key", id: "keys", actions }] });
     },
     wait: async (condition) => {
@@ -228,7 +229,55 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         await page.wait(`document.querySelector("#details .title")?.textContent.endsWith(${JSON.stringify(folder)})`);
         await page.run(`document.querySelector(".block:not(.folder)").click()`);
         await page.wait(`!document.getElementById("mark").hidden`);
-        assert.equal(await page.run(`return document.querySelectorAll("#trail li").length`), 2);
+        // C:, and the two folders of the chain that was clicked.
+        assert.equal(await page.run(`return document.querySelectorAll("#trail li").length`), 3);
+      });
+
+      await t.test("a chain of folders is one block, by mouse and by keyboard", async () => {
+        await page.open(DEMO);
+        await page.wait(READY);
+        const text = (css) => page.run(`return document.querySelector(${JSON.stringify(css)})?.textContent`);
+        const steps = (many) => page.wait(`document.querySelectorAll("#trail li").length === ${many}`);
+        const told = (title) => page.wait(`document.querySelector("#details .title")?.textContent === ${JSON.stringify(title)}`);
+        const names = await page.run(`return [...document.querySelectorAll(".open > .name")].map((name) => name.firstChild.data)`);
+        assert.ok(names.includes("Users › alex"), names.join("\n"));
+        assert.ok(!names.includes("Users") && !names.includes("alex"));
+        // The mouse: a click goes to the last folder, and the trail has all of them.
+        const chain = `[...document.querySelectorAll(".block.open")].find((block) =>
+          block.querySelector(".name")?.firstChild.data === "Users › alex")`;
+        await page.run(`${chain}.click()`);
+        await told("C:\\Users\\alex");
+        assert.equal(await text("#trail"), "C:Usersalex");
+        // The one in the middle can still be opened, and leads back.
+        await page.click("#trail li:nth-child(2) button");
+        await told("C:\\Users");
+        await page.wait(`document.querySelectorAll("#blocks > .block").length > 10`);
+        // The keyboard: Escape doesn't stop in the middle.
+        await page.press("Escape");
+        await steps(1);
+        await page.press("ArrowRight");
+        await told("C:\\Users\\alex");
+        assert.equal(await page.run(`return document.getElementById("mark").hidden`), false);
+        assert.equal(await page.run("return document.activeElement.id"), "map");
+        // Enter goes to the first block inside, and Escape back to the chain.
+        await page.press("Enter");
+        await told("C:\\Users\\alex\\Videos");
+        await page.press("Escape");
+        await told("C:\\Users\\alex");
+        await page.click("#details button");
+        await steps(3);
+        await page.press("Escape");
+        await steps(1);
+        // A row of a list that leads to the end of one: SoftwareDistribution has only this folder.
+        const rows = `[...document.querySelectorAll("#arrived li button")]`;
+        const download = "C:\\Windows\\SoftwareDistribution\\Download";
+        await page.run(`${rows}.find((row) => row.textContent === ${JSON.stringify(download)}).click()`);
+        await told(download);
+        assert.equal(await text("#trail"), "C:WindowsSoftwareDistributionDownload");
+        await page.press("Escape");
+        await told("C:\\Windows");
+        await page.press("Escape");
+        await steps(1);
       });
 
       await t.test("a row of a list leads to the map, and back", async () => {
@@ -328,7 +377,7 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
           return document.activeElement === text && text.value.slice(text.selectionStart, text.selectionEnd)`;
         assert.equal(await page.run(selected), "changed");
         // Escape closes the box, and the text is gone. The browser says so a moment after it is closed.
-        await page.escape();
+        await page.press("Escape");
         await page.wait(`!document.getElementById("box").open && !document.getElementById("text").value`);
         assert.equal(await page.run(`return document.getElementById("text").value`), "");
         assert.equal(await page.run(`return document.activeElement.id`), "as-text");
@@ -407,7 +456,7 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         const copied = await page.run(`return document.getElementById("text").value`);
         assert.match(copied, /^C: since .+\n\d+\.\d GB free of 500\.0 GB, \d+\.\d GB less than at \d\d:\d\d\n/);
         assert.match(copied, /\nCHANGED SINCE \d\d:\d\d: \d+\.\d GB new or grown, 1\.8 GB gone, 754 MB less in files that shrank\n$/);
-        await page.escape();
+        await page.press("Escape");
         await page.wait(`!document.getElementById("box").open`);
 
         // At once again: nothing changed.

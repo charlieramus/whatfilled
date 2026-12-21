@@ -133,6 +133,54 @@ fn a_whole_conversation() {
 }
 
 #[test]
+fn a_chain_has_all_its_names() {
+    let folder = |record, name, parent| entry(record, name, Some(parent), NOW, NOW, 0);
+    let entries = vec![
+        entry(5, ".", None, 0, 0, 0),
+        folder(50, "AppData", 0),
+        folder(51, "Local", 1),
+        folder(52, "<b>Google", 2),
+        entry(200, "one", Some(3), NOW, NOW, 30),
+        entry(201, "two", Some(3), NOW, NOW, 20),
+        entry(202, "beside", Some(0), NOW, NOW, 10),
+    ];
+    let listing = Listing {
+        entries,
+        unreadable: Vec::new(),
+    };
+    let mut session = Session::new(listing, 'C', from_milliseconds(NOW), None, None);
+    let mut question = map(json!("drive"));
+    question["title"] = json!(20);
+    question["edge"] = json!(3);
+    let answer = ask(&mut session, question.clone());
+    let blocks = answer["ok"]["blocks"].as_array().unwrap();
+    assert_eq!(blocks.len(), 5);
+    let chain = &blocks[1];
+    assert_eq!(chain["item"], 3);
+    assert_eq!(chain["name"], "<b>Google");
+    assert_eq!(chain["chain"], json!(["AppData", "Local"]));
+    assert_eq!(
+        (&chain["edge"], &chain["title"]),
+        (&json!(3.0), &json!(20.0))
+    );
+    // Only a folder has a height for its name, and only a chain has more than one.
+    for block in &blocks[2..] {
+        assert!(block.get("chain").is_none() && block.get("title").is_none());
+    }
+    // Where there is no room for a name, there are none.
+    question["width"] = json!(20);
+    let answer = ask(&mut session, question);
+    let chain = &answer["ok"]["blocks"][1];
+    assert!(chain.get("chain").is_none() && chain.get("name").is_none());
+
+    // The way there says which folders nobody has to stop at on the way back.
+    let details = &ask(&mut session, json!({"ask": "details", "item": 4}))["ok"];
+    let folders = json!([{"item": "drive"}, {"item": 1, "name": "AppData", "leads_on": true},
+        {"item": 2, "name": "Local", "leads_on": true}, {"item": 3, "name": "<b>Google"}]);
+    assert_eq!(details["folders"], folders);
+}
+
+#[test]
 fn how_full_the_drive_is_comes_from_outside() {
     // A full drive, an empty one, and one whose files have nothing to do with it.
     for (free, total) in [(0, 500), (500, 500), (3, 4)] {

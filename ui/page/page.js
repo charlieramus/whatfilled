@@ -377,12 +377,23 @@ export async function show(asked, reveal, readAgain) {
     const itself = { item, name: info.paths[0]?.split("\\").at(-1) };
     const folders = info.is_folder ? [...info.folders, itself] : info.folders;
     await goTo(
-      folders.map(({ item, name }) => ({ item, name: group(item) ?? safe(name ?? `${letter}:`) })),
+      folders.map(({ item, name, leads_on: leadsOn }) => ({
+        item,
+        name: group(item) ?? safe(name ?? `${letter}:`),
+        leadsOn,
+      })),
     );
     if (line && asked === clicks) scrollToMap();
   }
 
   const enter = (at) => showOnMap(map.blocks[at].item);
+
+  /** To the folder above. Those that only lead to this one are one block with it on the map there, so
+   * this goes on to the first that has more in it. The trail leads to each of them. */
+  function leave() {
+    const above = trail.slice(0, -1).findLastIndex(({ leadsOn }) => !leadsOn);
+    return leaveTo(Math.max(0, above));
+  }
 
   /** Only if a part of it can't be seen. This scrolls the page itself and nothing around it, so that
    * another page with the demo in it stays where it is. */
@@ -546,7 +557,7 @@ export async function show(asked, reveal, readAgain) {
     if (key === "Escape") {
       const outside = chosen === null ? 0 : map.blocks[chosen].inside;
       if (outside) return () => choose(outside);
-      if (trail.length > 1) return () => leaveTo(trail.length - 2);
+      if (trail.length > 1) return leave;
     }
     return null;
   }

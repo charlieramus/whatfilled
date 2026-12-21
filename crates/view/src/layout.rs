@@ -51,12 +51,16 @@ pub enum Kind {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Block {
+    /// For a chain, the last folder of it.
     pub kind: Kind,
+    /// The folders above that one, from the top down, if this block is a chain: folders that have
+    /// nothing with any bytes in them but the next one. They have no blocks of their own.
+    pub chain: Vec<Item>,
     pub rect: Rect,
     /// The block of the folder that this one is in. Only the first block has none. It always comes
     /// before this one, so drawing them in order works.
     pub inside: Option<usize>,
-    /// Space on the disk, and the number of files.
+    /// Space on the disk, and the number of files. For a chain, with the empty files on the way.
     pub sum: Sum,
     /// The space between the edge of a folder and what is in it. A file has the same as a folder
     /// beside it.
@@ -124,7 +128,7 @@ impl Layout {
         let mut blocks = Vec::new();
         // For every node of this folder, the innermost block that it is in.
         let mut innermost = vec![NOWHERE; all.len()];
-        let mut add = |kind, nodes: Range<usize>, rect, inside, border: Border| {
+        let mut add = |kind, chain, nodes: Range<usize>, rect, inside, border: Border| {
             let (bytes, files) = tree.exact(nodes.clone());
             let here = nodes.start.saturating_sub(first)..nodes.end.saturating_sub(first);
             if let Some(nodes) = innermost.get_mut(here) {
@@ -132,6 +136,7 @@ impl Layout {
             }
             blocks.push(Block {
                 kind,
+                chain,
                 rect,
                 inside,
                 sum: sum(bytes, files),
@@ -143,7 +148,14 @@ impl Layout {
         };
 
         let (title, edge) = (side(canvas.title), side(canvas.edge));
-        add(kind, all.clone(), whole, None, Border::default());
+        add(
+            kind,
+            Vec::new(),
+            all.clone(),
+            whole,
+            None,
+            Border::default(),
+        );
         // With the room inside each folder, and the level of what is in it.
         let mut folders = VecDeque::from([(0, all, whole, 0)]);
         while let Some((block, nodes, rect, level)) = folders.pop_front() {
@@ -165,9 +177,18 @@ impl Layout {
                 let is_folder = matches!(piece.kind, Kind::Folder(_));
                 let title = if is_folder { title } else { 0.0 };
                 let border = Border::new(rect, title, edge, level);
-                let at = add(piece.kind, piece.nodes.clone(), rect, Some(block), border);
+                let (mut kind, mut nodes) = (piece.kind, piece.nodes.clone());
+                let mut chain = Vec::new();
+                while let Kind::Folder(folder) = kind
+                    && let Some(next) = only_folder(listing, tree, nodes.start)
+                {
+                    chain.push(folder);
+                    kind = Kind::Folder(tree.item(next));
+                    nodes = next..tree.end(next);
+                }
+                let at = add(kind, chain, piece.nodes.clone(), rect, Some(block), border);
                 if is_folder {
-                    folders.push_back((at, piece.nodes.clone(), border.inner(rect), level + 1));
+                    folders.push_back((at, nodes, border.inner(rect), level + 1));
                 }
             });
         }
@@ -272,6 +293,22 @@ fn kind(listing: &Listing, tree: &Tree, node: usize) -> Kind {
         }
         item => Kind::Folder(item),
     }
+}
+
+/// The one folder that has all bytes of this one, if it is so. Empty files and folders beside it don't
+/// count. Not for the drive and the two groups: they are no folders with a name.
+pub(crate) fn only_folder(listing: &Listing, tree: &Tree, folder: usize) -> Option<usize> {
+    let Kind::Folder(Item::At(_)) = kind(listing, tree, folder) else {
+        return None;
+    };
+    // The largest is always the first.
+    let (end, next) = (tree.end(folder), folder + 1);
+    if next >= end || !matches!(kind(listing, tree, next), Kind::Folder(_)) {
+        return None;
+    }
+    let (all, _) = tree.exact(folder..end);
+    let (bytes, _) = tree.exact(next..tree.end(next));
+    (bytes > 0 && bytes == all).then_some(next)
 }
 
 /// What a folder's block keeps free around what is in it.

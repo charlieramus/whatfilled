@@ -83,7 +83,22 @@ name reads aloud for a screen reader.
 
 ## Stage 2 Report
 
-_Pending._
+**The layout makes the chains.** Before a folder gets its block, `Layout::new` goes on for as long as `only_folder` finds one folder in it that has all of its bytes. The block is the last folder. Its `chain` has the ones above it, and it has one border, however long the chain is. All nodes of the chain belong to the block in `block_of`, also empty files beside the way. The drive and the two groups ("files that NTFS keeps for itself", "files whose folder could not be found") are never a part of a chain, because they are no folders with a name. A folder that fills the map isn't either, so a folder in the middle of a chain can still be opened, and shows the rest of the chain as one block.
+
+**The name.** The bridge gives the names above the last one as `chain`, if there is room for any name. `chainName` in `map.js` puts "›" between them and leaves out the first ones if they don't fit: "… › Local". It keeps room for how much arrived, on the same line, because that says more than where the chain starts. The last name always stays.
+
+**What leads to a block:**
+- A click, or Enter and "Go into this folder", goes to the last folder, and the trail has all of them, each with its own button.
+- **Escape was the one that got stuck,** or nearly: it would have stopped at every folder of the chain, each with a map of one block. The steps in the answer to `details` now have `leads_on` for folders with nothing else in them, and `leave()` in `page.js` skips those.
+- A row that leads to the end of a chain or to its middle opens that folder, as before. The mark, the details, the arrow keys and the light needed no change.
+
+**On the demo's disk,** "Users › alex", "AppData › Local" and "SoftwareDistribution › Download" are chains. After Stage 1 and now, for files: 76.3% → 76.6% at 1200 × 456 (980 → 917 blocks), and 65.0% → 67.4% at 320 × 352 (309 → 318). A path of 12 folders with nothing beside them: 29.7% before this log, 93.8% now.
+
+**For a screen reader:** the map is one `application` with a label, and what is chosen is read from the details, which are a `status`. In Chrome's accessibility tree, the chain says there: "C:\Users\alex, 165.6 GB in 2,633 files, 56.2 GB arrived in the last 7 days. A large file in it may have grown. Go into this folder". That is the whole path, never shortened, and without "›". The names on the blocks are in the tree too, as "Users › alex · 56.2 GB arrived", but nothing there can have the focus. No real screen reader was tried.
+
+**Tests,** 4 new ones. In `view.rs`: chains of 1, 2 and 12 with and without empty files beside them, one that ends at a tiny file, the drive's own top folder, empty folders, and opening each folder of a chain. In `ask.rs`: the names and `leads_on`. In `page.test.mjs`: the shortening. In the browser test: a chain by mouse and by keyboard, its middle, and a row that leads to the end of one. `folders_thousands_deep` expected 20,002 blocks for 20,000 folders with nothing beside them, and now has 3.
+
+**Checked:** fmt, clippy and all tests in both workspaces (195 and 32), the WebAssembly build, the demo build (157,934 bytes as a download), 30 tests with `node --test`, and the browser test in Chrome 159 (12 parts). Looked at in light, dark, forced colours and at 360 pixels.
 
 ---
 

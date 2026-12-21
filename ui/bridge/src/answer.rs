@@ -100,6 +100,10 @@ struct Block<'a> {
     /// Left out if there is no room for it, and for what has no name.
     #[serde(skip_serializing_if = "Option::is_none")]
     name: Option<&'a str>,
+    /// If this block is a chain of folders with nothing else in them: the names of those that lead to
+    /// this one, from the top down. Left out as the name is.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    chain: Vec<&'a str>,
     /// The folder's number in this list.
     inside: Option<usize>,
     /// Left, top, width and height, in pixels.
@@ -133,6 +137,9 @@ pub fn map<'a>(view: &'a View, layout: &Layout, number: u32) -> Map<'a> {
             item: item.map(Place::from),
             is_folder: matches!(block.kind, Kind::Folder(_)),
             name: item.filter(|_| has_room).and_then(|item| name(view, item)),
+            chain: (block.chain.iter().filter(|_| has_room))
+                .filter_map(|&item| name(view, item))
+                .collect(),
             inside: block.inside,
             rect: [x, y, width, height].map(short),
             edge: short(block.edge),
@@ -404,12 +411,17 @@ struct Step<'a> {
     /// Left out for what has no name: the drive and the two groups.
     #[serde(skip_serializing_if = "Option::is_none")]
     name: Option<&'a str>,
+    /// Whether it has nothing else in it than the next one, so that nobody has to stop there on the
+    /// way up. Left out if not.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    leads_on: bool,
 }
 
 pub fn details(view: &View, item: Item, details: Details) -> Info<'_> {
     let folders = details.folders.into_iter().map(|folder| Step {
         item: folder.into(),
         name: name(view, folder),
+        leads_on: view.only_leads_on(folder),
     });
     let kind = match item {
         Item::At(at) => view.category(at).map(Category::words),
