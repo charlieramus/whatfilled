@@ -69,7 +69,7 @@
 <h3><span class="key new"></span>Arrived</h3>
 <p id="arrived-total"></p>
 <ul id="kinds" aria-label="What kind of files arrived" aria-describedby="about-kinds"></ul>
-<p class="quiet" id="about-kinds">The same files by kind. Click one to light only its files on the map. This goes by the endings of their names, so it can be wrong.</p>
+<p class="quiet" id="about-kinds">Click one to light only its files on the map. This goes by the endings of their names, so it can be wrong.</p>
 <div id="views" role="group" aria-label="What the list shows">
 <button type="button" value="folders" aria-pressed="true">Folders</button>
 <button type="button" value="files" aria-pressed="false">Files</button>
@@ -88,8 +88,8 @@
 </section>
 </div>
 <section id="changes" hidden>
-<h3>Changed since <span class="at"></span></h3>
-<p class="quiet">Measured file by file against the first reading, in bytes on the disk. A file that was renamed or moved did not change. Nothing here is added up: what is gone did not make room for what is new.</p>
+<h3 class="spoken">Changes</h3>
+<p class="quiet">In bytes on the disk. A file that was renamed or moved did not change. Nothing here is added up: what is gone did not make room for what is new.</p>
 <div id="parts">
 <div>
 <h4><span class="key new"></span>New</h4>
@@ -123,7 +123,7 @@
 <p class="quiet"><span id="same-total">The same total again, so don't add the two up. </span>All gone files, also the small ones. If their folder is gone too, they count for the nearest one that is still there.</p>
 <ul id="gone"></ul>
 <button type="button" hidden></button>
-<p class="quiet">What is gone takes no space, so the map only marks the folder it was in, with a dashed edge. A click on a row leads there. A file that a program replaced to save it is gone and new.</p>
+<p class="quiet">A click on a row leads to the folder it was in. A file that a program replaced to save it is gone and new.</p>
 </div>
 </div>
 </div>

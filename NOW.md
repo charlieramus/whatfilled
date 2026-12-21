@@ -19,7 +19,8 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | `updatelogs/UPDATELOGV10.md` | v0.5.0 1/2: read again and compare | Done, all 6 stages. Stage 1 changed nothing, because the test with a second person has not happened yet |
 | `updatelogs/archive/UPDATELOGV11.md` | v0.5.0 2/2: the installer and the release | Done, all 4 stages. Stage 1 changed nothing, for the same reason. **v0.5.0 is published** |
 | `updatelogs/archive/UPDATELOGV12.md` | v0.6.0 1/4: what is gone, by name | Done, all 3 stages |
-| `updatelogs/archive/UPDATELOGV13.md` | v0.6.0 2/4: the map's borders, and pink for gone | Done, all 4 stages. Not released: V14 and V15 are still to come |
+| `updatelogs/archive/UPDATELOGV13.md` | v0.6.0 2/4: the map's borders, and pink for gone | Done, all 4 stages |
+| `updatelogs/archive/UPDATELOGV14.md` | v0.6.0 3/4: map tabs and Age | Done, all 4 stages. Not released: V15 is still to come |
 
 ## Working
 **The window.** `whatfilled-window.exe` reads a drive and shows a map and a timeline. Dragging over the timeline lights up what arrived, a click goes into a folder, and a file can be shown in Explorer. Charlie tried it on C: and it told them what filled the drive. It is usable after about half a second, and needs up to about 950 MB of memory while it reads, all parts together, and about 1 GB when it reads again to compare. From the click to the answer, C: took between 23 and 40 s, and 29 s the last time.
@@ -51,6 +52,8 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 - **Chains are one block** (V13): folders with nothing else in them than the next one, such as "Users › alex". A click goes to the last one, and Escape goes past all of them.
 - **Pink for gone** (V13), only in the comparison: a dashed edge around the folder that something is gone from, with "1.2 GB gone" beside its name. The rows under "Gone" lead to that folder now, or to the nearest one that is still there.
 - **The slider is as quick as before:** about 7 ms from a step to the picture on the demo's disk, and 10 ms on a made-up one with 2 million files (V13).
+- **Tabs above the answer** (V14): "Arrived", "Changes" after "Read again", and "Age". They colour the same map in another way, and keep the folder, the mark and the place on the page. In `ui/page/page.js`, a tab is one entry.
+- **Age** (V14): for how long a file has not changed, from the later of when it arrived and when it last changed, in five steps from green to dark red-brown, and "unknown" for dates that can't be right. The key has the total of each step, and a click lights only that one. The page never says "unused" and gives no advice. The answer takes 57 ms on a made-up drive with 2 million files. Charlie saw pictures of the demo on 2026-12-21, and kept the colours and the place of the tabs.
 
 **It keeps nothing.** The window's temporary folder was searched for names from C:, while it was open and after it was ended by force, and had none. The exception is a crash of WebView2 itself: it saves a piece of its memory, which Windows can send to Microsoft if its settings allow that. Tauri has no way to switch this off. `LIMITS.md` and `README.md` say so.
 
@@ -92,9 +95,10 @@ Not proven yet:
 - **Nobody but Charlie has used it.** The test of V3's Stage 8, where a second person finds out what filled their own drive without help, was put off. V10's and V11's Stage 1 were for what it finds, and changed nothing, because it has not happened yet. On 2026-12-21, Charlie decided to publish `v0.5.0` without it, and to do it after the changes for v0.6.0.
 - **Read again on C:** a script pressed the buttons in V10's Stage 5. In V11's Stage 3, Charlie read again by hand with the installed program, and it "looked good". Going through the rows of the comparison view and onto the map by hand is still to do.
 - **Gone files by name:** seen in the demo and in the tests. On C:, only the memory was measured. Nobody has read again there in the window with it.
-- **The new map** (V13) was only seen on the demo's disk. Charlie has not seen it yet, and it was not tried on C:.
+- **The new map and the tabs** (V13, V14) were only seen on the demo's disk, and by Charlie only in pictures. They were not tried in the window or on C:.
+- **Age on C:** nobody knows yet how much of a real drive is in each step, or in "unknown".
 - **Blue for what grew:** V13 ends with "orange new, blue grew, pink gone", but what grew is orange in the comparison, together with what is new, as `docs/design.md` says. Only Charlie can say which one is meant.
-- The demo's two pictures (`ui/demo/still-*.webp`) still show the old borders. They are made again in V15, after the tabs.
+- The demo's two pictures (`ui/demo/still-*.webp`) still show the old borders, no tabs and 99.5 GB free, which is 97.3 now. They are made again in V15, after the tabs.
 - After three readings, closing the window with `taskkill` and then `CloseMainWindow` left the program running, idle and without a window, until it was ended. Its X after reading again closes it properly, as does `taskkill` on a new window. Not looked into.
 - An admin prompt answered by another account was not tried. The pipe is made for it.
 - A real screen reader, a real phone and Safari were not tried.
@@ -113,7 +117,7 @@ Could be better:
 - Not signed, so Windows warns about it. Applying to SignPath Foundation is planned after the release.
 
 ## Next
-1. V14, map tabs and Age. Then the rest of v0.6.0: V15, Downloaded and the release.
+1. V15, Downloaded and the release: the rest of v0.6.0.
 2. The test with a second person, after those changes. It can be over a call with a shared screen.
 3. The winget request, with that manifest and on Charlie's word. Only Charlie can accept Microsoft's contributor agreement.
 

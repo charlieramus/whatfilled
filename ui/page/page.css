@@ -20,6 +20,9 @@
   --age-4: light-dark(#5b1f1a, #7e302a);
   --on-young: #17181b;
   --on-old: #ffffff;
+  /* These two are light or dark, depending on the colours. */
+  --on-2: var(--on-young);
+  --on-3: var(--on-old);
   --step-0: linear-gradient(var(--age-0) 0 0);
   --step-1: linear-gradient(var(--age-1) 0 0);
   --step-2: linear-gradient(var(--age-2) 0 0);
@@ -41,6 +44,8 @@
     --on-new: light-dark(#ffffff, #17181b);
     --old: light-dark(#0b4fa0, #7db8ff);
     --gone: light-dark(#7d0a4a, #ffc2dd);
+    --on-2: light-dark(#ffffff, #17181b);
+    --on-3: light-dark(#ffffff, #17181b);
     --age-0: light-dark(#64bd50, #c5ffaa);
     --age-1: light-dark(#928a07, #e4cc2b);
     --age-2: light-dark(#855e02, #d59c28);
@@ -89,7 +94,8 @@ h2 + .quiet { margin-top: 0.4rem; }
 
 /* Not like the pressed buttons, because all of the page below belongs to the chosen one. */
 #tabs { display: flex; flex-wrap: wrap; gap: 0 0.25rem; margin: 0.5rem 0 1rem; border-bottom: 1px solid var(--control); }
-#tabs button { margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--soft); }
+#tabs button { margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--soft); }
+#tabs button:hover { background: var(--folder); }
 #tabs [aria-selected="true"] { border-bottom-color: var(--ink); color: var(--ink); font-weight: 600; }
 
 /* The map */
@@ -131,7 +137,9 @@ h2 + .quiet { margin-top: 0.4rem; }
 .grown > .name { top: 3px; background: var(--ground); color: var(--ink); }
 /* The steps of the age. With more than one in a block, or only a part lit, the name has a ground. */
 [data-step] > .name { color: var(--on-young); }
-:is([data-step="3"], [data-step="4"]) > .name { color: var(--on-old); }
+[data-step="2"] > .name { color: var(--on-2); }
+[data-step="3"] > .name { color: var(--on-3); }
+[data-step="4"] > .name { color: var(--on-old); }
 :is([data-step="mixed"], [data-step="none"], [data-step="5"]) > .name { background: var(--quiet); color: var(--ink); }
 .folder { cursor: pointer; }
 @media (hover: hover) {
@@ -243,7 +251,7 @@ button:disabled { color: var(--soft); border-style: dashed; cursor: default; }
   .name { color: var(--ink); }
   button[aria-pressed="true"] { background: Highlight; color: HighlightText; }
   /* Windows would draw the clear line under the other tabs too. */
-  #tabs button { forced-color-adjust: none; background: Canvas; color: CanvasText; }
+  #tabs button { forced-color-adjust: none; background: none; color: CanvasText; }
   #tabs [aria-selected="true"] { border-bottom-color: Highlight; }
   /* A frame and no background, because the key in it has the colour of the map. */
   #shown.only { background: Canvas; color: CanvasText; outline: 2px solid Highlight; }

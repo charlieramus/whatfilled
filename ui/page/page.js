@@ -754,7 +754,6 @@ export async function show(asked, reveal, readAgain) {
   }
 
   function fillChanges() {
-    for (const spot of document.querySelectorAll(".at")) spot.textContent = then;
     const amount = ({ files, bytes }) => (files > 0 ? `${size(bytes)} in ${count(files, "file")}` : "nothing");
     const rest = ({ files, bytes }) => (files > 0 ? `${size(bytes)} in ${count(files, "other file")}` : "");
     for (const part of ["new", "grew", "shrank"]) {

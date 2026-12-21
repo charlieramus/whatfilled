@@ -175,7 +175,22 @@ Don't say that v0.6.0 is done.
 
 ## Stage 4 Report
 
-_Pending._
+**Documents.** `docs/design.md` has the tabs, how to add one, the colours of Age as the fourth job of a colour, and the rules for Age. The old text about two pressed buttons is replaced. `README.md` has a point for Age. `LIMITS.md` has two new ones: "not changed" is not "not needed" or "not used", and the age is only as right as the dates, which programs can set and an update can touch. `NOW.md` has V14 in the table and under "New for v0.6.0, not released yet", and V15 is next.
+
+**Words that are gone,** because something else on the page says the same:
+- "What changed since 16:00" and "What arrived, by date" on the old buttons: the tabs say "Changes" and "Arrived", and the large line has the time.
+- The heading "Changed since 16:00" above the four lists. It is still there for a screen reader, as "Changes".
+- "Measured file by file against the first reading": the large line says since when.
+- "What is gone takes no space, so the map only marks the folder it was in, with a dashed edge": the key above the map shows the edge. "A click on a row leads to the folder it was in" stays.
+- "The same files by kind" under the kinds: they stand inside "Arrived", under its total.
+
+On the demo's page at 1280 pixels, "Changes" has 480 words now, and had about 510 before this log. "Arrived" has 481 with its tabs, and had 484. "Age" has about 250. So the page is not longer than it was, but "Arrived" is hardly shorter: most of its words are the names in its lists and on the map.
+
+**Two corrections to Stage 3.** With more contrast, names on the middle step had only 3 to 1 in light, and are white now (5.8). In dark, the names on the fourth step are dark now (4.6, and 3.8 before). The line under the tabs was broken below those that are not chosen, and goes all the way now.
+
+**Checked, all green here:** fmt, clippy, `cargo deny check` and all tests in both workspaces (201 and 35), the WebAssembly build, the demo build (161,283 bytes as a download), 31 tests with `node --test`, and the browser test in Chrome 159 (13 parts).
+
+**Not done:** Firefox and Linux were not tried here, CI does that. CI and fuzzing run on the push of this commit, so their result can't stand here: it is in the message of the merge. The window itself was not started, and C: was not read with the tabs. `scripts/try-window.ps1` was only read, and needs no change. No real screen reader was tried. The demo's two pictures are still the old ones. v0.6.0 is not done.
 
 ---
 
@@ -183,3 +198,6 @@ _Pending._
 - One map, several questions: what arrived, what changed, how old it is.
 - **V15 inherits** the tabs, and adds "Downloaded" as one more entry.
 - Residue goes here, not into tickets.
+- How much of a real drive is in each step, and in "unknown", is not known. Look at it when V15 reads C:.
+- The question `age` takes 57 ms for 2 million files, because it goes through all of them. Not a ticket: it is asked once for each map or tab, and never by the slider.
+- At 360 pixels, the key of Age takes six lines above the map.

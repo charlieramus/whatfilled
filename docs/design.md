@@ -2,19 +2,32 @@
 
 Charlie chose this look, "Daylight", over a second one ("Floor plan", with outlines, violet and the lists beside the map) on 2026-12-19. The page is in `ui/page`, for the demo and the window.
 
-**In this order:** the answer as one large sentence, in how many files and how full the drive is, as one line, the biggest day, the map over the full width, the details of the chosen block, the slider, the two answers as lists, with the kinds of files at the top of what arrived, and the button that shows them as text.
+**In this order:** the tabs, the answer as one large sentence, in how many files and how full the drive is, as one line, the biggest day, the map over the full width, the details of the chosen block, the slider, the two answers as lists, with the kinds of files at the top of what arrived, and the button that shows them as text.
 
-**Colour has three jobs, and no others:**
+**The tabs** are ways to colour the same map: "Arrived", then "Changes" after "Read again", then "Age". The blocks, their sizes and the place on the map never change with the tab. They stand above the large line, because all of the page below them belongs to the chosen one (Charlie confirmed the place on 2026-12-21). They have a line under them and not the look of a pressed button, because "Folders", the kinds and the steps of Age change less than they do. They are a real `tablist`: one stop for the Tab key, then the arrow keys, Home and End.
+- Each has its own large line, the lines under it, its key, its controls and its lists. What means nothing in a tab is not on the page there.
+- A change of the tab keeps the folder, the mark, the details and the scroll position, and asks for no new map.
+- **To add one:** an entry in `tabs` in `ui/page/page.js`, where each part of an entry is described, and its question in `ui/bridge`. If it needs a key or a list of its own, that goes into `index.html`, with its id in the entry's `only`. If it doesn't draw as "Arrived" does, it needs a function beside `light` and `stack` in `map.js`, which must put back what the others leave on the blocks.
+
+**Colour has four jobs, and no others:**
 
 | | Light | Dark | Also |
 |---|---|---|---|
 | Arrived, or new or grown since a first reading | `#f47230` | `#e76624` | Filled. The height of the fill is the part that arrived, or that is new or grew |
 | May have grown | `#257de0` | `#338ced` | Always stripes and a border, so that colour is not needed to tell them apart |
 | Gone since a first reading | `#c2186b` | `#ffa3da` | Always a dashed edge around the folder it was in, with the colour of the page between the dashes, and never a filled block |
+| For how long nothing changed, only in "Age" | `#ade398` `#d5bf36` `#b5861e` `#8f4b25` `#5b1f1a` | `#afe29a` `#cdb936` `#b78a2c` `#a3572c` `#7e302a` | From the newest step to the oldest, always darker, so that colour is not needed. Unknown is grey with lines |
 
-Everything else is grey, white or near black. All three were checked for the common kinds of colour blindness. Pink is only in the comparison, and blue is never there, so the two are never on the map together. The orange has less contrast with white than a mark should have (2.9 to 1, not 3), so it never carries anything alone: the sizes are there as text, and the lists have the same answer. The colours are darker if Windows asks for more contrast, and Windows' own in its contrast themes.
+Everything else is grey, white or near black. All of them were checked for the common kinds of colour blindness. Pink is only in the comparison, and blue is never there, so the two are never on the map together. The orange has less contrast with white than a mark should have (2.9 to 1, not 3), so it never carries anything alone: the sizes are there as text, and the lists have the same answer. The colours are darker if Windows asks for more contrast, and Windows' own in its contrast themes.
 
-**After "Read again"** the page has two views, and shows the first: "What changed since 14:02" and "What arrived, by date". They are pressed buttons above the answer, as "Folders" and "Files" are. What changed has its own large line ("Since 14:02: 6.4 GB new or grown, 2.1 GB gone"), the free space now and how it changed under it, what shrank in the line after that, the map lit with what is new or grew, and four lists in place of the two answers: New, Grew, Shrank and Gone. The slider, the lengths of the period and the two answers are not on the page in this view, so that nothing can look as if it could be added to them. "Read again" stands under the answer in both views, with what it does beside it.
+**After "Read again"** the page has the tab "Changes", and shows it first. It has its own large line ("Since 14:02: 6.4 GB new or grown, 2.1 GB gone"), the free space now and how it changed under it, what shrank in the line after that, the map lit with what is new or grew, and four lists in place of the two answers: New, Grew, Shrank and Gone. The slider, the lengths of the period and the two answers are not on the page in this tab, so that nothing can look as if it could be added to them. "Read again" stands under the answer in all tabs, with what it does beside it.
+
+**Age** has five steps, like a leaf: up to 30 days, 30 days to 6 months, 6 months to 1 year, 1 to 2 years, and more than 2 years. Charlie saw the colours in both themes and kept them on 2026-12-21.
+- It counts from the later of when a file arrived and when it last changed, and the details say which one that is. The words are "not changed for", and never "unused" or "not used for", because Windows' dates for that can't be trusted. Nothing on the page says or hints that old files can go.
+- A block with more than one step is stacked by share, the oldest at the bottom, and never shows an average. What is unknown is on top, and is never counted as new.
+- The key is also the control: each step has its total, and a click lights only that step, as a kind does in "Arrived". It stays pressed until a second click.
+- The third step is near the orange of "Arrived", most of all for people who see red and green alike. That is fine, because the two are never on the map together.
+- In Windows' contrast themes the steps have no colours, but lines that get thicker with the age, up to a full block.
 
 **Before the answer** the window (`ui/page/start.js`) has two more screens: the drives, with C: first and a reason beside each one that can't be read, and how far the reading is. An error is in a box above the drives, with what to do next. The admin prompt is announced on the first screen, with the words that Windows will use.
 
@@ -49,4 +62,6 @@ Everything else is grey, white or near black. All three were checked for the com
 - The page only scrolls by itself after a click on a row, on a kind, or on "Back to the list", and never moves another page around it.
 - The box with the answer as text is the only thing that opens over the page. It is flat, with a border and no shadow. Its text has letters of equal width, because it has columns, and long lines go on in the next one, so that everything can be read before it is copied.
 - The map is a picture. Whatever it says, the lists or the details say too.
+- "Copy as text" is about what arrived and what changed, so it is not there in "Age".
+- The mark around the chosen block has a thin line inside in the colour of the page, so that it can be seen on the darkest colours.
 - It has to work at 360 pixels, at 200% zoom, and with the keyboard alone.
