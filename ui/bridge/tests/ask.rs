@@ -133,6 +133,54 @@ fn a_whole_conversation() {
 }
 
 #[test]
+fn a_chain_has_all_its_names() {
+    let folder = |record, name, parent| entry(record, name, Some(parent), NOW, NOW, 0);
+    let entries = vec![
+        entry(5, ".", None, 0, 0, 0),
+        folder(50, "AppData", 0),
+        folder(51, "Local", 1),
+        folder(52, "<b>Google", 2),
+        entry(200, "one", Some(3), NOW, NOW, 30),
+        entry(201, "two", Some(3), NOW, NOW, 20),
+        entry(202, "beside", Some(0), NOW, NOW, 10),
+    ];
+    let listing = Listing {
+        entries,
+        unreadable: Vec::new(),
+    };
+    let mut session = Session::new(listing, 'C', from_milliseconds(NOW), None, None);
+    let mut question = map(json!("drive"));
+    question["title"] = json!(20);
+    question["edge"] = json!(3);
+    let answer = ask(&mut session, question.clone());
+    let blocks = answer["ok"]["blocks"].as_array().unwrap();
+    assert_eq!(blocks.len(), 5);
+    let chain = &blocks[1];
+    assert_eq!(chain["item"], 3);
+    assert_eq!(chain["name"], "<b>Google");
+    assert_eq!(chain["chain"], json!(["AppData", "Local"]));
+    assert_eq!(
+        (&chain["edge"], &chain["title"]),
+        (&json!(3.0), &json!(20.0))
+    );
+    // Only a folder has a height for its name, and only a chain has more than one.
+    for block in &blocks[2..] {
+        assert!(block.get("chain").is_none() && block.get("title").is_none());
+    }
+    // Where there is no room for a name, there are none.
+    question["width"] = json!(20);
+    let answer = ask(&mut session, question);
+    let chain = &answer["ok"]["blocks"][1];
+    assert!(chain.get("chain").is_none() && chain.get("name").is_none());
+
+    // The way there says which folders nobody has to stop at on the way back.
+    let details = &ask(&mut session, json!({"ask": "details", "item": 4}))["ok"];
+    let folders = json!([{"item": "drive"}, {"item": 1, "name": "AppData", "leads_on": true},
+        {"item": 2, "name": "Local", "leads_on": true}, {"item": 3, "name": "<b>Google"}]);
+    assert_eq!(details["folders"], folders);
+}
+
+#[test]
 fn how_full_the_drive_is_comes_from_outside() {
     // A full drive, an empty one, and one whose files have nothing to do with it.
     for (free, total) in [(0, 500), (500, 500), (3, 4)] {
@@ -706,13 +754,14 @@ fn large_gone_files_have_their_old_path() {
     let gone = &ask(&mut session, json!({"ask": "compare"}))["ok"]["gone"];
     let list = gone["files"].as_array().unwrap();
     assert_eq!(list.len(), 100);
-    // The largest first. There is no item, because nothing can be asked about it.
+    // The largest first. There is no item, because nothing can be asked about it, only its folder.
     let label = "Windows hibernation file";
-    let largest = json!({"path": "hiberfil.sys", "label": label, "bytes": 9 * NAMED});
+    let largest =
+        json!({"folder": "drive", "path": "hiberfil.sys", "label": label, "bytes": 9 * NAMED});
     assert_eq!(list[0], largest);
     assert_eq!(
         list[1],
-        json!({"path": r"folder\<b>102", "bytes": NAMED + 302})
+        json!({"folder": 1, "path": r"folder\<b>102", "bytes": NAMED + 302})
     );
     // Four with a name, and the small one.
     let others = [200, 201, 202, 203].map(|more| NAMED + more);
@@ -722,6 +771,79 @@ fn large_gone_files_have_their_old_path() {
     // The folders are the same total again.
     assert_eq!(gone["folders"][0]["files"], 104);
     assert_eq!(gone["folders"][1]["files"], 1);
+}
+
+/// What is gone from each block of the map: all of it, each in the innermost block that is left.
+#[test]
+fn what_is_gone_marks_the_folder_it_was_in() {
+    let at = |record, name, parent, bytes| entry(record, name, parent, NOW, NOW, bytes);
+    let folders = [
+        at(5, ".", None, 0),
+        at(50, "Users", Some(0), 0),
+        at(51, "alex", Some(1), 0),
+        at(52, "Downloads", Some(2), 0),
+        at(53, "emptied", Some(2), 0),
+    ];
+    let stays = [
+        at(200, "stays", Some(3), 600),
+        at(201, "stays too", Some(2), 400),
+    ];
+    let mut first = folders.to_vec();
+    first.push(at(54, "gone too", Some(3), 0));
+    first.extend(stays.clone());
+    first.extend([
+        at(300, "large", Some(3), 5 * NAMED),
+        at(301, "small", Some(3), 1),
+        at(302, "in a folder that is gone", Some(5), 20),
+        at(303, "in a folder that is empty now", Some(4), 300),
+        at(304, "on the way", Some(1), 4000),
+        at(305, "on top", Some(0), 50_000),
+    ]);
+    let second = folders.into_iter().chain(stays).collect();
+    let list = |entries| Listing {
+        entries,
+        unreadable: Vec::new(),
+    };
+    let time = from_milliseconds(NOW);
+    let earlier = Session::new(list(first), 'C', time, None, None).keep();
+    let mut session = Session::new(list(second), 'C', time, None, Some(earlier));
+
+    let mut gone_on = |folder: Value| {
+        let blocks = ask(&mut session, map(folder))["ok"].take();
+        let number = &blocks["map"];
+        let compared = ask(&mut session, json!({"ask": "compare", "map": number}))["ok"].take();
+        let gone = compared["gone_blocks"].as_array().unwrap().clone();
+        let blocks = blocks["blocks"].as_array().unwrap();
+        assert_eq!(gone.len(), blocks.len());
+        let found: Vec<(Value, u64)> = (blocks.iter().zip(&gone))
+            .map(|(block, gone)| (block["item"].clone(), gone.as_u64().unwrap()))
+            .filter(|(_, gone)| *gone > 0)
+            .collect();
+        (found, compared["gone"]["total"]["bytes"].as_u64().unwrap())
+    };
+    // "Users" leads to "alex" alone, so both are one block. "emptied" has none.
+    let (found, total) = gone_on(json!("drive"));
+    let downloads = 5 * NAMED + 21;
+    assert_eq!(
+        found,
+        [
+            (json!("drive"), 50_000),
+            (json!(2), 4300),
+            (json!(3), downloads)
+        ]
+    );
+    assert_eq!(found.iter().map(|(_, gone)| gone).sum::<u64>(), total);
+    // In a folder, only what was in it. The same for one in the middle of a chain.
+    assert_eq!(gone_on(json!(3)).0, [(json!(3), downloads)]);
+    let users = [(json!(1), 4000), (json!(2), 300), (json!(3), downloads)];
+    assert_eq!(gone_on(json!(1)).0, users);
+
+    // Without a map, there are no blocks. The top folder is the drive for the map.
+    let compared = &ask(&mut session, json!({"ask": "compare"}))["ok"];
+    assert!(compared.get("gone_blocks").is_none());
+    let items = compared["gone"]["folders"].as_array().unwrap().iter();
+    let items: Vec<_> = items.map(|folder| folder["item"].clone()).collect();
+    assert_eq!(items, [json!(3), json!("drive"), json!(1), json!(4)]);
 }
 
 #[test]

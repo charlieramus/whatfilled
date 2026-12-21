@@ -561,7 +561,7 @@ fn folders_thousands_deep() {
             assert_eq!(view.light(&layout, ALWAYS)[0].arrived, layout.blocks[0].sum);
         }
     }
-    // The same, with nothing beside each folder, so that none of them is smaller than the last.
+    // The same, with nothing beside each folder: a chain, and the file in it.
     let mut drive = Drive::new();
     let mut parent = 0;
     for _ in 0..20_000 {
@@ -570,8 +570,225 @@ fn folders_thousands_deep() {
     drive.file("b", parent, 1500, MB);
     let view = View::new(drive.0);
     let layout = view.layout(Item::Drive, CANVAS).unwrap();
-    assert_eq!(layout.blocks.len(), 20_002);
+    assert_eq!(layout.blocks.len(), 3);
+    assert_eq!(layout.blocks[1].chain.len(), 19_999);
     assert_eq!(view.light(&layout, ALWAYS)[0].arrived.bytes, MB);
+}
+
+/// The drive with folders inside each other, an empty file beside each if `with_empty`, and two files
+/// at the end. Beside the first one is a file. Gives the folders, too.
+fn chain(levels: usize, with_empty: bool) -> (Drive, Vec<Item>) {
+    let mut drive = Drive::new();
+    drive.file("beside", 0, 1, 10 * MB);
+    let mut parent = 0;
+    let mut folders = Vec::new();
+    for level in 0..levels {
+        parent = drive.folder(&format!("level {level}"), parent);
+        folders.push(Item::At(parent));
+        if with_empty {
+            drive.file("empty", parent, 1, 0);
+            drive.folder("empty folder", parent);
+        }
+    }
+    drive.file("one", parent, 1, 50 * MB);
+    drive.file("two", parent, 5, 30 * MB);
+    (drive, folders)
+}
+
+#[test]
+fn a_chain_of_folders_is_one_block() {
+    let canvas = Canvas {
+        title: 20.0,
+        edge: 3.0,
+        ..CANVAS
+    };
+    for (levels, with_empty) in [(1, true), (2, false), (2, true), (12, false), (12, true)] {
+        let (drive, folders) = chain(levels, with_empty);
+        let view = View::new(drive.0);
+        let layout = view.layout(Item::Drive, canvas).unwrap();
+        check(&layout, canvas);
+        // The drive, the chain with its two files, and the file beside it.
+        assert_eq!(layout.blocks.len(), 5, "{levels} {with_empty}");
+        let (last, above) = folders.split_last().unwrap();
+        let block = &layout.blocks[1];
+        assert_eq!(block.kind, Kind::Folder(*last));
+        assert_eq!(block.chain, above);
+        assert_eq!(block.sum.bytes, 80 * MB);
+        // However long it is, it has one border.
+        assert_eq!((block.edge, block.title), (3.0, 20.0));
+        assert!(
+            layout.blocks[2..]
+                .iter()
+                .all(|block| block.chain.is_empty())
+        );
+
+        // Everything in the chain belongs to its block, also what is beside the way.
+        for at in 2..view.listing().entries.len() {
+            let sums = view.sums_of(&layout, [(at, 7)].into_iter());
+            assert_eq!(sums[1].bytes, 7, "{at}");
+            assert_eq!(sums[0].bytes, 7);
+        }
+        // An amount of a folder itself is not in the block around it.
+        let amounts = above.iter().chain([last, &Item::Drive, &Item::NtfsOwn]);
+        let own = view.own_sums_of(&layout, amounts.map(|&item| (item, 7)));
+        assert_eq!(own, [7, 7 * levels as u64, 0, 0, 0]);
+        let light = view.light(&layout, ALWAYS);
+        assert_eq!(light[1].arrived, block.sum);
+        let period = Period { from: 2, ..ALWAYS };
+        assert_eq!(view.light(&layout, period)[1].arrived.bytes, 30 * MB);
+
+        // Only those above the last one lead on, and each of them can be opened.
+        assert!(!view.only_leads_on(Item::Drive));
+        assert!(!view.only_leads_on(*last));
+        for (level, &folder) in above.iter().enumerate() {
+            assert!(view.only_leads_on(folder));
+            let layout = view.layout(folder, canvas).unwrap();
+            check(&layout, canvas);
+            assert_eq!(layout.blocks[0].kind, Kind::Folder(folder));
+            assert!(layout.blocks[0].chain.is_empty());
+            assert_eq!(layout.blocks[1].kind, Kind::Folder(*last));
+            assert_eq!(layout.blocks[1].chain, above[level + 1..]);
+        }
+    }
+
+    // With anything beside the next folder, it ends there, however small that is.
+    let (mut drive, folders) = chain(3, false);
+    let Item::At(middle) = folders[1] else {
+        panic!("it is a folder");
+    };
+    drive.file("tiny", middle, 1, 1);
+    let view = View::new(drive.0);
+    let layout = view.layout(Item::Drive, canvas).unwrap();
+    assert_eq!(layout.blocks[1].kind, Kind::Folder(folders[1]));
+    assert_eq!(layout.blocks[1].chain, folders[..1]);
+    let next = (layout.blocks.iter()).find(|block| block.kind == Kind::Folder(folders[2]));
+    assert_eq!(
+        next.map(|block| (block.inside, block.chain.len())),
+        Some((Some(1), 0))
+    );
+
+    // The drive is never a part of a chain, by its own name or by that of the top folder, and neither
+    // is a folder with nothing in it.
+    let mut drive = Drive::new();
+    let only = drive.folder("only", 0);
+    let next = drive.folder("next", only);
+    drive.file("file", next, 1, MB);
+    let empty = drive.folder("empty", 0);
+    let inside = drive.folder("empty too", empty);
+    let view = View::new(drive.0);
+    for top in [Item::Drive, Item::At(0)] {
+        let layout = view.layout(top, canvas).unwrap();
+        assert_eq!(layout.blocks.len(), 3);
+        assert!(layout.blocks[0].chain.is_empty());
+        assert_eq!(layout.blocks[1].chain, [Item::At(only)]);
+        assert!(!view.only_leads_on(top));
+    }
+    for folder in [
+        Item::At(empty),
+        Item::At(inside),
+        Item::At(99),
+        Item::Unknown,
+    ] {
+        assert!(!view.only_leads_on(folder));
+    }
+}
+
+#[test]
+fn a_folder_without_much_room_stays_closed() {
+    let mut drive = Drive::new();
+    let folder = drive.folder("folder", 0);
+    for at in 0..4 {
+        drive.file(&format!("{at}"), folder, 1, MB);
+    }
+    drive.file("beside", 0, 1, 4 * MB);
+    let view = View::new(drive.0);
+    // The folder has half of the map.
+    for (area, blocks) in [(SMALLEST_OPEN - 1.0, 3), (SMALLEST_OPEN, 7)] {
+        let canvas = Canvas {
+            width: 40.0,
+            height: area / 20.0,
+            ..CANVAS
+        };
+        let layout = view.layout(Item::Drive, canvas).unwrap();
+        check(&layout, canvas);
+        assert_eq!(layout.blocks.len(), blocks);
+        // Closed or not, all of it is there, and it can be opened.
+        assert_eq!(view.light(&layout, ALWAYS)[1].arrived.bytes, 4 * MB);
+        let layout = view.layout(Item::At(folder), canvas).unwrap();
+        assert_eq!(layout.blocks.len(), 5);
+    }
+}
+
+/// Folders inside each other, each with a file beside the next one, and one file at the end.
+fn deep(levels: usize) -> (Listing, usize) {
+    let mut drive = Drive::new();
+    let mut parent = 0;
+    for level in 0..levels {
+        parent = drive.folder(&format!("level {level}"), parent);
+        drive.file("beside", parent, 1, 20 * MB);
+    }
+    let last = drive.file("last", parent, 1, 1000 * MB);
+    (drive.0, last)
+}
+
+#[test]
+fn borders_shrink_with_depth() {
+    let canvas = Canvas {
+        width: 1200.0,
+        height: 456.0,
+        title: 20.0,
+        edge: 3.0,
+    };
+    let (listing, last) = deep(12);
+    let view = View::new(listing);
+    let layout = view.layout(Item::Drive, canvas).unwrap();
+    check(&layout, canvas);
+    let mut way = vec![
+        (layout.blocks.iter())
+            .position(|block| block.kind == Kind::File(last))
+            .expect("there is room for it"),
+    ];
+    while let Some(folder) = layout.blocks[way[way.len() - 1]].inside {
+        way.push(folder);
+    }
+    way.reverse();
+    let way: Vec<&Block> = way.iter().map(|&at| &layout.blocks[at]).collect();
+    assert_eq!(way.len(), 14);
+    // The folder that fills the map has none, and the first level has all of it.
+    assert_eq!((way[0].edge, way[0].title), (0.0, 0.0));
+    assert_eq!((way[1].edge, way[1].title), (3.0, 20.0));
+    for pair in way[1..].windows(2) {
+        assert!(pair[1].edge < pair[0].edge && pair[1].edge > 0.0);
+    }
+    for pair in way[1..13].windows(2) {
+        assert!(pair[1].title <= pair[0].title);
+    }
+    // Where it is low, the deep ones have no name, so that the files keep some room.
+    let low = Canvas {
+        height: 150.0,
+        ..canvas
+    };
+    let layout = view.layout(Item::Drive, low).unwrap();
+    let folders = (layout.blocks.iter()).filter(|block| matches!(block.kind, Kind::Folder(_)));
+    let names: Vec<bool> = folders.skip(1).map(|block| block.title > 0.0).collect();
+    assert_eq!(names.len(), 12);
+    assert!(names[0] && !names[11] && names.is_sorted_by(|a, b| a >= b));
+    // With the same edge and name at every level, there would not even be this much.
+    let Rect { width, height, .. } = way[13].rect;
+    assert!(width * height > (1200.0 - 12.0 * 6.0) * (456.0 - 12.0 * 26.0));
+
+    // In a folder of its own, everything starts again.
+    let Kind::Folder(folder) = way[5].kind else {
+        panic!("it is a folder");
+    };
+    let layout = view.layout(folder, canvas).unwrap();
+    assert_eq!(layout.blocks[0].edge, 0.0);
+    assert!(layout.blocks[1..].iter().any(|block| block.edge == 3.0));
+    // An edge that is thinner than a hairline stays as it is, and none stays none.
+    for edge in [0.0, 0.2] {
+        let layout = view.layout(Item::Drive, Canvas { edge, ..canvas }).unwrap();
+        assert!(layout.blocks[1..].iter().all(|block| block.edge == edge));
+    }
 }
 
 #[test]
@@ -632,6 +849,8 @@ fn canvases_that_make_no_sense() {
                     } = block.rect;
                     assert!([x, y, width, height].iter().all(|side| side.is_finite()));
                     assert!(width >= 0.0 && height >= 0.0);
+                    assert!(block.edge >= 0.0 && block.edge.is_finite());
+                    assert!(block.title >= 0.0 && block.title.is_finite());
                 }
                 assert_eq!(view.light(&layout, ALWAYS).len(), layout.blocks.len());
             }

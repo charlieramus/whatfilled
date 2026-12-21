@@ -11,6 +11,7 @@
   --new: light-dark(#f47230, #e76624);
   --on-new: #17181b;
   --old: light-dark(#257de0, #338ced);
+  --gone: light-dark(#c2186b, #ffa3da);
   --stripes: repeating-linear-gradient(45deg, var(--old) 0 2px, transparent 2px 9px);
   font: 100%/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   background: var(--ground);
@@ -25,6 +26,7 @@
     --new: light-dark(#c24a0b, #ff8a4a);
     --on-new: light-dark(#ffffff, #17181b);
     --old: light-dark(#0b4fa0, #7db8ff);
+    --gone: light-dark(#7d0a4a, #ffc2dd);
   }
 }
 
@@ -75,23 +77,25 @@ h2 + .quiet { margin-top: 0.4rem; }
 #trail span, #trail button { overflow: hidden; max-width: 16rem; text-overflow: ellipsis; white-space: nowrap; }
 #trail button, #all { min-height: 2rem; padding: 0.1rem 0.3rem; border: 0; text-decoration: underline; text-underline-offset: 3px; }
 .keys { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.875rem; }
-#shown, #old-key { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+#shown, #old-key, #gone-key { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 /* With one kind lit: as the pressed button that did it, because all of the map is about that now. */
 #shown.only { padding: 0 0.6rem; border-radius: 6px; background: var(--ink); color: var(--ground); font-weight: 600; }
 #shown.only button { background: none; color: inherit; }
 .key { flex: none; width: 1rem; height: 1rem; }
-.keys .old { margin-left: 0.75rem; }
+.keys .old, .keys .lost { margin-left: 0.75rem; }
 .key.new { background: var(--new); }
 .key.old { border: 2px solid var(--old); background: repeating-linear-gradient(45deg, var(--old) 0 2px, transparent 2px 5px); }
 
 #map { position: relative; overflow: hidden; }
-.block { position: absolute; overflow: hidden; border: 0.75px solid var(--ground); background: var(--quiet); }
-.block.open { border-radius: 3px; background: var(--folder); }
+/* --edge and --title come from the layout, which makes both smaller from folder to folder. However
+   thin a line is, the browser draws at least one of the screen's own pixels. */
+.block { position: absolute; overflow: hidden; border: calc(var(--edge) / 4) solid var(--ground); background: var(--quiet); }
+.block.open { border-radius: var(--edge); background: var(--folder); }
 .part { position: absolute; inset: auto 0 0; background: var(--new); }
 .name { position: absolute; top: 1px; left: 2px; overflow: hidden; max-width: calc(100% - 4px); padding: 0 3px; font-size: 0.75rem; line-height: 1.125rem; text-overflow: ellipsis; white-space: nowrap; }
 .name small { font-size: inherit; }
 .block:not(.open) .name small { display: block; }
-.open > .name { font-weight: 600; }
+.open > .name { font-weight: 600; line-height: calc(var(--title) - 2px); }
 .full > .name { color: var(--on-new); }
 .some > .name { background: var(--quiet); }
 .grown { border: 2px solid var(--old); background: var(--stripes), var(--quiet); }
@@ -102,6 +106,11 @@ h2 + .quiet { margin-top: 0.4rem; }
   .folder:hover { outline: 2px solid var(--ink); outline-offset: -2px; }
   .open:hover > .name { text-decoration: underline; text-underline-offset: 2px; }
 }
+/* What is gone: always dashed, so that colour is not needed to tell it apart. Between the dashes is the
+   colour of the page, so that they can be seen on orange too. */
+.lost { position: absolute; border: var(--thick) solid var(--ground); pointer-events: none; }
+.lost::before { content: ""; position: absolute; inset: calc(-1 * var(--thick)); border: var(--thick) dashed var(--gone); }
+.key.lost { --thick: 3px; position: relative; }
 #mark { position: absolute; border: 3px solid var(--ink); pointer-events: none; }
 #details { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 0.5rem 1.5rem; min-height: 7.1rem; padding: 0.6rem 0; }
 #details .title { font-weight: 600; overflow-wrap: anywhere; }
@@ -185,8 +194,8 @@ button:disabled { color: var(--soft); border-style: dashed; cursor: default; }
 
 /* Windows replaces all colours here, and takes away backgrounds. */
 @media (forced-colors: active) {
-  :root { --ground: Canvas; --ink: CanvasText; --quiet: Canvas; --old: LinkText; --new: Highlight; --on-new: HighlightText; --control: GrayText; }
-  .block, .part, .name, .key, #bars i, #kinds i, button[aria-pressed="true"] { forced-color-adjust: none; }
+  :root { --ground: Canvas; --ink: CanvasText; --quiet: Canvas; --old: LinkText; --new: Highlight; --on-new: HighlightText; --control: GrayText; --gone: VisitedText; }
+  .block, .part, .name, .key, .lost, .lost::before, #bars i, #kinds i, button[aria-pressed="true"] { forced-color-adjust: none; }
   .block:not(.grown) { border-color: GrayText; }
   .name { color: var(--ink); }
   button[aria-pressed="true"] { background: Highlight; color: HighlightText; }

@@ -100,10 +100,19 @@ struct Block<'a> {
     /// Left out if there is no room for it, and for what has no name.
     #[serde(skip_serializing_if = "Option::is_none")]
     name: Option<&'a str>,
+    /// If this block is a chain of folders with nothing else in them: the names of those that lead to
+    /// this one, from the top down. Left out as the name is.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    chain: Vec<&'a str>,
     /// The folder's number in this list.
     inside: Option<usize>,
     /// Left, top, width and height, in pixels.
     rect: [f64; 4],
+    /// How thick its edge is, in pixels: less from folder to folder. The page draws its lines by it.
+    edge: f64,
+    /// The height for the name above the blocks inside. Left out if there is no room for one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    title: Option<f64>,
     #[serde(flatten)]
     sum: Amount,
 }
@@ -121,14 +130,20 @@ pub fn map<'a>(view: &'a View, layout: &Layout, number: u32) -> Map<'a> {
             width,
             height,
         } = block.rect;
+        // More digits can't be seen, and would double the size of the answer.
+        let short = |length: f64| (length * 100.0).round() / 100.0;
         let has_room = width >= ROOM_FOR_NAME.0 && height >= ROOM_FOR_NAME.1;
         Block {
             item: item.map(Place::from),
             is_folder: matches!(block.kind, Kind::Folder(_)),
             name: item.filter(|_| has_room).and_then(|item| name(view, item)),
+            chain: (block.chain.iter().filter(|_| has_room))
+                .filter_map(|&item| name(view, item))
+                .collect(),
             inside: block.inside,
-            // More digits can't be seen, and would double the size of the answer.
-            rect: [x, y, width, height].map(|side| (side * 100.0).round() / 100.0),
+            rect: [x, y, width, height].map(short),
+            edge: short(block.edge),
+            title: (block.title > 0.0).then(|| short(block.title)),
             sum: block.sum.into(),
         }
     });
@@ -396,12 +411,17 @@ struct Step<'a> {
     /// Left out for what has no name: the drive and the two groups.
     #[serde(skip_serializing_if = "Option::is_none")]
     name: Option<&'a str>,
+    /// Whether it has nothing else in it than the next one, so that nobody has to stop there on the
+    /// way up. Left out if not.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    leads_on: bool,
 }
 
 pub fn details(view: &View, item: Item, details: Details) -> Info<'_> {
     let folders = details.folders.into_iter().map(|folder| Step {
         item: folder.into(),
         name: name(view, folder),
+        leads_on: view.only_leads_on(folder),
     });
     let kind = match item {
         Item::At(at) => view.category(at).map(Category::words),
@@ -446,6 +466,11 @@ pub struct Compared {
     /// Only if a map was given: how much is new or grew in each block, in the order of the map.
     #[serde(skip_serializing_if = "Option::is_none")]
     blocks: Option<Vec<u64>>,
+    /// Only with `blocks`: how much is gone from each block itself, and not from one inside it. It goes
+    /// to the innermost block of the folder that a file was in, or of the nearest one still there. What
+    /// is gone takes no space, so this is never a part of the block's bytes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gone_blocks: Option<Vec<u64>>,
 }
 
 #[derive(Serialize)]
@@ -484,6 +509,9 @@ struct GoneList {
 /// It has no `item`, because it is not in the list that the map shows.
 #[derive(Serialize)]
 struct GoneFile {
+    /// The folder it was in, or the nearest one above it that is still there. `None` if not even the
+    /// top folder is there.
+    folder: Option<Place>,
     /// Where it was at the first reading.
     path: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -538,6 +566,7 @@ pub fn compare(view: &View, changes: &Changes<'_>, layout: Option<&Layout>) -> C
         other_files.bytes = other_files.bytes.saturating_sub(file.bytes);
         let path = gone.path(file);
         GoneFile {
+            folder: file.at.map(|at| view.item(at).into()),
             label: label(&path),
             path,
             bytes: file.bytes,
@@ -551,7 +580,7 @@ pub fn compare(view: &View, changes: &Changes<'_>, layout: Option<&Layout>) -> C
         let entry = folder.at.and_then(|at| view.listing().entries.get(at));
         let path = entry.and_then(|entry| view.listing().paths(entry).next());
         GoneFolder {
-            item: folder.at.map(Place::At),
+            item: folder.at.map(|at| view.item(at).into()),
             path: path.unwrap_or_default(),
             label: folder.at.and_then(|at| label_of(view.listing(), at)),
             sum: folder.sum.into(),
@@ -563,6 +592,14 @@ pub fn compare(view: &View, changes: &Changes<'_>, layout: Option<&Layout>) -> C
         let files = grown.into_iter().flatten();
         let sums = view.sums_of(layout, files.map(|&Change { at, bytes }| (at, bytes)));
         sums.into_iter().map(|sum| sum.bytes).collect()
+    });
+    let gone_blocks = layout.map(|layout| {
+        // All of them, and not only those in the list. Without any folder, it was on the drive.
+        let folders = gone.folders.iter().map(|folder| {
+            let item = folder.at.map_or(Item::Drive, |at| view.item(at));
+            (item, folder.sum.bytes)
+        });
+        view.own_sums_of(layout, folders)
     });
     Compared {
         since: to_milliseconds(changes.since),
@@ -579,5 +616,6 @@ pub fn compare(view: &View, changes: &Changes<'_>, layout: Option<&Layout>) -> C
         },
         unknown: comparison.unknown,
         blocks,
+        gone_blocks,
     }
 }

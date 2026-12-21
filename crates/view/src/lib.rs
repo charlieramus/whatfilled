@@ -7,6 +7,7 @@
 //! - [`View::light_of`]: the same as the light of a block, for a file that is too small for one.
 //! - [`View::sums_of`]: any amounts of any files in each block, such as what changed since a first
 //!   reading.
+//! - [`View::own_sums_of`]: amounts that belong to a folder and to no file, such as what is gone.
 //!
 //! The two answers come from `whatfilled_arrivals` and are passed on unchanged. They stay apart here
 //! too: what may have grown is only ever a mark on a block, and never a size.
@@ -32,7 +33,7 @@ mod tree;
 use whatfilled_arrivals::{Arrived, ByDate, Category, Grown, Period, Sum, arrived_on};
 use whatfilled_ntfs::Listing;
 
-pub use layout::{Block, Canvas, Kind, Layout, Light, Rect, SMALLEST};
+pub use layout::{Block, Canvas, Kind, Layout, Light, Rect, SMALLEST, SMALLEST_OPEN};
 use tree::{Tree, folder_of, is_top};
 
 /// Something on the drive that can be asked about.
@@ -154,6 +155,26 @@ impl View {
         layout.sums_of(files)
     }
 
+    /// The same for amounts that have no file here, such as what is gone from a folder: how much
+    /// belongs to each block itself, without the blocks inside it. Each amount goes to the innermost
+    /// block of its file or folder, so together they are all that belongs to anything on this map.
+    pub fn own_sums_of(
+        &self,
+        layout: &Layout,
+        amounts: impl Iterator<Item = (Item, u64)>,
+    ) -> Vec<u64> {
+        layout.own_sums_of(amounts)
+    }
+
+    /// What stands for an entry of the list on the map: for the top folder, that is the drive.
+    pub fn item(&self, at: usize) -> Item {
+        if is_top(self.listing.entries.get(at)) {
+            Item::Drive
+        } else {
+            Item::At(at)
+        }
+    }
+
     /// The total of [`Self::arrived`] alone, which takes much less time.
     pub fn total(&self, period: Period) -> Sum {
         self.by_date.total(period)
@@ -216,6 +237,13 @@ impl View {
         .collect();
         folders.reverse();
         folders
+    }
+
+    /// Whether all that takes space in this folder is one other folder, so that the map draws the two
+    /// as one block.
+    pub fn only_leads_on(&self, folder: Item) -> bool {
+        let node = self.tree.node(folder);
+        node.is_some_and(|node| layout::only_folder(&self.listing, &self.tree, node).is_some())
     }
 
     /// `None` if there is no such item.

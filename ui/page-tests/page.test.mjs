@@ -7,7 +7,7 @@ import { test } from "node:test";
 // Summer time starts on March 29 and ends on October 25, in 2026.
 process.env.TZ = "Europe/Berlin";
 
-const { nextBlock } = await import("../page/map.js");
+const { chainName, nextBlock, within } = await import("../page/map.js");
 const { changed, count, date, dates, filesOf, gaps, moment, place, safe, size, space, spaceSince } =
   await import("../page/text.js");
 const { bars, biggestOf, dayStarts, daysIn, last, moved, position, words } = await import(
@@ -194,6 +194,23 @@ test("how full a drive is", () => {
     [700 * 1024 ** 2, 2048 * GB, "700 MB free of 2.0 TB"],
     [GB, GB, "1.0 GB free of 1.0 GB"],
   ]) assert.equal(space({ free, total }), expected);
+});
+
+test("the names of a chain are shortened from the left", () => {
+  const names = ["AppData", "Local", "Google"];
+  const fit = (room) => chainName(names, room, (text) => text.length);
+  assert.equal(fit(24), "AppData › Local › Google");
+  assert.equal(fit(23), "… › Local › Google");
+  assert.equal(fit(17), "… › Google");
+  // The last one always stays, and the page cuts its end if it has to.
+  assert.equal(fit(-5), "… › Google");
+  assert.equal(chainName(["Google"], 0, (text) => text.length), "Google");
+});
+
+test("what is gone from a block is all that is gone inside it", () => {
+  const blocks = [null, 0, 1, 1, 0].map((inside) => ({ inside }));
+  const own = [5, 10, 0, 100, 1000];
+  assert.deepEqual(blocks.map((_, at) => within(blocks, own, at)), [1115, 110, 0, 100, 1000]);
 });
 
 test("arrow keys go to the block beside", () => {

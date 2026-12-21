@@ -2,8 +2,28 @@
 
 import { safe, size } from "./text.js";
 
-/** Names are only useful in blocks of at least this size, in pixels, and sizes need more room. */
+/** Names are only useful in blocks of at least this size, in pixels, and sizes need more room. This is
+ * for blocks with nothing inside. The layout says which others have a name, and how high it is. */
 const ROOM = { name: { width: 56, height: 19 }, size: { width: 76, height: 42 } };
+
+/** The names of a chain of folders in one line. If they don't fit into `room`, the first ones are left
+ * out, because the last one says the most. `measure` gives the width of a text. */
+export function chainName(names, room, measure) {
+  for (let from = 0; from < names.length - 1; from += 1) {
+    const text = [...(from > 0 ? ["…"] : []), ...names.slice(from)].join(" › ");
+    if (measure(text) <= room) return text;
+  }
+  return names.length > 1 ? `… › ${names.at(-1)}` : names[0];
+}
+
+/** Measures without drawing anything on the page. */
+function measuring(box) {
+  const context = document.createElement("canvas").getContext("2d");
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  // As .open > .name in page.css, the widest that a name can be.
+  context.font = `600 ${0.75 * rem}px ${getComputedStyle(box).fontFamily}`;
+  return (text) => context.measureText(text).width;
+}
 
 const element = (name, className) => {
   const made = document.createElement(name);
@@ -14,6 +34,14 @@ const element = (name, className) => {
 /** Puts the blocks into `box`, and gives what `light` needs. */
 export function draw(box, { blocks }) {
   const open = new Set(blocks.map((block) => block.inside));
+  let measure = null;
+  const nameOf = ({ name, chain, rect }, isOpen) => {
+    if (!chain) return safe(name);
+    measure ??= measuring(box);
+    // How much arrived is on the same line, and says more than where the chain starts.
+    const amount = isOpen ? measure(" · 88.8 GB arrived") : 0;
+    return chainName([...chain, name].map(safe), rect[2] - 12 - amount, measure);
+  };
   const drawn = blocks.map((block, at) => {
     if (at === 0) return null;
     const [left, top, width, height] = block.rect;
@@ -24,15 +52,17 @@ export function draw(box, { blocks }) {
       width: `${width}px`,
       height: `${height}px`,
     });
+    outside.style.setProperty("--edge", `${block.edge}px`);
     outside.dataset.at = at;
     if (block.is_folder && block.item !== null) outside.classList.add("folder");
     const part = element("i", "part");
     if (!open.has(at)) outside.append(part);
     let more = null;
     const hasRoom = ({ width: least, height: low }) => width >= least && height >= low;
-    if (block.name !== undefined && hasRoom(ROOM.name)) {
+    if (block.name !== undefined && (open.has(at) ? block.title : hasRoom(ROOM.name))) {
       const name = element("span", "name");
-      name.append(safe(block.name));
+      if (open.has(at)) name.style.setProperty("--title", `${block.title}px`);
+      name.append(nameOf(block, open.has(at)));
       if (open.has(at) || hasRoom(ROOM.size)) {
         more = element("small", "");
         name.append(more);
@@ -48,7 +78,7 @@ export function draw(box, { blocks }) {
 /** Shows what arrived, or with `words`, what else is lit, such as what is new or grew since a first
  * reading. Changes only classes, heights and texts, so it is quick enough to follow the slider. */
 export function light(drawn, { blocks }, lit) {
-  const { arrived: all, may_have_grown: grown, of_kind: ofKind, words = "arrived" } = lit;
+  const { arrived: all, may_have_grown: grown, of_kind: ofKind, gone, words = "arrived" } = lit;
   // With a kind chosen, only that is lit, and the texts must not sound like all that arrived.
   const [arrived, what] = ofKind ? [ofKind.arrived, "lit"] : [all, words];
   const marked = new Set(grown);
@@ -66,13 +96,36 @@ export function light(drawn, { blocks }, lit) {
       classList.toggle("grown", marked.has(at));
     }
     if (!block.more) return;
+    const lost = gone?.[at] > 0 ? [`${size(gone[at])} gone`] : [];
     if (block.isOpen) {
-      block.more.textContent = arrived[at] > 0 ? ` · ${size(arrived[at])} ${what}` : "";
+      const amounts = [...(arrived[at] > 0 ? [`${size(arrived[at])} ${what}`] : []), ...lost];
+      block.more.textContent = amounts.map((text) => ` · ${text}`).join("");
     } else {
       const isPart = share > 0 && share < 0.995;
-      block.more.textContent = isPart ? `${size(arrived[at])} ${what}` : size(bytes);
+      block.more.textContent = [isPart ? `${size(arrived[at])} ${what}` : size(bytes), ...lost].join(", ");
     }
   });
+}
+
+/** Puts an edge into `box` for every block that something is gone from. They lie above all blocks, so
+ * that they can be seen however thin the block's own edge is, and change nothing inside of it. The
+ * folder that fills the map has no edge. */
+export function markGone(box, { blocks }, gone) {
+  const marks = blocks.flatMap(({ rect: [left, top, width, height] }, at) => {
+    if (at === 0 || !(gone[at] > 0)) return [];
+    const mark = element("i", "lost");
+    Object.assign(mark.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+    // In a very small block, most of what is inside stays free.
+    mark.style.setProperty("--thick", `${Math.max(1.5, Math.min(3, width / 5, height / 5))}px`);
+    return [mark];
+  });
+  box.replaceChildren(...marks);
+}
+
+/** How much of `own`, which has an amount for each block itself, is in a block with everything in it. */
+export function within(blocks, own, at) {
+  const isIn = (block) => block === at || (block !== null && isIn(blocks[block].inside));
+  return own.reduce((sum, amount, block) => (amount > 0 && isIn(block) ? sum + amount : sum), 0);
 }
 
 /** The next block in the same folder, for the arrow keys. `null` if there is none that way. */

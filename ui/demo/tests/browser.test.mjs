@@ -93,8 +93,9 @@ async function browser(path) {
       const found = await call("POST", `${session}/element`, { using: "css selector", value: css });
       await call("POST", `${session}/element/${Object.values(found)[0]}/click`, {});
     },
-    escape: () => {
-      const actions = ["keyDown", "keyUp"].map((type) => ({ type, value: "\uE00C" }));
+    press: (key) => {
+      const value = { Escape: "\uE00C", Enter: "\uE007", ArrowRight: "\uE014" }[key];
+      const actions = ["keyDown", "keyUp"].map((type) => ({ type, value }));
       return call("POST", `${session}/actions`, { actions: [{ type: "key", id: "keys", actions }] });
     },
     wait: async (condition) => {
@@ -228,7 +229,55 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         await page.wait(`document.querySelector("#details .title")?.textContent.endsWith(${JSON.stringify(folder)})`);
         await page.run(`document.querySelector(".block:not(.folder)").click()`);
         await page.wait(`!document.getElementById("mark").hidden`);
-        assert.equal(await page.run(`return document.querySelectorAll("#trail li").length`), 2);
+        // C:, and the two folders of the chain that was clicked.
+        assert.equal(await page.run(`return document.querySelectorAll("#trail li").length`), 3);
+      });
+
+      await t.test("a chain of folders is one block, by mouse and by keyboard", async () => {
+        await page.open(DEMO);
+        await page.wait(READY);
+        const text = (css) => page.run(`return document.querySelector(${JSON.stringify(css)})?.textContent`);
+        const steps = (many) => page.wait(`document.querySelectorAll("#trail li").length === ${many}`);
+        const told = (title) => page.wait(`document.querySelector("#details .title")?.textContent === ${JSON.stringify(title)}`);
+        const names = await page.run(`return [...document.querySelectorAll(".open > .name")].map((name) => name.firstChild.data)`);
+        assert.ok(names.includes("Users › alex"), names.join("\n"));
+        assert.ok(!names.includes("Users") && !names.includes("alex"));
+        // The mouse: a click goes to the last folder, and the trail has all of them.
+        const chain = `[...document.querySelectorAll(".block.open")].find((block) =>
+          block.querySelector(".name")?.firstChild.data === "Users › alex")`;
+        await page.run(`${chain}.click()`);
+        await told("C:\\Users\\alex");
+        assert.equal(await text("#trail"), "C:Usersalex");
+        // The one in the middle can still be opened, and leads back.
+        await page.click("#trail li:nth-child(2) button");
+        await told("C:\\Users");
+        await page.wait(`document.querySelectorAll("#blocks > .block").length > 10`);
+        // The keyboard: Escape doesn't stop in the middle.
+        await page.press("Escape");
+        await steps(1);
+        await page.press("ArrowRight");
+        await told("C:\\Users\\alex");
+        assert.equal(await page.run(`return document.getElementById("mark").hidden`), false);
+        assert.equal(await page.run("return document.activeElement.id"), "map");
+        // Enter goes to the first block inside, and Escape back to the chain.
+        await page.press("Enter");
+        await told("C:\\Users\\alex\\Videos");
+        await page.press("Escape");
+        await told("C:\\Users\\alex");
+        await page.click("#details button");
+        await steps(3);
+        await page.press("Escape");
+        await steps(1);
+        // A row of a list that leads to the end of one: SoftwareDistribution has only this folder.
+        const rows = `[...document.querySelectorAll("#arrived li button")]`;
+        const download = "C:\\Windows\\SoftwareDistribution\\Download";
+        await page.run(`${rows}.find((row) => row.textContent === ${JSON.stringify(download)}).click()`);
+        await told(download);
+        assert.equal(await text("#trail"), "C:WindowsSoftwareDistributionDownload");
+        await page.press("Escape");
+        await told("C:\\Windows");
+        await page.press("Escape");
+        await steps(1);
       });
 
       await t.test("a row of a list leads to the map, and back", async () => {
@@ -328,7 +377,7 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
           return document.activeElement === text && text.value.slice(text.selectionStart, text.selectionEnd)`;
         assert.equal(await page.run(selected), "changed");
         // Escape closes the box, and the text is gone. The browser says so a moment after it is closed.
-        await page.escape();
+        await page.press("Escape");
         await page.wait(`!document.getElementById("box").open && !document.getElementById("text").value`);
         assert.equal(await page.run(`return document.getElementById("text").value`), "");
         assert.equal(await page.run(`return document.activeElement.id`), "as-text");
@@ -366,8 +415,16 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.match(await text("#gone-total"), / in 26 files$/);
         assert.equal(await text("#new li button"), "C:\\Games\\Tidewick Hollow\\data\\patch-01.pak");
         assert.equal(await text("#grew li button"), "C:\\VMs\\workshop.vhdx");
-        // What is gone has no place on the map, so its rows can't be clicked.
-        assert.equal(await page.run(`return document.querySelectorAll("#gone-files button, #gone button").length`), 0);
+        // Pink marks the folders that something is gone from, says how much, and changes nothing else.
+        const marked = () => page.run(`return [...document.querySelectorAll("#gone-marks .lost")].map(({ style: mark }) =>
+          [...document.querySelectorAll(".block")].filter(({ style }) =>
+            ["left", "top", "width", "height"].every((side) => style[side] === mark[side]))
+            .map((block) => block.querySelector(".name")?.textContent ?? ""))`);
+        const places = (await marked()).flat();
+        assert.ok(places.some((name) => /^Downloads.* · \d+(\.\d)? [MG]B gone$/.test(name)), places.join("\n"));
+        assert.equal(places.length, 2);
+        assert.equal(await text("#gone-here"), "Gone");
+        assert.equal(await hidden("gone-key"), false);
         assert.match(await text("#gone"), /C:\\Users\\alex\\Downloads/);
         // The large ones by name, largest first, also from a folder that is gone too. The rest is counted.
         const gone = await page.run(`return [...document.querySelectorAll("#gone-files li")].map((row) => row.textContent)`);
@@ -378,9 +435,22 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.deepEqual(megabytes, megabytes.toSorted((a, b) => b - a));
         assert.equal(await hidden("gone-named"), false);
         assert.match(await text("#gone-folders"), /The same total again, so don't add the two up\./);
-        // A row that can't be clicked doesn't look like one that can.
-        const line = (css) => page.run(`return getComputedStyle(document.querySelector("${css}")).textDecorationLine`);
-        assert.deepEqual([await line("#gone-files li span"), await line("#new li button")], ["none", "underline"]);
+        // Every row leads to the folder it was in, and there the line above the map has the amount.
+        assert.equal(await page.run(`return document.querySelectorAll("#gone-files li button").length`), 25);
+        assert.equal(await page.run(`return document.querySelectorAll("#gone li button").length`), 2);
+        const told = (title) => page.wait(`document.querySelector("#details .title")?.textContent === ${JSON.stringify(title)}`);
+        await page.run(`[...document.querySelectorAll("#gone li button")].find((row) => row.textContent.endsWith("Downloads")).click()`);
+        await told("C:\\Users\\alex\\Downloads");
+        await page.wait(`/ gone from it\\.$/.test(document.getElementById("arrived-in").textContent)`);
+        assert.match(await text("#gone-here"), /^Gone, \d+(\.\d)? [MG]B from Downloads itself$/);
+        assert.deepEqual(await marked(), []);
+        await page.click("#back");
+        // The folder of this one is gone too, so it leads to the nearest one that is still there.
+        await page.run(`[...document.querySelectorAll("#gone-files li button")].find((row) => row.textContent.endsWith("resources.pak")).click()`);
+        await told("C:\\Users\\alex\\AppData\\Local\\Inkwren");
+        await page.click("#trail button");
+        await page.wait(`document.querySelectorAll("#trail li").length === 1`);
+        await page.wait(`document.querySelectorAll("#gone-marks .lost").length === 2`);
         // The map lights what is new or grew, and a row leads to it.
         assert.match(await text("#blocks"), / GB new or grown/);
         assert.doesNotMatch(await text("#blocks"), /arrived/);
@@ -396,6 +466,10 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.equal(await hidden("changes"), true);
         assert.equal(await hidden("lists"), false);
         assert.equal(await text("#lit"), "Arrived");
+        // Pink is only in the comparison.
+        assert.equal(await hidden("gone-key"), true);
+        assert.deepEqual(await marked(), []);
+        assert.doesNotMatch(await text("#blocks"), /gone/);
         assert.match(await text("#also"), /^Separately, \d+ large files may have grown\.$/);
         assert.deepEqual(await pressed(), ["false", "true"]);
         await page.click("#modes [value=changed]");
@@ -407,7 +481,7 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         const copied = await page.run(`return document.getElementById("text").value`);
         assert.match(copied, /^C: since .+\n\d+\.\d GB free of 500\.0 GB, \d+\.\d GB less than at \d\d:\d\d\n/);
         assert.match(copied, /\nCHANGED SINCE \d\d:\d\d: \d+\.\d GB new or grown, 1\.8 GB gone, 754 MB less in files that shrank\n$/);
-        await page.escape();
+        await page.press("Escape");
         await page.wait(`!document.getElementById("box").open`);
 
         // At once again: nothing changed.
