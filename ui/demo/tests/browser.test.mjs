@@ -367,8 +367,20 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.equal(await text("#new li button"), "C:\\Games\\Tidewick Hollow\\data\\patch-01.pak");
         assert.equal(await text("#grew li button"), "C:\\VMs\\workshop.vhdx");
         // What is gone has no place on the map, so its rows can't be clicked.
-        assert.equal(await page.run(`return document.querySelectorAll("#gone button").length`), 0);
+        assert.equal(await page.run(`return document.querySelectorAll("#gone-files button, #gone button").length`), 0);
         assert.match(await text("#gone"), /C:\\Users\\alex\\Downloads/);
+        // The large ones by name, largest first, also from a folder that is gone too. The rest is counted.
+        const gone = await page.run(`return [...document.querySelectorAll("#gone-files li")].map((row) => row.textContent)`);
+        assert.equal(gone.length, 26);
+        assert.ok(gone.includes("388 MBC:\\Users\\alex\\AppData\\Local\\Inkwren\\app-2.0.0\\resources.pak"), gone.join("\n"));
+        assert.equal(gone.at(-1), "188 KB in 1 other file");
+        const megabytes = gone.slice(0, -1).map((row) => parseFloat(row));
+        assert.deepEqual(megabytes, megabytes.toSorted((a, b) => b - a));
+        assert.equal(await hidden("gone-named"), false);
+        assert.match(await text("#gone-folders"), /The same total again, so don't add the two up\./);
+        // A row that can't be clicked doesn't look like one that can.
+        const line = (css) => page.run(`return getComputedStyle(document.querySelector("${css}")).textDecorationLine`);
+        assert.deepEqual([await line("#gone-files li span"), await line("#new li button")], ["none", "underline"]);
         // The map lights what is new or grew, and a row leads to it.
         assert.match(await text("#blocks"), / GB new or grown/);
         assert.doesNotMatch(await text("#blocks"), /arrived/);
@@ -404,6 +416,7 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.match(await text("#answer"), /^Nothing changed since \d\d:\d\d\.$/);
         assert.equal(await text("#new-total"), "nothing");
         assert.equal(await text("#gone-total"), "nothing");
+        assert.deepEqual([await hidden("gone-named"), await hidden("gone-folders")], [true, true]);
         assert.equal(await hidden("error"), true);
       });
 

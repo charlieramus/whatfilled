@@ -1,7 +1,7 @@
 //! Questions as the page asks them, and others.
 
 use serde_json::{Value, json};
-use whatfilled_arrivals::LARGE;
+use whatfilled_arrivals::{LARGE, NAMED};
 use whatfilled_bridge::{Session, Space, from_milliseconds};
 use whatfilled_ntfs::{Entry, Error, FileReference, Listing, Name};
 
@@ -660,6 +660,7 @@ fn what_changed_since_the_first_reading() {
     );
     assert_eq!(at(&compared["shrank"]), 4);
     let gone = json!({"total": {"files": 1, "bytes": 7},
+        "files": [], "other_files": {"files": 1, "bytes": 7},
         "folders": [{"item": 1, "path": "folder", "files": 1, "bytes": 7}],
         "others": {"files": 0, "bytes": 0}});
     assert_eq!(compared["gone"], gone);
@@ -684,6 +685,43 @@ fn what_changed_since_the_first_reading() {
     }
     let old_map = ask(&mut session, json!({"ask": "compare", "map": 7}));
     assert_eq!(old_map, json!({"error": "This is not the last map."}));
+}
+
+#[test]
+fn large_gone_files_have_their_old_path() {
+    let names: Vec<String> = (0..103).map(|number| format!("<b>{number}")).collect();
+    let mut files: Vec<(u64, &str, u64)> = (200..)
+        .zip(&names)
+        .map(|(record, name)| (record, name.as_str(), NAMED + record))
+        .collect();
+    files.push((400, "small", NAMED - 1));
+    let mut first = drive_with(&files);
+    first
+        .entries
+        .push(entry(500, "hiberfil.sys", Some(0), NOW, NOW, 9 * NAMED));
+    let time = from_milliseconds(NOW);
+    let earlier = Session::new(first, 'C', time, None, None).keep();
+    let mut session = Session::new(drive_with(&[]), 'C', time, None, Some(earlier));
+
+    let gone = &ask(&mut session, json!({"ask": "compare"}))["ok"]["gone"];
+    let list = gone["files"].as_array().unwrap();
+    assert_eq!(list.len(), 100);
+    // The largest first. There is no item, because nothing can be asked about it.
+    let label = "Windows hibernation file";
+    let largest = json!({"path": "hiberfil.sys", "label": label, "bytes": 9 * NAMED});
+    assert_eq!(list[0], largest);
+    assert_eq!(
+        list[1],
+        json!({"path": r"folder\<b>102", "bytes": NAMED + 302})
+    );
+    // Four with a name, and the small one.
+    let others = [200, 201, 202, 203].map(|more| NAMED + more);
+    let bytes = others.iter().sum::<u64>() + NAMED - 1;
+    assert_eq!(gone["other_files"], json!({"files": 5, "bytes": bytes}));
+    assert_eq!(gone["total"]["files"], 105);
+    // The folders are the same total again.
+    assert_eq!(gone["folders"][0]["files"], 104);
+    assert_eq!(gone["folders"][1]["files"], 1);
 }
 
 #[test]

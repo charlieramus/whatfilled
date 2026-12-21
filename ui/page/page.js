@@ -766,8 +766,13 @@ export async function show(asked, reveal, readAgain) {
       const lines = files.map((file) => [file.bytes, path(letter, file.path), file.label, when(file), file.item]);
       fill($(part), lines, rest(others));
     }
-    const { total, folders, others } = compared.gone;
+    const { total, files, other_files: otherFiles, folders, others } = compared.gone;
     $("gone-total").textContent = amount(total);
+    $("gone-folders").hidden = total.files === 0;
+    // Without any file that is known by name, there is only one list.
+    $("gone-named").hidden = $("same-total").hidden = files.length === 0;
+    const named = files.map((file) => [file.bytes, path(letter, file.path), file.label, "", null]);
+    fill($("gone-files"), named, rest(otherFiles));
     const where = (folder) => (folder.item === null ? group("unknown") : path(letter, folder.path));
     const lines = folders.map((folder) => [folder.bytes, where(folder), folder.label, count(folder.files, "file"), null]);
     fill($("gone"), lines, rest(others));

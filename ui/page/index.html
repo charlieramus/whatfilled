@@ -114,9 +114,19 @@
 <div>
 <h4>Gone</h4>
 <p id="gone-total"></p>
+<div id="gone-named">
+<h5>By name</h5>
+<p class="quiet">Files of 1 MB or more, where they were at the first reading.</p>
+<ul id="gone-files"></ul>
+<button type="button" hidden></button>
+</div>
+<div id="gone-folders">
+<h5>By folder</h5>
+<p class="quiet"><span id="same-total">The same total again, so don't add the two up. </span>All gone files, also the small ones. If their folder is gone too, they count for the nearest one that is still there.</p>
 <ul id="gone"></ul>
 <button type="button" hidden></button>
-<p class="quiet">By folder, because the names of gone files were not kept. They have no place on the map.</p>
+<p class="quiet">What is gone has no place on the map. A file that a program replaced to save it is gone and new.</p>
+</div>
 </div>
 </div>
 <p class="quiet" id="unknown" hidden></p>

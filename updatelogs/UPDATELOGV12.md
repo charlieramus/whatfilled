@@ -98,7 +98,37 @@ for word.
 
 ## Stage 2 Report
 
-_Pending._
+**Done. After "Read again", the window and the demo show gone files by name, with the path that they had, and below that all gone files by folder.**
+
+**What the page says, word for word** (the demo):
+
+> **Gone**
+> 1.8 GB in 26 files
+>
+> **By name**
+> Files of 1 MB or more, where they were at the first reading.
+> 537 MB C:\Users\alex\Downloads\download-031.iso
+> 388 MB C:\Users\alex\AppData\Local\Inkwren\app-2.0.0\resources.pak
+> … (8 rows, then "Show 17 more", and at the end "188 KB in 1 other file")
+>
+> **By folder**
+> The same total again, so don't add the two up. All gone files, also the small ones. If their folder is gone too, they count for the nearest one that is still there.
+> 1.2 GB C:\Users\alex\Downloads 10 files
+> 598 MB C:\Users\alex\AppData\Local\Inkwren 16 files
+>
+> What is gone has no place on the map. A file that a program replaced to save it is gone and new.
+
+- **Both lists make up the same total.** The last line of the first one counts what is not in it: files under 1 MB, and those after the first 100.
+- **If no gone file has a name,** "By name" and "The same total again…" are not there. If nothing is gone, there is only "nothing", without the two headings.
+- **The rows are text and not buttons,** without the underline of the rows that can be clicked. They have no "Show in Explorer".
+
+**The bridge** (`ui/bridge/src/answer.rs`): `gone` has `files` (path, bytes, and a label for a well-known place) and `other_files`. A gone file has no `item`, so the page can't ask about it. The limit is `LONGEST_LIST`, 100. "Copy as text" did not change.
+
+**The demo's second disk did not need a change.** 25 of its 26 gone files take 1 MB or more, and one download takes 188 KB. 16 were in `app-2.0.0`, which is gone too. The tests now check this. In `answers.json`, only the three answers about a comparison changed, and `questions.json` did not.
+
+**Tests:** a new one in `ui/bridge/tests/ask.rs` (the limit of 100, the rest, a label, and a name with `<b>` in it). More checks in `crates/made-up/tests/disk.rs`, `ui/demo/tests/answers.rs` and the browser test: the names, their order, the last line, that no row can be clicked or looks like it, and that the headings go when nothing is gone.
+
+**Checked:** fmt, clippy and all tests in both workspaces (193 and 31), the WebAssembly build, the demo build (156,682 bytes as a download), 29 tests with `node --test`, and the browser test in Chrome 159 (11 parts pass, with Google's chromedriver). Looked at in light, in dark and at 360 pixels, where nothing is wider than the page. Firefox was not tried here: CI does that.
 
 ---
 
