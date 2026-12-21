@@ -7,6 +7,7 @@
 //! - [`View::light_of`]: the same as the light of a block, for a file that is too small for one.
 //! - [`View::sums_of`]: any amounts of any files in each block, such as what changed since a first
 //!   reading.
+//! - [`View::ages`]: how much of each block has not changed for how long.
 //! - [`View::own_sums_of`]: amounts that belong to a folder and to no file, such as what is gone.
 //!
 //! The two answers come from `whatfilled_arrivals` and are passed on unchanged. They stay apart here
@@ -30,7 +31,7 @@
 mod layout;
 mod tree;
 
-use whatfilled_arrivals::{Arrived, ByDate, Category, Grown, Period, Sum, arrived_on};
+use whatfilled_arrivals::{Age, Ages, Arrived, ByDate, Category, Grown, Period, Sum, arrived_on};
 use whatfilled_ntfs::Listing;
 
 pub use layout::{Block, Canvas, Kind, Layout, Light, Rect, SMALLEST, SMALLEST_OPEN};
@@ -155,7 +156,23 @@ impl View {
         layout.sums_of(files)
     }
 
-    /// The same for amounts that have no file here, such as what is gone from a folder: how much
+    /// For how long the files on the whole drive have not changed, and how many bytes of each step are
+    /// in each block of `layout`, which must come from this view. The steps are in the order of
+    /// [`Age::ALL`], and together they are exactly the bytes of the block. `now` is when the list was
+    /// finished.
+    pub fn ages(&self, layout: &Layout, now: u64) -> (Ages, Vec<[u64; 6]>) {
+        let mut total = Ages::default();
+        let entries = self.listing.entries.iter().enumerate();
+        let files = entries.filter(|(_, entry)| !entry.is_directory);
+        let blocks = layout.parts_of(files.map(|(at, file)| {
+            let age = Age::of(file, now);
+            total.add(age, file.on_disk);
+            (at, age as usize, file.on_disk)
+        }));
+        (total, blocks)
+    }
+
+    /// The same as [`Self::sums_of`] for amounts that have no file here, such as what is gone from a folder: how much
     /// belongs to each block itself, without the blocks inside it. Each amount goes to the innermost
     /// block of its file or folder, so together they are all that belongs to anything on this map.
     pub fn own_sums_of(

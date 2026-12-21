@@ -1,6 +1,6 @@
 //! The parser and the answers, for the disks of the demo.
 
-use whatfilled_arrivals::{Before, Period, Where, arrived, compare, label_of, may_have_grown};
+use whatfilled_arrivals::{Age, Before, Period, Where, arrived, compare, label_of, may_have_grown};
 use whatfilled_made_up::{DISK_SIZE, disk, disk_later};
 use whatfilled_ntfs::{Listing, Volume};
 
@@ -31,7 +31,11 @@ fn looks_like_a_real_disk() {
     let used = listing.total_on_disk();
     assert!(used > DISK_SIZE / 2 && used < DISK_SIZE, "{} GB", used / GB);
     for entry in &listing.entries {
-        assert!(entry.created <= NOW && entry.modified <= NOW);
+        // Only one camera has a clock that is wrong.
+        let is_wrong = listing
+            .paths(entry)
+            .any(|path| path.contains(r"Action camera\"));
+        assert!(entry.created <= NOW && (entry.modified > NOW) == is_wrong);
         for path in listing.paths(entry) {
             assert!(!path.contains('<'), "{path}");
         }
@@ -92,6 +96,16 @@ fn tells_its_story_whenever_it_is_opened() {
             ]
         );
     }
+}
+
+#[test]
+fn has_files_of_every_age() {
+    let listing = list(NOW);
+    let files = listing.entries.iter().filter(|entry| !entry.is_directory);
+    let mut bytes = [0; 6];
+    files.for_each(|file| bytes[Age::of(file, NOW) as usize] += file.on_disk);
+    // Enough of each to be seen on the map.
+    assert!(bytes.iter().all(|&bytes| bytes > 2 * GB), "{bytes:?}");
 }
 
 #[test]

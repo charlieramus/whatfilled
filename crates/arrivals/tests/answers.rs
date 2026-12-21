@@ -553,3 +553,68 @@ fn the_first_name_with_a_label_counts() {
     assert_eq!(label_of(&drive.0, 0), None);
     assert_eq!(label_of(&drive.0, usize::MAX), None);
 }
+
+const DAY: u64 = 24 * 3600 * 10_000_000;
+
+/// The step of a file that arrived and was changed this many units of time before `now`.
+fn age(arrived: i64, modified: i64) -> Age {
+    let now = 5000 * DAY;
+    let mut drive = Drive::new();
+    let at = drive.file("file", 0, now.saturating_add_signed(-arrived), 1);
+    drive.0.entries[at].modified = now.saturating_add_signed(-modified);
+    Age::of(&drive.0.entries[at], now)
+}
+
+#[test]
+fn both_sides_of_each_limit() {
+    let limits = [
+        (30, Age::Month, Age::HalfYear),
+        (183, Age::HalfYear, Age::Year),
+        (365, Age::Year, Age::TwoYears),
+        (730, Age::TwoYears, Age::Older),
+    ];
+    for (days, younger, older) in limits {
+        let limit = days * DAY as i64;
+        // Whichever of the two dates is the later one.
+        for other in [0, 1, 1000 * DAY as i64] {
+            assert_eq!(age(limit, limit + other), younger, "{days} days");
+            assert_eq!(age(limit + other, limit), younger, "{days} days");
+            assert_eq!(age(limit + 1, limit + 1 + other), older, "{days} days");
+            assert_eq!(age(limit + 1 + other, limit + 1), older, "{days} days");
+        }
+    }
+    assert_eq!(age(0, 0), Age::Month);
+    // From the newest to the oldest, and each is at its own place.
+    for (at, age) in Age::ALL.into_iter().enumerate() {
+        assert_eq!(age as usize, at);
+    }
+}
+
+#[test]
+fn a_file_is_as_old_as_the_later_of_its_dates() {
+    let days = |days: i64| days * DAY as i64;
+    // Installed yesterday, with the dates of its maker.
+    assert_eq!(age(days(1), days(1100)), Age::Month);
+    // There for long, and changed yesterday.
+    assert_eq!(age(days(1100), days(1)), Age::Month);
+    // Unzipped yesterday: only the date of its name says so.
+    let now = 5000 * DAY;
+    let mut drive = Drive::new();
+    let at = drive.file("photo", 0, now - 3000 * DAY, 1);
+    assert_eq!(Age::of(&drive.0.entries[at], now), Age::Older);
+    drive.0.entries[at].names[0].created = now - DAY;
+    assert_eq!(Age::of(&drive.0.entries[at], now), Age::Month);
+}
+
+#[test]
+fn a_date_that_can_not_be_right_has_no_age() {
+    let days = |days: i64| days * DAY as i64;
+    // In the future, whichever it is, and however little.
+    assert_eq!(age(-1, days(9)), Age::Unknown);
+    assert_eq!(age(days(9), -1), Age::Unknown);
+    // Missing: NTFS then has a zero.
+    let missing = days(5000);
+    assert_eq!(age(missing, days(9)), Age::Unknown);
+    assert_eq!(age(days(9), missing), Age::Unknown);
+    assert_eq!(age(missing, missing), Age::Unknown);
+}

@@ -878,3 +878,42 @@ fn nothing_changed_or_nothing_to_compare_with() {
         json!({"error": "There is no first reading to compare with."})
     );
 }
+
+#[test]
+fn how_old_everything_is() {
+    let mut session = session(&[
+        ("installed yesterday", NOW - DAY, NOW - 1100 * DAY, 300),
+        ("half a year", NOW - 183 * DAY, NOW - 900 * DAY, 40),
+        ("old", NOW - 900 * DAY, NOW - 800 * DAY, 5000),
+        ("tomorrow", NOW - 900 * DAY, NOW + DAY, 7),
+    ]);
+    ask(&mut session, map(json!("drive")));
+    let answer = &ask(&mut session, json!({"ask": "age", "map": 1}))["ok"];
+    let step =
+        |age: &str, files: u64, bytes: u64| json!({"age": age, "files": files, "bytes": bytes});
+    let steps = json!([
+        step("up to 30 days", 1, 300),
+        step("30 days to 6 months", 1, 40),
+        step("6 months to 1 year", 0, 0),
+        step("1 to 2 years", 0, 0),
+        step("more than 2 years", 1, 5000),
+        step("unknown", 1, 7),
+    ]);
+    assert_eq!(answer["steps"], steps);
+    let blocks = answer["blocks"].as_array().unwrap();
+    assert_eq!(blocks[0], json!([300, 40, 0, 0, 5000, 7]));
+    assert_eq!(blocks[1], blocks[0]);
+    assert_eq!(blocks[2], json!([0, 0, 0, 0, 5000, 0]));
+    // The details have it too, also for a file without a block, but not for a folder.
+    let mut age = |item: usize| {
+        let details = ask(&mut session, json!({"ask": "details", "item": item}));
+        details["ok"]["age"].clone()
+    };
+    assert_eq!(age(2), "up to 30 days");
+    assert_eq!(age(4), "more than 2 years");
+    assert_eq!(age(5), "unknown");
+    assert_eq!(age(1), Value::Null);
+    // Only for the last map, as the light is.
+    let other = ask(&mut session, json!({"ask": "age", "map": 2}));
+    assert_eq!(other, json!({"error": "This is not the last map."}));
+}

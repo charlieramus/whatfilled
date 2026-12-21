@@ -21,6 +21,8 @@ the same page, on the made-up disk in the picture.
   map lead there too: by folder, or the **biggest new files** one by one.
 - **What kind of files** arrived, such as videos or programs and games. One click lights only that kind on
   the map.
+- **Age** colours the same map by how long nothing changed, from green for the last 30 days to dark red for
+  more than 2 years. It doesn't say what is unused: Windows' dates can't tell that.
 - **How full** the drive is, before you read it and beside the answer.
 - Under the answer is the **biggest day** of the period. One click shows what arrived on it.
 - Well-known files and folders **say what they are**, such as "Windows hibernation file".

@@ -77,6 +77,14 @@ The known ways WhatFilled's answer can be wrong.
   under System and then Clipboard, and WhatFilled doesn't change it.
 - **Wrong clocks.** Files with a date in the future are counted in no period. The answer says how many
   there are.
+- **"Not changed" is not "not needed" or "not used".** "Age" counts from the later of two dates: when a file
+  arrived and when it was last changed. Neither says when it was last opened, and WhatFilled doesn't show
+  that, because Windows' dates for it can't be trusted. Photos, and most files of Windows, are
+  never changed and still needed.
+- **Age is only as right as the dates.** Programs can set them to anything. An update, a sync or a backup can
+  touch a file without anyone using it, so it looks new. A file whose dates were set back, and that was then
+  renamed or moved, looks older than it is. If a date is missing or in the future, the age is "unknown", and never
+  new. The steps are 30, 183, 365 and 730 days, and not calendar months.
 - **Labels go by the place only.** For about 30 well-known places, the answer says what they are, such as
   "Windows hibernation file". It goes by the path alone and never looks into a file, so on an unusual
   setup a label can be wrong. It also covers everything in such a folder, whoever put it there. Most

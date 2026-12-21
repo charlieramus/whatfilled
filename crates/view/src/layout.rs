@@ -263,6 +263,33 @@ impl Layout {
         sums.map(|(bytes, files)| sum(bytes, files)).collect()
     }
 
+    /// The bytes of each part of each block, with everything inside it. Each file is a position in
+    /// [`Listing::entries`], the number of its part, and some bytes.
+    pub(crate) fn parts_of<const PARTS: usize>(
+        &self,
+        files: impl Iterator<Item = (usize, usize, u64)>,
+    ) -> Vec<[u64; PARTS]> {
+        let mut parts = vec![[0_u128; PARTS]; self.blocks.len()];
+        for (at, part, bytes) in files {
+            let block = parts.get_mut(self.block_of(at));
+            if let Some(sum) = block.and_then(|block| block.get_mut(part)) {
+                *sum += u128::from(bytes);
+            }
+        }
+        // From each block to the folder that it is in. Those come first, so this goes backwards.
+        for (at, block) in self.blocks.iter().enumerate().rev() {
+            let Some(folder) = block.inside else { continue };
+            let own = parts.get(at).copied().unwrap_or([0; PARTS]);
+            for (sum, bytes) in parts.get_mut(folder).into_iter().flatten().zip(own) {
+                *sum += bytes;
+            }
+        }
+        let parts = parts.into_iter();
+        parts
+            .map(|block| block.map(|bytes| sum(bytes, 0).bytes))
+            .collect()
+    }
+
     /// How many of these bytes belong to each block itself, and not to a block inside it. Each goes
     /// to the innermost block of a file or folder. What is not on this map is left out.
     pub(crate) fn own_sums_of(&self, items: impl Iterator<Item = (Item, u64)>) -> Vec<u64> {

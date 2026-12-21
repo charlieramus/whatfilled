@@ -111,6 +111,8 @@ enum Question {
     /// What changed since the first reading, a third answer. With the number of the last map, also
     /// how much is new or grew in each of its blocks, and how much is gone from each.
     Compare { map: Option<u32> },
+    /// For how long the files on the drive, and in each block of this map, have not changed.
+    Age { map: u32 },
     /// More about a file or folder, and the folders that lead to it.
     Details { item: Place },
 }
@@ -263,8 +265,7 @@ impl Session {
                 file,
                 kind,
             } => {
-                let layout = self.map.as_ref().filter(|(number, _)| *number == map);
-                let (_, layout) = layout.ok_or("This is not the last map.")?;
+                let layout = self.layout(map)?;
                 let period = self.period(from, until);
                 let file = match file {
                     Some(at) => Some(
@@ -292,10 +293,7 @@ impl Session {
                 let compared = self.compared.as_ref();
                 let compared = compared.ok_or("There is no first reading to compare with.")?;
                 let layout = match map {
-                    Some(map) => {
-                        let layout = self.map.as_ref().filter(|(number, _)| *number == map);
-                        Some(&layout.ok_or("This is not the last map.")?.1)
-                    }
+                    Some(map) => Some(self.layout(map)?),
                     None => None,
                 };
                 let changes = answer::Changes {
@@ -306,12 +304,27 @@ impl Session {
                 };
                 Ok(ok(&answer::compare(&self.view, &changes, layout)))
             }
+            Question::Age { map } => {
+                let layout = self.layout(map)?;
+                Ok(ok(&answer::age(&self.view, layout, self.now)))
+            }
             Question::Details { item } => {
                 let details = self.view.details(item.into());
                 let details = details.ok_or("There is no such file or folder.")?;
-                Ok(ok(&answer::details(&self.view, item.into(), details)))
+                Ok(ok(&answer::details(
+                    &self.view,
+                    item.into(),
+                    details,
+                    self.now,
+                )))
             }
         }
+    }
+
+    /// Only the last map is kept, and `map` must be its number.
+    fn layout(&self, map: u32) -> Result<&Layout, String> {
+        let layout = self.map.as_ref().filter(|(number, _)| *number == map);
+        Ok(&layout.ok_or("This is not the last map.")?.1)
     }
 
     /// `until` does not belong to the period, so that two days next to each other share no file.

@@ -4,7 +4,7 @@ use std::cmp::Reverse;
 
 use serde::Serialize;
 use whatfilled_arrivals::{
-    Category, Change, Comparison, Period, Sum, Where, arrived_on, label, label_of,
+    Age, Category, Change, Comparison, Period, Sum, Where, arrived_on, label, label_of,
 };
 use whatfilled_view::{self as view, Details, Item, Kind, Layout, Rect, View};
 
@@ -226,6 +226,38 @@ pub fn light(
     }
 }
 
+/// For how long the files have not changed. Not a third answer about what filled the drive, and it
+/// has no period.
+#[derive(Serialize)]
+pub struct Ages {
+    /// On the whole drive, from the newest step to the oldest, and what is unknown last. All of them
+    /// are here, also those with no files, and together they are all files.
+    steps: Vec<Step>,
+    /// The bytes of each step in each block, in the order of the map. Together, they are exactly the
+    /// bytes of the block.
+    blocks: Vec<[u64; 6]>,
+}
+
+#[derive(Serialize)]
+struct Step {
+    /// In the words that the page shows.
+    age: &'static str,
+    #[serde(flatten)]
+    sum: Amount,
+}
+
+pub fn age(view: &View, layout: &Layout, now: u64) -> Ages {
+    let (total, blocks) = view.ages(layout, now);
+    let steps = Age::ALL.into_iter().zip(total.0).map(|(age, sum)| Step {
+        age: age.words(),
+        sum: sum.into(),
+    });
+    Ages {
+        steps: steps.collect(),
+        blocks,
+    }
+}
+
 /// The two answers. They are never added up.
 #[derive(Serialize)]
 pub struct Lists {
@@ -391,7 +423,7 @@ pub struct Info<'a> {
     item: Place,
     is_folder: bool,
     /// What it is in, from the drive down, for the trail above the map.
-    folders: Vec<Step<'a>>,
+    folders: Vec<Folder<'a>>,
     /// One for each name of the file, without a drive letter.
     paths: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -399,6 +431,9 @@ pub struct Info<'a> {
     /// What kind of file it is. Left out for folders.
     #[serde(skip_serializing_if = "Option::is_none")]
     kind: Option<&'static str>,
+    /// For how long it has not changed. Left out for folders.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    age: Option<&'static str>,
     #[serde(flatten)]
     sum: Amount,
     arrived: Option<i64>,
@@ -406,7 +441,7 @@ pub struct Info<'a> {
 }
 
 #[derive(Serialize)]
-struct Step<'a> {
+struct Folder<'a> {
     item: Place,
     /// Left out for what has no name: the drive and the two groups.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -417,8 +452,8 @@ struct Step<'a> {
     leads_on: bool,
 }
 
-pub fn details(view: &View, item: Item, details: Details) -> Info<'_> {
-    let folders = details.folders.into_iter().map(|folder| Step {
+pub fn details(view: &View, item: Item, details: Details, now: u64) -> Info<'_> {
+    let folders = details.folders.into_iter().map(|folder| Folder {
         item: folder.into(),
         name: name(view, folder),
         leads_on: view.only_leads_on(folder),
@@ -427,9 +462,15 @@ pub fn details(view: &View, item: Item, details: Details) -> Info<'_> {
         Item::At(at) => view.category(at).map(Category::words),
         _ => None,
     };
+    let file = match item {
+        Item::At(at) => view.listing().entries.get(at),
+        _ => None,
+    };
+    let file = file.filter(|entry| !entry.is_directory);
     Info {
         folders: folders.collect(),
         kind,
+        age: file.map(|file| Age::of(file, now).words()),
         item: item.into(),
         is_folder: details.is_folder,
         label: details.paths.iter().find_map(|path| label(path)),

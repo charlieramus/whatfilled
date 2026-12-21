@@ -18,11 +18,8 @@
 <main id="drive" hidden>
 <p id="spoken" role="status" class="spoken"></p>
 
-<div id="modes" role="group" aria-label="What the page shows" hidden>
-<button type="button" value="changed" aria-pressed="true">What changed since <span class="at"></span></button>
-<button type="button" value="arrived" aria-pressed="false">What arrived, by date</button>
-</div>
-
+<div id="tabs" role="tablist" aria-label="What the map shows" hidden></div>
+<div id="panel">
 <div class="top">
 <div>
 <h2 id="answer"></h2>
@@ -42,6 +39,7 @@
 <div class="over">
 <nav aria-label="Folder on the map"><ol id="trail"></ol></nav>
 <p class="keys"><span id="shown"><span class="key new"></span><span id="lit">Arrived</span> <button type="button" id="all" hidden>Show everything</button></span> <span id="old-key"><span class="key old"></span>May have grown</span> <span id="gone-key" hidden><span class="key lost"></span><span id="gone-here">Gone</span></span></p>
+<div id="age-key" class="keys" role="group" aria-label="Not changed for" hidden></div>
 </div>
 <div id="map" tabindex="0" role="application" aria-label="Map of the drive. The lists below have the same answer." aria-describedby="help"><div id="blocks"></div><div id="gone-marks" aria-hidden="true"></div><div id="mark" hidden></div></div>
 <p id="help" class="spoken">Click a folder to go into it, or a file to see its path, size and dates. With the keyboard: arrow keys, Enter to go in, Escape to go back out.</p>
@@ -71,7 +69,7 @@
 <h3><span class="key new"></span>Arrived</h3>
 <p id="arrived-total"></p>
 <ul id="kinds" aria-label="What kind of files arrived" aria-describedby="about-kinds"></ul>
-<p class="quiet" id="about-kinds">The same files by kind. Click one to light only its files on the map. This goes by the endings of their names, so it can be wrong.</p>
+<p class="quiet" id="about-kinds">Click one to light only its files on the map. This goes by the endings of their names, so it can be wrong.</p>
 <div id="views" role="group" aria-label="What the list shows">
 <button type="button" value="folders" aria-pressed="true">Folders</button>
 <button type="button" value="files" aria-pressed="false">Files</button>
@@ -90,8 +88,8 @@
 </section>
 </div>
 <section id="changes" hidden>
-<h3>Changed since <span class="at"></span></h3>
-<p class="quiet">Measured file by file against the first reading, in bytes on the disk. A file that was renamed or moved did not change. Nothing here is added up: what is gone did not make room for what is new.</p>
+<h3 class="spoken">Changes</h3>
+<p class="quiet">In bytes on the disk. A file that was renamed or moved did not change. Nothing here is added up: what is gone did not make room for what is new.</p>
 <div id="parts">
 <div>
 <h4><span class="key new"></span>New</h4>
@@ -125,12 +123,13 @@
 <p class="quiet"><span id="same-total">The same total again, so don't add the two up. </span>All gone files, also the small ones. If their folder is gone too, they count for the nearest one that is still there.</p>
 <ul id="gone"></ul>
 <button type="button" hidden></button>
-<p class="quiet">What is gone takes no space, so the map only marks the folder it was in, with a dashed edge. A click on a row leads there. A file that a program replaced to save it is gone and new.</p>
+<p class="quiet">A click on a row leads to the folder it was in. A file that a program replaced to save it is gone and new.</p>
 </div>
 </div>
 </div>
 <p class="quiet" id="unknown" hidden></p>
 </section>
+</div>
 <button type="button" id="as-text">Copy as text</button>
 
 <section id="gaps" hidden>
