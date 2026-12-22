@@ -113,6 +113,8 @@ enum Question {
     Compare { map: Option<u32> },
     /// For how long the files on the drive, and in each block of this map, have not changed.
     Age { map: u32 },
+    /// Which files on the drive are marked as downloaded, and how much of each block of this map.
+    Downloaded { map: u32 },
     /// More about a file or folder, and the folders that lead to it.
     Details { item: Place },
 }
@@ -307,6 +309,10 @@ impl Session {
             Question::Age { map } => {
                 let layout = self.layout(map)?;
                 Ok(ok(&answer::age(&self.view, layout, self.now)))
+            }
+            Question::Downloaded { map } => {
+                let layout = self.layout(map)?;
+                Ok(ok(&answer::downloaded(&self.view, layout)))
             }
             Question::Details { item } => {
                 let details = self.view.details(item.into());

@@ -15,6 +15,8 @@
   { "ask": "light", "map": 2, "from": 1780995200000, "kind": "Programs and games" },
   { "ask": "light", "map": 2, "from": 1780995200000, "kind": "games" },
   { "ask": "age", "map": 2 },
+  { "ask": "downloaded", "map": 1 },
+  { "ask": "downloaded", "map": 2 },
   { "again": 1781600060000 },
   { "ask": "drive" },
   { "ask": "compare" },
@@ -22,6 +24,7 @@
   { "ask": "compare", "map": 1 },
   { "ask": "compare", "map": 2 },
   { "ask": "age", "map": 1 },
+  { "ask": "downloaded", "map": 1 },
   { "again": 1781600120000 },
   { "ask": "compare" }
 ]

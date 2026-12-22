@@ -20,7 +20,8 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | `updatelogs/archive/UPDATELOGV11.md` | v0.5.0 2/2: the installer and the release | Done, all 4 stages. Stage 1 changed nothing, for the same reason. **v0.5.0 is published** |
 | `updatelogs/archive/UPDATELOGV12.md` | v0.6.0 1/4: what is gone, by name | Done, all 3 stages |
 | `updatelogs/archive/UPDATELOGV13.md` | v0.6.0 2/4: the map's borders, and pink for gone | Done, all 4 stages |
-| `updatelogs/archive/UPDATELOGV14.md` | v0.6.0 3/4: map tabs and Age | Done, all 4 stages. Not released: V15 is still to come |
+| `updatelogs/archive/UPDATELOGV14.md` | v0.6.0 3/4: map tabs and Age | Done, all 4 stages. Not released |
+| `updatelogs/UPDATELOGV15.md` | v0.6.0 4/4: downloaded, and the release | Stages 1 to 3 done. Stage 4, the release, is open: the test with a second person has not happened yet |
 
 ## Working
 **The window.** `whatfilled-window.exe` reads a drive and shows a map and a timeline. Dragging over the timeline lights up what arrived, a click goes into a folder, and a file can be shown in Explorer. Charlie tried it on C: and it told them what filled the drive. It is usable after about half a second, and needs up to about 950 MB of memory while it reads, all parts together, and about 1 GB when it reads again to compare. From the click to the answer, C: took between 23 and 40 s, and 29 s the last time.
@@ -54,6 +55,9 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 - **The slider is as quick as before:** about 7 ms from a step to the picture on the demo's disk, and 10 ms on a made-up one with 2 million files (V13).
 - **Tabs above the answer** (V14): "Arrived", "Changes" after "Read again", and "Age". They colour the same map in another way, and keep the folder, the mark and the place on the page. In `ui/page/page.js`, a tab is one entry.
 - **Age** (V14): for how long a file has not changed, from the later of when it arrived and when it last changed, in five steps from green to dark red-brown, and "unknown" for dates that can't be right. The key has the total of each step, and a click lights only that one. The page never says "unused" and gives no advice. The answer takes 57 ms on a made-up drive with 2 million files. Charlie saw pictures of the demo on 2026-12-21, and kept the colours and the place of the tabs.
+- **Downloaded** (V15): which files have the mark that Windows and browsers put on files from the internet, in teal, with the largest ones as a list. Only whether the mark is there, and never what is in it, because that can be the address of the download. The page says "at least" and "marked as downloaded", because many programs set no mark. The answer takes 26 ms on a made-up drive with 2 million files.
+- **On C:** (V15 Stage 3, 930.5 GB): a new file, one that grew and a deleted one were found to the byte, the deleted one by its name and in pink. A reading took 19 s with the prompt, and 876 MB of memory, and 946 MB the second time. By age: 219 GB up to 30 days, 338 GB up to 6 months, 157 GB up to 1 year, 186 GB up to 2 years, 351 MB older, nothing unknown. 43.6 GB are marked as downloaded. Charlie went through all tabs by hand: "all good", and the marked amount makes sense.
+- **What grew stays orange** in the comparison, together with what is new (Charlie, 2026-12-21).
 
 **It keeps nothing.** The window's temporary folder was searched for names from C:, while it was open and after it was ended by force, and had none. The exception is a crash of WebView2 itself: it saves a piece of its memory, which Windows can send to Microsoft if its settings allow that. Tauri has no way to switch this off. `LIMITS.md` and `README.md` say so.
 
@@ -91,20 +95,14 @@ Known, and in `LIMITS.md`:
 - Modified dates of open files can be late on the disk, so "may have grown" can miss the latest change. For 39 of 2 million names on C:, Windows had a newer date.
 
 Not proven yet:
-- Only one real drive of a person has been tried, on one computer. Besides that, the window and the command read the C: of GitHub's Windows machines. Disks with 4096-byte sectors were tested on a virtual disk, not on real hardware.
+- Only the C: of one person has been tried, on one computer. Besides that, the window and the command read the C: of GitHub's Windows machines. Disks with 4096-byte sectors were tested on a virtual disk, not on real hardware.
 - **Nobody but Charlie has used it.** The test of V3's Stage 8, where a second person finds out what filled their own drive without help, was put off. V10's and V11's Stage 1 were for what it finds, and changed nothing, because it has not happened yet. On 2026-12-21, Charlie decided to publish `v0.5.0` without it, and to do it after the changes for v0.6.0.
-- **Read again on C:** a script pressed the buttons in V10's Stage 5. In V11's Stage 3, Charlie read again by hand with the installed program, and it "looked good". Going through the rows of the comparison view and onto the map by hand is still to do.
-- **Gone files by name:** seen in the demo and in the tests. On C:, only the memory was measured. Nobody has read again there in the window with it.
-- **The new map and the tabs** (V13, V14) were only seen on the demo's disk, and by Charlie only in pictures. They were not tried in the window or on C:.
-- **Age on C:** nobody knows yet how much of a real drive is in each step, or in "unknown".
-- **Blue for what grew:** V13 ends with "orange new, blue grew, pink gone", but what grew is orange in the comparison, together with what is new, as `docs/design.md` says. Only Charlie can say which one is meant.
-- The demo's two pictures (`ui/demo/still-*.webp`) still show the old borders, no tabs and 99.5 GB free, which is 97.3 now. They are made again in V15, after the tabs.
 - After three readings, closing the window with `taskkill` and then `CloseMainWindow` left the program running, idle and without a window, until it was ended. Its X after reading again closes it properly, as does `taskkill` on a new window. Not looked into.
 - An admin prompt answered by another account was not tried. The pipe is made for it.
 - A real screen reader, a real phone and Safari were not tried.
 - From the top of the page, nothing says that the lists below can be clicked, or that there is a view of files. With the keyboard, they are 11 and 12 Tabs away. Watch the second person for this before changing it.
 - After a click on a kind, it was somewhat unclear to Charlie that the whole map changes. The note above the map now looks like the pressed button. Charlie has not seen that yet, nor the new place of the free space. Watch the second person for this too.
-- A card reader without a card, a locked BitLocker drive and a network drive were not tried on the first screen, because the PC here has only C:.
+- A locked BitLocker drive and a network drive were not tried on the first screen. A drive that is not ready and one without NTFS were seen there in V15, each with its reason.
 - The demo in a frame that is higher than the screen: after a click on a row, the top of the map can be out of sight, because the frame doesn't move the page around it.
 - The command shows a percentage while it reads, but nobody has watched it in a real terminal.
 - WebView2's own connections are switched off, mostly with undocumented switches. An update can bring them back, so the window is never called "offline". Measure it again now and then.
@@ -117,8 +115,8 @@ Could be better:
 - Not signed, so Windows warns about it. Applying to SignPath Foundation is planned after the release.
 
 ## Next
-1. V15, Downloaded and the release: the rest of v0.6.0.
-2. The test with a second person, after those changes. It can be over a call with a shared screen.
+1. V15 Stage 4, the release of v0.6.0: merge, tag, and the draft. It is published after the test below, or on Charlie's clear decision to go without it.
+2. The test with a second person. On 2026-12-21, Charlie said that it can't be done for a few days. It can be over a call with a shared screen.
 3. The winget request, with that manifest and on Charlie's word. Only Charlie can accept Microsoft's contributor agreement.
 
 After that, once some people use it: apply to SignPath Foundation, after asking them about Microsoft's `WebView2LoaderStatic.lib` in the window, and fix what the first users report. The USN journal and the backup checker stay deferred (see `PLAN.md`).

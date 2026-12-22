@@ -4,7 +4,7 @@ Installs WhatFilled silently, checks what the installer wrote, starts the window
 uninstalls it silently, and checks that nothing of it is left. Needs admin, as the installer does.
 Used by .github\workflows\release.yml.
 
-    scripts\try-installer.ps1 -Setup whatfilled-v0.5.0-windows-x64-setup.exe
+    scripts\try-installer.ps1 -Setup whatfilled-v0.6.0-windows-x64-setup.exe
     scripts\try-installer.ps1 -Setup ... -Read C     the window also reads a drive
 
 It writes numbers and the names of its own files only, and no names from a drive.

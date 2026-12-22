@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 use whatfilled_arrivals::{LARGE, NAMED};
 use whatfilled_bridge::{Session, Space, from_milliseconds};
-use whatfilled_ntfs::{Entry, Error, FileReference, Listing, Name};
+use whatfilled_ntfs::{AlternateStream, Entry, Error, FileReference, Listing, Name};
 
 /// 2026-12-19, noon, in milliseconds.
 const NOW: i64 = 1_797_681_600_000;
@@ -916,4 +916,54 @@ fn how_old_everything_is() {
     // Only for the last map, as the light is.
     let other = ask(&mut session, json!({"ask": "age", "map": 2}));
     assert_eq!(other, json!({"error": "This is not the last map."}));
+}
+
+#[test]
+fn what_is_marked_as_downloaded() {
+    let mut entries = vec![entry(5, ".", None, 0, 0, 0)];
+    // More than the list has room for, and the last one has no mark.
+    for at in 0..103 {
+        let name = format!("{at}.zip");
+        let mut file = entry(101 + at, &name, Some(0), NOW - DAY, NOW, LARGE + at);
+        if at < 102 {
+            let (name, size) = ("Zone.Identifier".into(), 26);
+            file.alternate_streams = [AlternateStream {
+                name,
+                size,
+                on_disk: 0,
+            }]
+            .into();
+        }
+        entries.push(file);
+    }
+    let listing = Listing {
+        entries,
+        unreadable: Vec::new(),
+    };
+    let mut session = Session::new(listing, 'C', from_milliseconds(NOW), None, None);
+    let question = json!({"ask": "downloaded", "map": 1});
+    let error = json!({"error": "This is not the last map."});
+    assert_eq!(ask(&mut session, question.clone()), error);
+    let map = ask(&mut session, map(json!("drive")));
+    let answer = &ask(&mut session, question)["ok"];
+    assert_eq!(answer["total"]["files"], 102);
+    assert_eq!(answer["blocks"][0], answer["total"]["bytes"]);
+    let blocks = map["ok"]["blocks"].as_array().unwrap();
+    assert_eq!(answer["blocks"].as_array().unwrap().len(), blocks.len());
+    let files = answer["files"].as_array().unwrap();
+    assert_eq!(files.len(), 100);
+    let first = json!({"item": 102, "path": "101.zip", "bytes": LARGE + 101, "arrived": NOW - DAY});
+    assert_eq!(files[0], first);
+    // The two smallest.
+    assert_eq!(
+        answer["other_files"],
+        json!({"files": 2, "bytes": 2 * LARGE + 1})
+    );
+    let mut marked = |item: Value| {
+        let details = ask(&mut session, json!({"ask": "details", "item": item}));
+        details["ok"].get("is_marked").cloned()
+    };
+    assert_eq!(marked(json!(102)), Some(json!(true)));
+    assert_eq!(marked(json!(103)), Some(json!(false)));
+    assert_eq!(marked(json!("drive")), None);
 }

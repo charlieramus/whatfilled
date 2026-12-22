@@ -388,7 +388,7 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         await page.wait(READY);
         const text = (css) => page.run(`return document.querySelector(${JSON.stringify(css)})?.textContent`);
         const hidden = (id) => page.run(`return document.getElementById("${id}").hidden`);
-        assert.equal(await text("#tabs"), "ArrivedAge");
+        assert.equal(await text("#tabs"), "ArrivedAgeDownloaded");
         assert.equal(await hidden("changes"), true);
         // What it does, for a screen reader too.
         const about = await page.run(`const again = document.getElementById("again");
@@ -407,7 +407,7 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.match(await text("#lit"), /^New or grown since \d\d:\d\d$/);
         const tabs = () => page.run(`return [...document.querySelectorAll("#tabs [role=tab]")]
           .map((tab) => [tab.textContent, tab.getAttribute("aria-selected"), tab.tabIndex])`);
-        assert.deepEqual(await tabs(), [["Arrived", "false", -1], ["Changes", "true", 0], ["Age", "false", -1]]);
+        assert.deepEqual(await tabs(), [["Arrived", "false", -1], ["Changes", "true", 0], ["Age", "false", -1], ["Downloaded", "false", -1]]);
         assert.equal(await page.run("return document.activeElement.textContent"), "Changes");
         assert.equal(await page.run(`return document.getElementById("panel").getAttribute("aria-labelledby")`), "tab-changed");
         assert.match(await text("#new-total"), / in 8 files$/);
@@ -473,7 +473,7 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.doesNotMatch(await text("#blocks"), /gone/);
         assert.match(await text("#also"), /^Separately, \d+ large files may have grown\.$/);
         assert.equal(await text("#spoken"), `${await text("#answer")}. ${await text("#also")}`);
-        assert.deepEqual(await tabs(), [["Arrived", "true", 0], ["Changes", "false", -1], ["Age", "false", -1]]);
+        assert.deepEqual(await tabs(), [["Arrived", "true", 0], ["Changes", "false", -1], ["Age", "false", -1], ["Downloaded", "false", -1]]);
 
         // With the keyboard. The folder, the mark and the place on the page stay, and the map is not
         // made again.
@@ -493,9 +493,11 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         for (const [key, name, start, said] of [
           ["ArrowRight", "changed", "Since ", " since "],
           ["ArrowRight", "age", "", "Not changed for "],
+          ["ArrowRight", "downloaded", "", " marked as downloaded"],
           ["ArrowRight", "arrived", "", " arrived "],
-          ["End", "age", "", "Not changed for "],
+          ["End", "downloaded", "", " marked as downloaded"],
           ["Home", "arrived", "", " arrived "],
+          ["ArrowLeft", "downloaded", "", " marked as downloaded"],
           ["ArrowLeft", "age", "", "Not changed for "],
           ["ArrowLeft", "changed", "Since ", " since "],
         ]) {
@@ -545,7 +547,7 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         assert.match(await text("#files"), /^In \d+ files on C:, which has /);
         assert.equal(await text("#spoken"), `${await text("#answer")}. ${await text("#also")}`);
         // Nothing of the other tab, and no control that means nothing here.
-        const isHidden = `return ["lengths", "shown", "old-key", "gone-key", "period", "lists", "changes", "as-text"]
+        const isHidden = `return ["lengths", "shown", "old-key", "gone-key", "period", "lists", "changes", "as-text", "downloads"]
           .every((id) => document.getElementById(id).hidden)`;
         assert.equal(await page.run(isHidden), true);
         assert.equal(await text("#biggest"), "");
@@ -600,6 +602,63 @@ for (const driver of (process.env.DRIVERS ?? "").split(" ").filter(Boolean)) {
         await page.click("#tab-arrived");
         await page.wait(`!document.querySelector("[data-step]")`);
         assert.deepEqual(await parts(), arrived);
+      });
+
+      await t.test("what is marked as downloaded", async () => {
+        await page.open(DEMO);
+        await page.wait(READY);
+        const text = (css) => page.run(`return document.querySelector(${JSON.stringify(css)})?.textContent`);
+        const parts = () => page.run(`return [...document.querySelectorAll(".block")].map((block) =>
+          [block.className, block.querySelector(".part")?.getAttribute("style") ?? "", block.textContent].join())`);
+        const colour = () => page.run(`return getComputedStyle(document.querySelector(".some > .part, .full > .part")).backgroundColor`);
+        const [arrived, orange] = [await parts(), await colour()];
+        // With a kind lit, nothing of that is left in this tab, and it is there again afterwards.
+        await page.click(`#kinds [value="Videos"]`);
+        await page.wait(`document.getElementById("lit").textContent.startsWith("Only")`);
+        await page.click("#tab-downloaded");
+        await page.wait(`document.querySelector("#marked li")`);
+        const about = /^At least (\d+\.\d GB) is marked as downloaded$/.exec(await text("#answer"));
+        assert.ok(about, await text("#answer"));
+        assert.match(await text("#files"), /^In \d+ files on C:, which has /);
+        assert.equal(await text("#lit"), "Marked as downloaded");
+        assert.equal(await text("#spoken"), `${await text("#answer")}. ${await text("#also")}`);
+        assert.equal(await page.run(`return ["all", "lengths", "old-key", "gone-key", "age-key", "period", "lists", "changes", "as-text"]
+          .every((id) => document.getElementById(id).hidden)`), true);
+        assert.notEqual(await colour(), orange);
+        // Some of the folder is marked, and nothing of the games is.
+        assert.match(await text("#blocks"), /Downloads · \d+\.\d GB marked/);
+        assert.doesNotMatch(await text("#blocks"), /arrived|lit|Games · /);
+        // The page never says that the rest was not downloaded.
+        assert.doesNotMatch(await page.run("return document.body.innerText"), /not downloaded/);
+
+        const rows = await page.run(`return [...document.querySelectorAll("#marked li")].map((row) => row.textContent)`);
+        assert.equal(rows.length, 101);
+        assert.match(rows.at(-1), /^\d+\.\d GB in \d+ other files$/);
+        const file = await text("#marked li button");
+        assert.match(file, /^C:\\Users\\alex\\Downloads\\/);
+        await page.click("#marked li button");
+        await page.wait(`document.getElementById("back") && document.getElementById("arrived-in").textContent`);
+        assert.equal(await text("#details .title"), file);
+        assert.equal(await text("#arrived-in"), "It is marked as downloaded.");
+        // Another map leaves the list as it is, so the way back stays.
+        await page.click("#back");
+        assert.equal(await page.run("return document.activeElement.textContent"), file);
+        await page.click("#trail li:first-child button");
+        await page.wait(`document.querySelectorAll("#trail li").length === 1`);
+        const games = `[...document.querySelectorAll(".block")].find((block) => block.querySelector(".name")?.firstChild.data === "Games")`;
+        await page.wait(games);
+        await page.run(`${games}.click()`);
+        await page.wait(`document.getElementById("arrived-in")?.textContent === "Nothing in it is marked as downloaded."`);
+        await page.run(`document.querySelector(".block:not(.folder)").click()`);
+        await page.wait(`/^It is not marked as downloaded, which does not say/.test(document.getElementById("arrived-in")?.textContent)`);
+        await page.click("#trail li:first-child button");
+        await page.wait(`document.querySelectorAll("#trail li").length === 1`);
+
+        await page.click("#tab-arrived");
+        await page.wait(`document.getElementById("lit").textContent.startsWith("Only videos")`);
+        await page.click("#all");
+        await page.wait(`document.getElementById("lit").textContent === "Arrived"`);
+        assert.deepEqual([await parts(), await colour()], [arrived, orange]);
       });
 
       await t.test("inside another page", async () => {

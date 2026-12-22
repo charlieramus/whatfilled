@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use whatfilled_arrivals::{Age, Ages, Category, LARGE, Period, Sum, arrived, may_have_grown};
-use whatfilled_ntfs::{Entry, FileReference, Listing, Name};
+use whatfilled_ntfs::{AlternateStream, Entry, FileReference, Listing, Name};
 use whatfilled_view::*;
 
 const MB: u64 = 1024 * 1024;
@@ -923,4 +923,40 @@ fn the_ages_of_every_block_are_all_of_it() {
     let layout = view.layout(Item::NtfsOwn, CANVAS).unwrap();
     let (_, blocks) = view.ages(&layout, now);
     assert_eq!(blocks[0].iter().sum::<u64>(), 340 * MB);
+}
+
+#[test]
+fn what_is_marked_as_downloaded_in_every_block() {
+    let mut listing = mixed(3000);
+    // Every seventh entry, also folders and NTFS's own files.
+    for entry in listing.entries.iter_mut().step_by(7) {
+        entry.alternate_streams = [AlternateStream {
+            name: "Zone.Identifier".into(),
+            size: 26,
+            on_disk: 0,
+        }]
+        .into();
+    }
+    let view = View::new(listing);
+    let entries = &view.listing().entries;
+    let marked = |at: usize| at.is_multiple_of(7) && !entries[at].is_directory;
+    let all: Vec<usize> = (0..entries.len()).filter(|&at| marked(at)).collect();
+    let expected: u64 = all.iter().map(|&at| entries[at].on_disk).sum();
+    for folder in [Item::Drive, Item::NtfsOwn, Item::Unknown] {
+        let layout = view.layout(folder, CANVAS).unwrap();
+        let (found, blocks) = view.downloaded(&layout);
+        // The total is about the whole drive, whatever the map shows.
+        assert_eq!(found.total.files, all.len() as u64);
+        assert_eq!(found.total.bytes, expected);
+        assert_eq!(blocks.len(), layout.blocks.len());
+        for (block, sum) in layout.blocks.iter().zip(&blocks) {
+            assert!(sum.bytes <= block.sum.bytes && sum.files <= block.sum.files);
+            if let Kind::File(at) = block.kind {
+                assert_eq!(sum.bytes, if marked(at) { block.sum.bytes } else { 0 });
+            }
+        }
+        if folder == Item::Drive {
+            assert_eq!(blocks[0], found.total);
+        }
+    }
 }

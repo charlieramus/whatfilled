@@ -4,7 +4,7 @@ use std::cmp::Reverse;
 
 use serde::Serialize;
 use whatfilled_arrivals::{
-    Age, Category, Change, Comparison, Period, Sum, Where, arrived_on, label, label_of,
+    Age, Category, Change, Comparison, Period, Sum, Where, arrived_on, is_marked, label, label_of,
 };
 use whatfilled_view::{self as view, Details, Item, Kind, Layout, Rect, View};
 
@@ -258,6 +258,50 @@ pub fn age(view: &View, layout: &Layout, now: u64) -> Ages {
     }
 }
 
+/// The files with the mark of a download, whenever they arrived. That is at least this much: many
+/// programs set no mark, and it can be removed.
+#[derive(Serialize)]
+pub struct Downloaded {
+    /// On the whole drive.
+    total: Amount,
+    files: Vec<ArrivedFile>,
+    /// The files that are not in the list.
+    other_files: Amount,
+    /// The bytes with the mark in each block, in the order of the map.
+    blocks: Vec<u64>,
+}
+
+pub fn downloaded(view: &View, layout: &Layout) -> Downloaded {
+    let (found, blocks) = view.downloaded(layout);
+    let (files, others) = largest(view, &found.files, found.total);
+    Downloaded {
+        total: found.total.into(),
+        files,
+        other_files: others.into(),
+        blocks: blocks.into_iter().map(|sum| sum.bytes).collect(),
+    }
+}
+
+/// The first of these files, for a list, and how much the others are. `files` starts with the largest,
+/// and `total` is all of them.
+fn largest(view: &View, files: &[usize], total: Sum) -> (Vec<ArrivedFile>, Sum) {
+    let mut others = total;
+    let largest = files.iter().take(LONGEST_LIST).filter_map(|&at| {
+        let file = view.listing().entries.get(at)?;
+        others.files = others.files.saturating_sub(1);
+        others.bytes = others.bytes.saturating_sub(file.on_disk);
+        Some(ArrivedFile {
+            item: Place::At(at),
+            path: view.listing().paths(file).next().unwrap_or_default(),
+            label: label_of(view.listing(), at),
+            bytes: file.on_disk,
+            arrived: to_milliseconds(arrived_on(file)),
+        })
+    });
+    let largest = largest.collect();
+    (largest, others)
+}
+
 /// The two answers. They are never added up.
 #[derive(Serialize)]
 pub struct Lists {
@@ -374,20 +418,7 @@ pub fn lists(view: &View, period: Period) -> Lists {
             mostly: [place.mostly.0, place.mostly.1].map(to_milliseconds),
         }
     });
-    let mut other_files = arrived.total;
-    let largest = arrived.files.iter().take(LONGEST_LIST).filter_map(|&at| {
-        let file = view.listing().entries.get(at)?;
-        other_files.files = other_files.files.saturating_sub(1);
-        other_files.bytes = other_files.bytes.saturating_sub(file.on_disk);
-        Some(ArrivedFile {
-            item: Place::At(at),
-            path: view.listing().paths(file).next().unwrap_or_default(),
-            label: label_of(view.listing(), at),
-            bytes: file.on_disk,
-            arrived: to_milliseconds(arrived_on(file)),
-        })
-    });
-    let largest = largest.collect();
+    let (largest, other_files) = largest(view, &arrived.files, arrived.total);
     let files = grown.files.iter().take(LONGEST_LIST).filter_map(|&at| {
         let file = view.listing().entries.get(at)?;
         Some(GrownFile {
@@ -434,6 +465,9 @@ pub struct Info<'a> {
     /// For how long it has not changed. Left out for folders.
     #[serde(skip_serializing_if = "Option::is_none")]
     age: Option<&'static str>,
+    /// Whether it has the mark of a download. Left out for folders.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    is_marked: Option<bool>,
     #[serde(flatten)]
     sum: Amount,
     arrived: Option<i64>,
@@ -471,6 +505,7 @@ pub fn details(view: &View, item: Item, details: Details, now: u64) -> Info<'_> 
         folders: folders.collect(),
         kind,
         age: file.map(|file| Age::of(file, now).words()),
+        is_marked: file.map(is_marked),
         item: item.into(),
         is_folder: details.is_folder,
         label: details.paths.iter().find_map(|path| label(path)),

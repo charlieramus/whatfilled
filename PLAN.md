@@ -70,6 +70,7 @@ Saved scans: they would show exactly how much a file grew, but they mean keeping
 3. **V3:** window, demo, winget. Check: one person who isn't Charlie finds what filled their drive without help.
 4. **v0.3.0 (V4 to V6):** labels, the biggest day, copy as text.
 5. **v0.4.0 (V7 to V9):** rows that lead to the file, the biggest new files, kinds of files, how full the drive is.
-6. **v0.5.0:** read again and compare, an installer, and then winget.
+6. **v0.5.0 (V10 and V11):** read again and compare, an installer, and then winget.
+7. **v0.6.0 (V12 to V15):** what is gone, by name, a map with more room for files, and tabs that colour it by age and by what was downloaded.
 
 **Target: v1 in 4 weeks or less.** If it slips, cut winget first, then the window. The command line and the demo can stand on their own.

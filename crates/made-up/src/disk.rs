@@ -65,6 +65,8 @@ struct Disk {
     later: bool,
     /// While this is true, files and folders take their record, but are gone.
     is_gone: bool,
+    /// While this is true, files get the mark of a download.
+    is_marked: bool,
     /// New on the later disk: the folder, the name and the size. They get the last records, so that
     /// all others keep theirs.
     new_files: Vec<(u64, String, u64)>,
@@ -80,6 +82,7 @@ impl Disk {
             random: 1,
             later: false,
             is_gone: false,
+            is_marked: false,
             new_files: Vec::new(),
         }
     }
@@ -163,6 +166,11 @@ impl Disk {
             let runs = [run(clusters as u32, start as i32), vec![0]].concat();
             non_resident(DATA, id, "", 0..clusters, &runs, size)
         });
+        if self.is_marked {
+            // As Windows writes it. In the record itself, so it takes no more space.
+            let mark = b"[ZoneTransfer]\r\nZoneId=3\r\n";
+            attributes.push(resident(DATA, id + 1, "Zone.Identifier", mark));
+        }
         self.records.push((record, record_with(&attributes, 1, 0)));
     }
 
@@ -399,6 +407,8 @@ impl Disk {
             let kind = ["zip", "pdf", "exe", "iso"][number % 4];
             // Some large ones were deleted.
             self.is_gone = self.later && kind == "iso" && number < 40;
+            // Some came with a program that sets no mark, as many do.
+            self.is_marked = number % 5 != 0;
             self.file(
                 downloads,
                 &format!("download-{number:03}.{kind}"),
@@ -407,15 +417,19 @@ impl Disk {
                 arrived,
             );
             self.is_gone = false;
+            self.is_marked = false;
         }
-        // Unzipping sets the dates back to those in the archive, years before this disk was used.
+        // Unzipping sets the dates back to those in the archive, years before this disk was used. Windows
+        // gives the files the mark of the archive.
         let photos = self.folder(downloads, "old family photos", 2.3);
         for number in 1..=340 {
             let taken = self.between(3400.0, 4100.0);
             let size = 26 * MB + self.size(0, 90 * MB);
             let name = format!("scan {number:03}.tif");
             let unzipped = 2.3 - f64::from(number) / 86_400.0;
+            self.is_marked = true;
             self.file_with(&[(photos, &name)], size, (taken, unzipped), taken);
+            self.is_marked = false;
         }
 
         let data = self.folder(alex, "AppData", INSTALLED);
