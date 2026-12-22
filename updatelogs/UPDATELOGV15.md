@@ -122,7 +122,49 @@ Verify: the checks for what was changed. Report what each finding became, in the
 
 ## Stage 3 Report
 
-_Pending._
+**On C: everything worked, and nothing had to be fixed. The test with a second person has not happened:** Charlie said on 2026-12-21 that it can't be done for a few days. So no program code changed in this stage, and Stage 4 stops at the draft, unless Charlie decides to go without the test.
+
+**1. How:** the three programs were built here with the release settings, without the installer, into a temporary folder. Charlie accepted two admin prompts. As in V10, a script pressed the buttons through WebView2's debugging port, which is switched on for the test only, and another sampled the memory about every 0.25 s. Both print only numbers and WhatFilled's own words.
+
+**The changes,** made between the two readings in a test folder that is deleted again:
+
+| Change | Made | Found |
+|---|---|---|
+| A new file | 200 MB | New, 200 MB |
+| A file that grew | 100 MB, then 250 MB | Grew by 150 MB, "now 250 MB" |
+| A deleted file | 300 MB | Gone, 300 MB, **by its name and old path** |
+| A renamed file | 50 MB | In none of the lists |
+
+The large line said "Since 18:07: 351 MB new or grown, 300 MB gone". The row of the gone file led to its folder, with "Gone, 300 MB from … itself" above the map. On the map of the whole drive, 3 blocks had the **pink** edge: besides the test file, 11 small ones were gone from other folders. Windows' free space was 51 MB less, and the files add up to about 51 MB more.
+
+**Measured,** beside V10's Stage 5. The two can't be compared strictly: C: has 930.5 GB now, and had 459.9 GB then.
+
+| | V10, first | V10, second | Now, first | Now, second |
+|---|---|---|---|---|
+| From the click to the answer, with the prompt | 45.8 s | 39.2 s | 18.6 s | 17.4 s |
+| The prompt was answered after | 7.5 s | 7.8 s | 3.7 s | 2.9 s |
+| Most memory, private, everything together | 918 MB | 980 MB | 876 MB | 946 MB |
+| Most memory, working sets | 1,109 MB | 1,184 MB | 964 MB | 1,099 MB |
+| The window stopped responding | never | never | never, in 63 samples | never, in 62 |
+
+So the names of gone files, the tabs and the new map did not make the window need more, and a second reading still needs about 70 MB more than a first one.
+
+**What the tabs say about C::**
+- **Arrived:** 92.9 GB in the last 7 days, in 229,618 files, and 51 large files may have grown.
+- **Age:** up to 30 days 219.0 GB, 30 days to 6 months 338.0 GB, 6 months to 1 year 157.3 GB, 1 to 2 years 185.8 GB, more than 2 years 351 MB, unknown nothing. So the large line is about a very small step here: "351 MB has not changed for more than 2 years". It is true, but it says little.
+- **Downloaded:** "At least 43.6 GB is marked as downloaded", in 64,384 files.
+
+**What Charlie said,** after going through all tabs by hand: **all good.** That 43.6 GB are marked as downloaded **makes sense.** On the open question from V13, orange or blue for what grew: **keep orange.** So `docs/design.md` is right as it is.
+
+**Also seen:** this PC has more drives than C: now. The first screen says beside E: "The device is not ready", and beside F: that it is not an NTFS drive, with what to do about each. `NOW.md` had that under "Open". D: can be read, and was not. The window closed properly after two readings, and its temporary folder was gone.
+
+**2. The second person:** did not happen, see above. It stays first under "Next" in `NOW.md`.
+
+**3. Findings:** none to fix. `NOW.md` has what this stage settled, and no longer lists it as open.
+
+**Checked:** only documents changed, so nothing was tested again. CI and fuzzing are green for Stage 1 (`29591cc`) and Stage 2 (`c488746`), with Firefox and Linux.
+
+**Not filed:** the large line of Age about a small step changes something that a user sees, but Charlie looked at it on this drive and found it good. It is under "After These Stages".
 
 ---
 
@@ -152,3 +194,5 @@ _Pending._
 - **Next:** the winget request on Charlie's word, then SignPath once people use it (`NOW.md`).
 - Still deferred: the USN journal and the backup checker (`PLAN.md`), and the size against the space on the disk as a line in the details.
 - Residue goes here, not into tickets.
+- On C:, only 351 MB is older than 2 years, so the large line of Age is about a very small step there. It is true, and says little.
+- In "Downloaded", the marked files on C: are 64,384. Which programs or archives most of them came with was not looked into.
