@@ -21,7 +21,7 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | `updatelogs/archive/UPDATELOGV12.md` | v0.6.0 1/4: what is gone, by name | Done, all 3 stages |
 | `updatelogs/archive/UPDATELOGV13.md` | v0.6.0 2/4: the map's borders, and pink for gone | Done, all 4 stages |
 | `updatelogs/archive/UPDATELOGV14.md` | v0.6.0 3/4: map tabs and Age | Done, all 4 stages. Not released |
-| `updatelogs/UPDATELOGV15.md` | v0.6.0 4/4: downloaded, and the release | Stages 1 to 3 done. Stage 4, the release, is open: the test with a second person has not happened yet |
+| `updatelogs/UPDATELOGV15.md` | v0.6.0 4/4: downloaded, and the release | Stages 1 to 3 done, merged and tagged `v0.6.0`. The draft is checked and **not published**: Stage 4 waits for the test with a second person |
 
 ## Working
 **The window.** `whatfilled-window.exe` reads a drive and shows a map and a timeline. Dragging over the timeline lights up what arrived, a click goes into a folder, and a file can be shown in Explorer. Charlie tried it on C: and it told them what filled the drive. It is usable after about half a second, and needs up to about 950 MB of memory while it reads, all parts together, and about 1 GB when it reads again to compare. From the click to the answer, C: took between 23 and 40 s, and 29 s the last time.
@@ -115,7 +115,7 @@ Could be better:
 - Not signed, so Windows warns about it. Applying to SignPath Foundation is planned after the release.
 
 ## Next
-1. V15 Stage 4, the release of v0.6.0: merge, tag, and the draft. It is published after the test below, or on Charlie's clear decision to go without it.
+1. V15 Stage 4: publish v0.6.0 after the test below, or on Charlie's clear decision to go without it. The draft is ready. The report of that stage has the steps that are left.
 2. The test with a second person. On 2026-12-21, Charlie said that it can't be done for a few days. It can be over a call with a shared screen.
 3. The winget request, with that manifest and on Charlie's word. Only Charlie can accept Microsoft's contributor agreement.
 
