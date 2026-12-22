@@ -185,27 +185,24 @@ checksums and the results of the attestations.
 
 ## Stage 4 Report
 
-_In progress (red)._ Nothing failed. The draft of v0.6.0 is made and checked, and **not published**: Charlie chose on 2026-12-21 to merge, tag and draft, and to wait with publishing for the test with a second person, which can't be done for a few days.
+**v0.6.0 is published,** on 2026-12-21, on Charlie's word and **without the test with a second person.** Charlie first chose to wait for it, and then decided to publish, because the test can't be done for the next few days. `NOW.md` has that, so that nobody asks again too soon. The test stays under "Next".
 
-**1. Done.** Merged into `main` as `2ab793b`. CI and fuzzing were green there, and then `v0.6.0` was tagged on it. The release build took 20 minutes, and all 14 jobs passed the first time. On GitHub's Windows, the window from the zip read C: in 22.6 s, and the installed one in 30.1 s. The installer took 1.6 s, and nothing was left after uninstalling. Without WebView2, the message came.
+**1. The draft.** Merged into `main` as `2ab793b`, and tagged `v0.6.0` once CI and fuzzing were green there. The release build took 20 minutes, and all 14 jobs passed the first time. On GitHub's Windows, the window from the zip read C: in 22.6 s, and the installed one in 30.1 s. The installer took 1.6 s, and nothing was left after uninstalling. Without WebView2, the message came. The release notes are short: the tabs, what is gone by name, and the map.
 
-The three files of the draft were downloaded here:
+**2. and 3. The public release.** It is the latest one. Both files were downloaded from their public addresses, without signing in, and are the same as in the draft:
 
 | File | Bytes | SHA-256 | Checksum | Attestation |
 |---|---|---|---|---|
 | `whatfilled-v0.6.0-windows-x64-setup.exe` | 2,317,878 | `ee5205437ac4865dc05356cc0fea09d2149142c3e69f7811248913ba034ad0f0` | OK | OK |
 | `whatfilled-v0.6.0-windows-x64.zip` | 3,309,263 | `237a30cf9fd3fc2b34e9e7241d07c200f90f244f6b8db560993a562e3a55595f` | OK | OK |
 
-Both attestations name this repo, its `release.yml` and the tag `v0.6.0` at `2ab793b`. The draft has short release notes: the tabs, what is gone by name, and the map.
+Both attestations name this repo, its `release.yml` and the tag `v0.6.0` at `2ab793b`. So the downloads that `README.md` names are there now.
 
-**What is left, in this order:**
-1. The test with a second person, or Charlie's clear decision to go without it. If it finds something to fix, fix it first. The tag and the draft are then of the old code: with Charlie's word, delete both, and tag the new commit.
-2. Publish the draft on Charlie's word: `gh release edit v0.6.0 --draft=false --latest`.
-3. Download both files from the public release and check them again, as above.
-4. In `scripts/winget`: the version, the URL, the release notes, the licence and the setup's checksum, then `winget validate`. Send nothing to winget.
-5. `NOW.md`: V15 in the table, "New in v0.6.0", and what is next. The ledger to `done`, and this log into `updatelogs/archive`. Then the real report here, and `stage4v15`.
+**winget:** the three manifests in `scripts/winget` have the version, the addresses and the setup's checksum of v0.6.0, and pass `winget validate`. Nothing was sent, and it was not installed with winget.
 
-Until it is published, `README.md` on `main` names the downloads of v0.6.0, which are not there yet. Releases still has v0.5.0.
+**4. `NOW.md`** has V15 in the table, "New in v0.6.0", and what is next.
+
+**Not tried:** the public setup of v0.6.0 was not installed on Charlie's PC. CI installed the same file, and Stage 3 tried the same code here without the installer.
 
 ---
 

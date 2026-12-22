@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
 
 PackageIdentifier: CharlieRamus.WhatFilled
-PackageVersion: 0.5.0
+PackageVersion: 0.6.0
 PackageLocale: en-US
 Publisher: Charlie Ramus
 PublisherUrl: https://github.com/charlieramus
@@ -9,7 +9,7 @@ PublisherSupportUrl: https://github.com/charlieramus/whatfilled/issues
 PackageName: WhatFilled
 PackageUrl: https://github.com/charlieramus/whatfilled
 License: MIT
-LicenseUrl: https://github.com/charlieramus/whatfilled/blob/v0.5.0/LICENSE
+LicenseUrl: https://github.com/charlieramus/whatfilled/blob/v0.6.0/LICENSE
 ShortDescription: Shows which files arrived on an NTFS drive, and when.
 Description: |-
   WhatFilled reads the file index of a drive and shows what arrived in the last days or in any other
@@ -22,6 +22,6 @@ Tags:
 - disk-usage
 - ntfs
 - treemap
-ReleaseNotesUrl: https://github.com/charlieramus/whatfilled/releases/tag/v0.5.0
+ReleaseNotesUrl: https://github.com/charlieramus/whatfilled/releases/tag/v0.6.0
 ManifestType: defaultLocale
 ManifestVersion: 1.28.0
