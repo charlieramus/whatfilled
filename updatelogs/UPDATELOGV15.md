@@ -88,7 +88,21 @@ Verify: all checks green here, and CI and fuzzing green on this commit. Report a
 
 ## Stage 2 Report
 
-_Pending._
+**1. Version 0.6.0** in both workspaces and in every dependency on our own crates, 12 `Cargo.toml` files in all. In the three lock files, only our own entries changed: 6 in `Cargo.lock`, 8 in `ui/Cargo.lock` and 2 in `crates/ntfs/fuzz/Cargo.lock`. The names of the downloads in `README.md` and the example in `scripts/try-installer.ps1` have it too. `scripts/winget` still has 0.5.0, because it needs the checksum of the public setup (Stage 4). From the merge until v0.6.0 is published, `README.md` on `main` names downloads that are not there yet, as it was before v0.5.0.
+
+**2. The documents**
+- **`README.md`:** a point for "Downloaded", beside the one for "Age". "What runs as admin" says now that the names of extra data streams are sent too, such as the mark of a download, but never what is in them. That was so since V2, but nothing on the page used it.
+- **`LIMITS.md`:** two new points. The mark is "at least that much": what sets none, how it is removed or lost. And it doesn't say where a file is from: a local network, or the archive that it was in, and what is in it is never looked at. All of the other points were read against the app as it is now, and still hold.
+- **`PLAN.md`:** v0.6.0 is number 7 of the build order.
+- `docs/design.md` had its part in Stage 1.
+
+**3. The two pictures** are new, with the tabs, the thinner borders and 97.3 GB free. They are 61 pixels higher than before, 1200 × 963, because the tabs belong to what they show. The descriptions in `README.md` and `fallback.html` name the tabs and the new number.
+
+**4. `scripts/try-window.ps1`** waits for these, and all of them are still on the page: the buttons "Read C:" and "Back to the start" (`ui/page/start.js`), and the ids `answer`, whose text must have "arrived" in it, and `arrived` (`ui/page/index.html`). After a first reading, "Arrived" is still the tab that is open, so the text fits. Nothing to change. The script itself was only read here.
+
+**5. From a fresh clone** in a temporary folder, all green: fmt, clippy, `cargo deny check` and all tests in both workspaces (205 and 36), the WebAssembly build, the demo build (162,813 bytes as a download), 31 tests with `node --test`, and the browser test in Chrome 159 (14 parts).
+
+**Skipped:** Firefox and Linux here, CI has both. CI and fuzzing run on the push of this commit, so their result can't stand here: it is in the report of Stage 3.
 
 ---
 

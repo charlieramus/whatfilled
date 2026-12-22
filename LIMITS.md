@@ -85,6 +85,14 @@ The known ways WhatFilled's answer can be wrong.
   touch a file without anyone using it, so it looks new. A file whose dates were set back, and that was then
   renamed or moved, looks older than it is. If a date is missing or in the future, the age is "unknown", and never
   new. The steps are 30, 183, 365 and 730 days, and not calendar months.
+- **"Marked as downloaded" is at least that much.** Browsers and Windows put a mark on files from the internet,
+  the data stream `Zone.Identifier`, and "Downloaded" shows the files that have it. Many programs set none,
+  such as game launchers, and what an installer writes usually has none either. The mark can be
+  removed, for example with "Unblock", and it is lost on a drive that doesn't use NTFS, such as most USB
+  sticks. So a file without it can be from the internet too.
+- **The mark doesn't say where a file is from.** It can also be from a local network, and files that were
+  unzipped can get it from the archive. In the mark can be the address of the download. That is private, so
+  WhatFilled never looks at it, and only at whether the mark is there.
 - **Labels go by the place only.** For about 30 well-known places, the answer says what they are, such as
   "Windows hibernation file". It goes by the path alone and never looks into a file, so on an unusual
   setup a label can be wrong. It also covers everything in such a folder, whoever put it there. Most

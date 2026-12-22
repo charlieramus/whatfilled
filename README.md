@@ -5,7 +5,7 @@ arrived, on the first run, with no earlier scan. It reads the index of files tha
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="ui/demo/still-dark.webp">
-  <img src="ui/demo/still-light.webp" alt="WhatFilled's window: 120.0 GB arrived in the last 7 days, and 99.5 GB of 500.0 GB are free. Under that is a button to read the drive again and compare. A map of the drive shows in orange what arrived, and striped in blue what may have grown. Below it is a timeline of 90 days with the last 7 chosen.">
+  <img src="ui/demo/still-light.webp" alt="WhatFilled's window: at the top are the tabs Arrived, Age and Downloaded, with Arrived chosen. 120.0 GB arrived in the last 7 days, and 97.3 GB of 500.0 GB are free. Under that is a button to read the drive again and compare. A map of the drive shows in orange what arrived, and striped in blue what may have grown. Below it is a timeline of 90 days with the last 7 chosen.">
 </picture>
 
 **[Try it in your browser](https://charlieramus.github.io/whatfilled/).** That is the same parser and
@@ -23,6 +23,8 @@ the same page, on the made-up disk in the picture.
   the map.
 - **Age** colours the same map by how long nothing changed, from green for the last 30 days to dark red for
   more than 2 years. It doesn't say what is unused: Windows' dates can't tell that.
+- **Downloaded** shows in teal which files have the mark that browsers and Windows put on files from the
+  internet. It is at least that much, because many programs set no mark. It never reads what is in the mark.
 - **How full** the drive is, before you read it and beside the answer.
 - Under the answer is the **biggest day** of the period. One click shows what arrived on it.
 - Well-known files and folders **say what they are**, such as "Windows hibernation file".
@@ -34,11 +36,11 @@ You need 64-bit Windows on an Intel or AMD processor, and a drive that uses NTFS
 
 [Releases](https://github.com/charlieramus/whatfilled/releases) has two downloads, and `SHA256SUMS.txt`:
 
-- **The installer,** `whatfilled-v0.5.0-windows-x64-setup.exe`. It asks for admin once, puts the three
+- **The installer,** `whatfilled-v0.6.0-windows-x64-setup.exe`. It asks for admin once, puts the three
   programs, the licences and `LIMITS.md` into `C:\Program Files\WhatFilled`, and adds **WhatFilled** to
   the Start menu and to the list of installed programs. It puts nothing on the desktop or on the PATH.
   Uninstall it from Windows' settings, under Apps. That removes all of it.
-- **The zip,** `whatfilled-v0.5.0-windows-x64.zip`, if you don't want to install anything. It has the
+- **The zip,** `whatfilled-v0.6.0-windows-x64.zip`, if you don't want to install anything. It has the
   same programs. Nothing is written anywhere but where you extract it.
 
 1. **Check the download.** WhatFilled is **not signed**, so Windows can't tell you who made it. In
@@ -50,7 +52,7 @@ You need 64-bit Windows on an Intel or AMD processor, and a drive that uses NTFS
    the download is complete. With the [GitHub CLI](https://cli.github.com), and a GitHub account to sign
    in with, you can also check that this repo's own release workflow built it:
    ```
-   gh attestation verify whatfilled-v0.5.0-windows-x64-setup.exe --repo charlieramus/whatfilled
+   gh attestation verify whatfilled-v0.6.0-windows-x64-setup.exe --repo charlieramus/whatfilled
    ```
 2. **The installer:** start it. Windows first shows a blue window, "Windows protected your PC", which it
    does for every unsigned program from the internet. There, "More info" and "Run anyway" go on. Then it
@@ -101,7 +103,8 @@ These are full sizes and last changes. How much a file grew can't be measured.
 ## What runs as admin
 The window and the command run as a normal user. Only `whatfilled-helper.exe` asks for admin, because
 Windows lets nobody else read the index. It opens the drive for reading only, sends back names, sizes and
-dates, and exits. It never sends what is in your files. Its [source](crates/helper/src/main.rs) is short
+dates, and exits. Among the names are those of extra data streams, such as the mark of a download, but
+never what is in them. It never sends what is in your files. Its [source](crates/helper/src/main.rs) is short
 enough to read before you use it.
 
 ## Promises
