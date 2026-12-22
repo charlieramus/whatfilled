@@ -21,7 +21,7 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | `updatelogs/archive/UPDATELOGV12.md` | v0.6.0 1/4: what is gone, by name | Done, all 3 stages |
 | `updatelogs/archive/UPDATELOGV13.md` | v0.6.0 2/4: the map's borders, and pink for gone | Done, all 4 stages |
 | `updatelogs/archive/UPDATELOGV14.md` | v0.6.0 3/4: map tabs and Age | Done, all 4 stages. Not released |
-| `updatelogs/UPDATELOGV15.md` | v0.6.0 4/4: downloaded, and the release | Stages 1 to 3 done. Stage 4, the release, is open: the test with a second person has not happened yet |
+| `updatelogs/archive/UPDATELOGV15.md` | v0.6.0 4/4: downloaded, and the release | Done, all 4 stages. **v0.6.0 is published** |
 
 ## Working
 **The window.** `whatfilled-window.exe` reads a drive and shows a map and a timeline. Dragging over the timeline lights up what arrived, a click goes into a folder, and a file can be shown in Explorer. Charlie tried it on C: and it told them what filled the drive. It is usable after about half a second, and needs up to about 950 MB of memory while it reads, all parts together, and about 1 GB when it reads again to compare. From the click to the answer, C: took between 23 and 40 s, and 29 s the last time.
@@ -45,7 +45,7 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 - **On C:** (V10 Stage 5), a new file of 2 GB, one that grew by 500 MB and a deleted one of 300 MB were found to the byte, and a file that was renamed and moved was no change. The files and Windows' free space agreed within about 1 MB. A second reading needed about 70 MB more memory than a first one, and was not slower. Charlie said that it would have told them what filled the drive, if they had read it before the 40 GB went missing.
 - **The installer.** `whatfilled-<tag>-windows-x64-setup.exe` beside the zip, made by Tauri's bundler with NSIS. It asks for admin once, installs for all users in `C:\Program Files\WhatFilled`, so that no program of the user can swap the helper, and adds "WhatFilled" to the Start menu, with nothing on the desktop or the PATH. Uninstalling from Windows' settings removes all of it. A release attests it, and CI installs it on GitHub's Windows, reads C: with it and uninstalls it (`scripts/try-installer.ps1`). Charlie installed it here on 2026-12-20 (one prompt, "Unknown publisher", about 4 s), read C: and read again with it ("looked good", 45 MB had arrived), and uninstalled it: nothing was left, and no names from C: were found that it wrote. The zip stays, for those who don't want to install anything.
 
-**New for v0.6.0, not released yet.**
+**New in v0.6.0,** published on 2026-12-21.
 - **What is gone, by name** (V12). After "Read again", files that are gone and took 1 MB or more are listed with their old path, largest first, also if their folder is gone too. Below that, all gone files by folder, as before. Both are the same total, and the page says so.
 - **For that, the first reading keeps those names,** and once each those of the folders above them. On C:, that is 39,281 files with 93.5% of all bytes, and 2.5 MB of memory. They are only in memory, and stay there as long as the comparison is shown.
 
@@ -76,7 +76,7 @@ Where WhatFilled stands. Read this first, then `PLAN.md`.
 | `crates/arrivals` | The two answers, the comparison of two readings, the labels and the kinds, as pure logic. Builds for WebAssembly |
 | `crates/ntfs` | The parser. Builds for WebAssembly |
 
-**Releases.** A tag that starts with `v` makes a draft with a checksum and a build attestation (`.github/workflows/release.yml`). It starts the window on Windows with WebView2, where it reads a real C:, and without WebView2. Only Charlie decides when to publish. [`v0.5.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.5.0) is out since 2026-12-21, and its public downloads, the installer and the zip, pass their checksums and attestations. [`v0.4.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.4.0) is out since 2026-12-20, and its public download passes its checksum and attestation. [`v0.3.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.3.0) is out since 2026-12-20, and its public download passes its checksum and attestation. [`v0.2.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.2.0), the first one with the window, is out since 2026-12-19, and its public download passes its checksum and attestation. [`v0.1.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.1.0) is out since 2026-12-19, and the public download passes its checksum and attestation. The repo is public since the same day.
+**Releases.** A tag that starts with `v` makes a draft with a checksum and a build attestation (`.github/workflows/release.yml`). It starts the window on Windows with WebView2, where it reads a real C:, and without WebView2. Only Charlie decides when to publish. [`v0.6.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.6.0) is out since 2026-12-21, and its public downloads, the installer and the zip, pass their checksums and attestations. [`v0.5.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.5.0) is out since 2026-12-21, and its public downloads, the installer and the zip, pass their checksums and attestations. [`v0.4.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.4.0) is out since 2026-12-20, and its public download passes its checksum and attestation. [`v0.3.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.3.0) is out since 2026-12-20, and its public download passes its checksum and attestation. [`v0.2.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.2.0), the first one with the window, is out since 2026-12-19, and its public download passes its checksum and attestation. [`v0.1.0`](https://github.com/charlieramus/whatfilled/releases/tag/v0.1.0) is out since 2026-12-19, and the public download passes its checksum and attestation. The repo is public since the same day.
 
 **The parser.** It lists every file in an NTFS image, and matches Windows exactly on the test volume. Damaged and malicious images end in an error or a partial list, with limits on time and memory, and CI fuzzes the parser on every push. On Charlie's C: drive (1.85 million files and folders) it reads every record in about 25 seconds, with at most 366 MB of memory, and the total is within 0.1% of WinDirStat's once hard links are counted the same way.
 
@@ -96,7 +96,7 @@ Known, and in `LIMITS.md`:
 
 Not proven yet:
 - Only the C: of one person has been tried, on one computer. Besides that, the window and the command read the C: of GitHub's Windows machines. Disks with 4096-byte sectors were tested on a virtual disk, not on real hardware.
-- **Nobody but Charlie has used it.** The test of V3's Stage 8, where a second person finds out what filled their own drive without help, was put off. V10's and V11's Stage 1 were for what it finds, and changed nothing, because it has not happened yet. On 2026-12-21, Charlie decided to publish `v0.5.0` without it, and to do it after the changes for v0.6.0.
+- **Nobody but Charlie has used it.** The test of V3's Stage 8, where a second person finds out what filled their own drive without help, was put off. V10's and V11's Stage 1 were for what it finds, and changed nothing, because it has not happened yet. On 2026-12-21, Charlie decided to publish `v0.5.0` without it, and to do it after the changes for v0.6.0. Later that day, `v0.6.0` was published without it too, because Charlie can't do the test for the next few days.
 - After three readings, closing the window with `taskkill` and then `CloseMainWindow` left the program running, idle and without a window, until it was ended. Its X after reading again closes it properly, as does `taskkill` on a new window. Not looked into.
 - An admin prompt answered by another account was not tried. The pipe is made for it.
 - A real screen reader, a real phone and Safari were not tried.
@@ -106,7 +106,7 @@ Not proven yet:
 - The demo in a frame that is higher than the screen: after a click on a row, the top of the map can be out of sight, because the frame doesn't move the page around it.
 - The command shows a percentage while it reads, but nobody has watched it in a real terminal.
 - WebView2's own connections are switched off, mostly with undocumented switches. An update can bring them back, so the window is never called "offline". Measure it again now and then.
-- winget: the manifest in `scripts/winget` is for the installer of v0.5.0 now (`nullsoft`, for the machine), and passes `winget validate`. It was not installed with winget, and Microsoft has not looked at it. It has the checksum of the public setup since 2026-12-21.
+- winget: the manifest in `scripts/winget` is for the installer of v0.6.0 now (`nullsoft`, for the machine), and passes `winget validate`. It was not installed with winget, and Microsoft has not looked at it. It has the checksum of the public setup since 2026-12-21.
 - The uninstaller offers "Delete the application data", which changes nothing for WhatFilled. Charlie found nothing strange about it.
 
 Could be better:
@@ -115,8 +115,7 @@ Could be better:
 - Not signed, so Windows warns about it. Applying to SignPath Foundation is planned after the release.
 
 ## Next
-1. V15 Stage 4, the release of v0.6.0: merge, tag, and the draft. It is published after the test below, or on Charlie's clear decision to go without it.
-2. The test with a second person. On 2026-12-21, Charlie said that it can't be done for a few days. It can be over a call with a shared screen.
-3. The winget request, with that manifest and on Charlie's word. Only Charlie can accept Microsoft's contributor agreement.
+1. The test with a second person. **Charlie can't do it for the next few days** (said on 2026-12-21), so don't ask for it before then, and don't hold other work back for it. It can be over a call with a shared screen. Watch whether they see the tabs, click the rows, and understand pink and the colours of Age.
+2. The winget request, with that manifest and on Charlie's word. Only Charlie can accept Microsoft's contributor agreement.
 
 After that, once some people use it: apply to SignPath Foundation, after asking them about Microsoft's `WebView2LoaderStatic.lib` in the window, and fix what the first users report. The USN journal and the backup checker stay deferred (see `PLAN.md`).

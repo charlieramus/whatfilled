@@ -185,7 +185,24 @@ checksums and the results of the attestations.
 
 ## Stage 4 Report
 
-_Pending._
+**v0.6.0 is published,** on 2026-12-21, on Charlie's word and **without the test with a second person.** Charlie first chose to wait for it, and then decided to publish, because the test can't be done for the next few days. `NOW.md` has that, so that nobody asks again too soon. The test stays under "Next".
+
+**1. The draft.** Merged into `main` as `2ab793b`, and tagged `v0.6.0` once CI and fuzzing were green there. The release build took 20 minutes, and all 14 jobs passed the first time. On GitHub's Windows, the window from the zip read C: in 22.6 s, and the installed one in 30.1 s. The installer took 1.6 s, and nothing was left after uninstalling. Without WebView2, the message came. The release notes are short: the tabs, what is gone by name, and the map.
+
+**2. and 3. The public release.** It is the latest one. Both files were downloaded from their public addresses, without signing in, and are the same as in the draft:
+
+| File | Bytes | SHA-256 | Checksum | Attestation |
+|---|---|---|---|---|
+| `whatfilled-v0.6.0-windows-x64-setup.exe` | 2,317,878 | `ee5205437ac4865dc05356cc0fea09d2149142c3e69f7811248913ba034ad0f0` | OK | OK |
+| `whatfilled-v0.6.0-windows-x64.zip` | 3,309,263 | `237a30cf9fd3fc2b34e9e7241d07c200f90f244f6b8db560993a562e3a55595f` | OK | OK |
+
+Both attestations name this repo, its `release.yml` and the tag `v0.6.0` at `2ab793b`. So the downloads that `README.md` names are there now.
+
+**winget:** the three manifests in `scripts/winget` have the version, the addresses and the setup's checksum of v0.6.0, and pass `winget validate`. Nothing was sent, and it was not installed with winget.
+
+**4. `NOW.md`** has V15 in the table, "New in v0.6.0", and what is next.
+
+**Not tried:** the public setup of v0.6.0 was not installed on Charlie's PC. CI installed the same file, and Stage 3 tried the same code here without the installer.
 
 ---
 
