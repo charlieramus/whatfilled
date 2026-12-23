@@ -2,7 +2,7 @@
 
 Where WhatFilled stands. Read this first, then `PLAN.md`.
 
-**Last updated:** 2026-12-21
+**Last updated:** 2026-12-22
 
 ## Build state
 | Log | What | State |
@@ -106,7 +106,7 @@ Not proven yet:
 - The demo in a frame that is higher than the screen: after a click on a row, the top of the map can be out of sight, because the frame doesn't move the page around it.
 - The command shows a percentage while it reads, but nobody has watched it in a real terminal.
 - WebView2's own connections are switched off, mostly with undocumented switches. An update can bring them back, so the window is never called "offline". Measure it again now and then.
-- winget: the manifest in `scripts/winget` is for the installer of v0.6.0 now (`nullsoft`, for the machine), and passes `winget validate`. It was not installed with winget, and Microsoft has not looked at it. It has the checksum of the public setup since 2026-12-21.
+- winget: the manifest in `scripts/winget` is for the installer of v0.6.0 now (`nullsoft`, for the machine), and passes `winget validate`. It has the checksum of the public setup since 2026-12-21. On 2026-12-22, winget upgraded v0.5.0 to v0.6.0 with it on Charlie's PC, from an elevated shell. A first install with winget was not tried here. winget did not recognise the WebView2 that was already there, and ran Microsoft's installer for it too. The request is [microsoft/winget-pkgs#514729](https://github.com/microsoft/winget-pkgs/pull/514729): Charlie accepted the contributor agreement, and all of Microsoft's automatic checks passed. It waits for a moderator.
 - The uninstaller offers "Delete the application data", which changes nothing for WhatFilled. Charlie found nothing strange about it.
 
 Could be better:
@@ -116,6 +116,6 @@ Could be better:
 
 ## Next
 1. The test with a second person. **Charlie can't do it for the next few days** (said on 2026-12-21), so don't ask for it before then, and don't hold other work back for it. It can be over a call with a shared screen. Watch whether they see the tabs, click the rows, and understand pink and the colours of Age.
-2. The winget request, with that manifest and on Charlie's word. Only Charlie can accept Microsoft's contributor agreement.
+2. The winget request is sent ([#514729](https://github.com/microsoft/winget-pkgs/pull/514729)) and waits for a moderator, who is a volunteer. Answer what they ask. Once it is merged and `winget install CharlieRamus.WhatFilled` works, add that to `README.md`. Keep the fork `charlieramus/winget-pkgs` until then.
 
 After that, once some people use it: apply to SignPath Foundation, after asking them about Microsoft's `WebView2LoaderStatic.lib` in the window, and fix what the first users report. The USN journal and the backup checker stay deferred (see `PLAN.md`).
