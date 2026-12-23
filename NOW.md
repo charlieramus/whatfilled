@@ -106,13 +106,15 @@ Not proven yet:
 - The demo in a frame that is higher than the screen: after a click on a row, the top of the map can be out of sight, because the frame doesn't move the page around it.
 - The command shows a percentage while it reads, but nobody has watched it in a real terminal.
 - WebView2's own connections are switched off, mostly with undocumented switches. An update can bring them back, so the window is never called "offline". Measure it again now and then.
-- winget: the manifest in `scripts/winget` is for the installer of v0.6.0 now (`nullsoft`, for the machine), and passes `winget validate`. It has the checksum of the public setup since 2026-12-21. On 2026-12-22, winget upgraded v0.5.0 to v0.6.0 with it on Charlie's PC, from an elevated shell. A first install with winget was not tried here. winget did not recognise the WebView2 that was already there, and ran Microsoft's installer for it too. The request is [microsoft/winget-pkgs#514729](https://github.com/microsoft/winget-pkgs/pull/514729): Charlie accepted the contributor agreement, and all of Microsoft's automatic checks passed. It waits for a moderator.
+- winget: the manifest in `scripts/winget` is for the installer of v0.6.0 now (`nullsoft`, for the machine), and passes `winget validate`. It has the checksum of the public setup since 2026-12-21. On 2026-12-22, winget upgraded v0.5.0 to v0.6.0 with it on Charlie's PC, from an elevated shell. A first install with winget was not tried here. winget did not recognise the WebView2 that was already there, and ran Microsoft's installer for it too. The request is [microsoft/winget-pkgs#514729](https://github.com/microsoft/winget-pkgs/pull/514729): Charlie accepted the contributor agreement, and all of Microsoft's automatic checks passed. It waits for a moderator. On 2026-12-22, about 6,500 new packages waited with it, and most of those merged that day were 7 weeks old, so expect mid-February 2027.
 - The uninstaller offers "Delete the application data", which changes nothing for WhatFilled. Charlie found nothing strange about it.
 
 Could be better:
 - "Copy as text" for a period with an end, with a comparison, has 32 lines, 2 more than the limit of 30. The command has no such periods.
 - The helper and the command both hold the whole list for a moment. Sending it in pieces would nearly halve the memory.
 - Not signed, so Windows warns about it. Applying to SignPath Foundation is planned after the release.
+
+**The GitHub page** was redone on 2026-12-22: a shorter `README.md` with two loops from `docs/media`, `CONTRIBUTING.md`, `SECURITY.md` with private reports, forms for issues, and topics. The loops have to be made again if the look changes. `scenes/`, which makes them, is 750 MB, on Charlie's PC only and ignored by git. `docs/media/social.png` is the picture for links, and only Charlie can set it, in the repo's settings on GitHub.
 
 ## Next
 1. The test with a second person. **Charlie can't do it for the next few days** (said on 2026-12-21), so don't ask for it before then, and don't hold other work back for it. It can be over a call with a shared screen. Watch whether they see the tabs, click the rows, and understand pink and the colours of Age.

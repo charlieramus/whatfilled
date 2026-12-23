@@ -1,84 +1,119 @@
 # WhatFilled
 
-Your C: drive lost 40 GB and you don't know why. WhatFilled shows when every file on a Windows drive
-arrived, on the first run, with no earlier scan. It reads the index of files that NTFS already keeps.
+[![CI](https://github.com/charlieramus/whatfilled/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/charlieramus/whatfilled/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/charlieramus/whatfilled)](https://github.com/charlieramus/whatfilled/releases/latest)
+[![MIT licence](https://img.shields.io/github/license/charlieramus/whatfilled)](LICENSE)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="ui/demo/still-dark.webp">
-  <img src="ui/demo/still-light.webp" alt="WhatFilled's window: at the top are the tabs Arrived, Age and Downloaded, with Arrived chosen. 120.0 GB arrived in the last 7 days, and 97.3 GB of 500.0 GB are free. Under that is a button to read the drive again and compare. A map of the drive shows in orange what arrived, and striped in blue what may have grown. Below it is a timeline of 90 days with the last 7 chosen.">
-</picture>
+**Your C: drive lost 40 GB and you don't know why.** WhatFilled shows when every file on a Windows drive
+arrived, on the first run, with no earlier scan. It reads the index of files that NTFS already keeps, and
+never changes your files.
 
-**[Try it in your browser](https://charlieramus.github.io/whatfilled/).** That is the same parser and
-the same page, on the made-up disk in the picture.
+### [Try it in your browser](https://charlieramus.github.io/whatfilled/) · [Download for Windows](https://github.com/charlieramus/whatfilled/releases/latest) · [How it was designed](https://charlieramus.com/work/whatfilled/)
 
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/timeline-still.webp">
+    <img src="docs/media/timeline.webp" width="640" alt="The start of the chosen period moves back along a timeline of a year, and the map of the drive below it fills with orange, from 59.8 GB that arrived since Dec 17 to 341.7 GB since Feb 4. Large files that may have grown are striped in blue, until the period is long enough to have their arrival in it.">
+  </picture>
+</p>
+
+The demo is the same parser and the same page as the window, on a made-up disk, which is also the one in
+these pictures.
+
+## What it shows
 - **Orange** arrived in the period that you choose on the timeline.
 - **Striped blue** are large files that were there before and changed since. They may have grown, but by
   how much can't be measured from one scan.
-- **Read again** reads the same drive once more while the window is open, and shows what is new, what grew,
-  what shrank and what is gone since the first reading, to the byte. Gone files of 1 MB or more are listed
-  by name. A file that was only renamed or moved is no change.
-- Click a folder to go into it, or a file to see its dates and to show it in Explorer. The lists below the
-  map lead there too: by folder, or the **biggest new files** one by one.
-- **What kind of files** arrived, such as videos or programs and games. One click lights only that kind on
-  the map.
-- **Age** colours the same map by how long nothing changed, from green for the last 30 days to dark red for
-  more than 2 years. It doesn't say what is unused: Windows' dates can't tell that.
-- **Downloaded** shows in teal which files have the mark that browsers and Windows put on files from the
-  internet. It is at least that much, because many programs set no mark. It never reads what is in the mark.
-- **How full** the drive is, before you read it and beside the answer.
-- Under the answer is the **biggest day** of the period. One click shows what arrived on it.
-- Well-known files and folders **say what they are**, such as "Windows hibernation file".
-- **Copy as text** puts the answer into a message to somebody who can help. You see it first, and can
-  take lines out.
+- **The biggest day** of the period, the **biggest new files**, and **what kind of files** arrived, such as
+  videos or programs and games. Beside the answer is **how full** the drive is.
+- Click a folder to go into it, or a file to see its dates and to show it in Explorer. Well-known files
+  **say what they are**, such as "Windows hibernation file".
+
+**Read again** reads the same drive once more while the window is open. It shows what is new, what grew,
+what shrank and what is gone since the first reading, to the byte. Gone files of 1 MB or more are listed
+by name. A file that was only renamed or moved is no change.
+
+Two more tabs colour the same map in another way:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/tabs-still.webp">
+    <img src="docs/media/tabs.webp" width="880" alt="The same map under three tabs. Arrived: 120.0 GB in the last 7 days, in orange. Age: 14.2 GB has not changed for more than 2 years, in five steps from green to dark red. Downloaded: at least 41.5 GB is marked as downloaded, in teal.">
+  </picture>
+</p>
+
+- **Age** is how long nothing changed, from green for the last 30 days to dark red for more than 2 years. It
+  doesn't say what is unused: Windows' dates can't tell that.
+- **Downloaded** are the files with the mark that browsers and Windows put on files from the internet. It is
+  at least that much, because many programs set no mark. It never reads what is in the mark.
+
+**Copy as text** puts the answer into a message to somebody who can help. You see it first, and can take
+lines out.
 
 ## Download
 You need 64-bit Windows on an Intel or AMD processor, and a drive that uses NTFS, as C: does.
 
-[Releases](https://github.com/charlieramus/whatfilled/releases) has two downloads, and `SHA256SUMS.txt`:
+1. Get `whatfilled-<version>-windows-x64-setup.exe` from the
+   [latest release](https://github.com/charlieramus/whatfilled/releases/latest), and start it.
+2. WhatFilled is **not signed yet**, so Windows shows a blue window, "Windows protected your PC". "More info"
+   and then "Run anyway" go on. How to check the file first is below.
+3. Windows asks for admin, says **"Unknown publisher"**, and installs it in a few seconds.
+4. Start **WhatFilled** from the Start menu, and choose a drive.
 
-- **The installer,** `whatfilled-v0.6.0-windows-x64-setup.exe`. It asks for admin once, puts the three
-  programs, the licences and `LIMITS.md` into `C:\Program Files\WhatFilled`, and adds **WhatFilled** to
-  the Start menu and to the list of installed programs. It puts nothing on the desktop or on the PATH.
-  Uninstall it from Windows' settings, under Apps. That removes all of it.
-- **The zip,** `whatfilled-v0.6.0-windows-x64.zip`, if you don't want to install anything. It has the
-  same programs. Nothing is written anywhere but where you extract it.
+Windows then asks whether to run `whatfilled-helper.exe` as admin, again from an "Unknown publisher".
+Before you accept, check that the name is right and that the file is in `C:\Program Files\WhatFilled`, or
+in the folder where you put it ("Show more details").
 
-1. **Check the download.** WhatFilled is **not signed**, so Windows can't tell you who made it. In
-   PowerShell, in the download folder:
-   ```
-   Get-FileHash whatfilled-*-windows-x64*
-   ```
-   The result must be the same as in `SHA256SUMS.txt`, but capitals don't matter. That only shows that
-   the download is complete. With the [GitHub CLI](https://cli.github.com), and a GitHub account to sign
-   in with, you can also check that this repo's own release workflow built it:
-   ```
-   gh attestation verify whatfilled-v0.6.0-windows-x64-setup.exe --repo charlieramus/whatfilled
-   ```
-2. **The installer:** start it. Windows first shows a blue window, "Windows protected your PC", which it
-   does for every unsigned program from the internet. There, "More info" and "Run anyway" go on. Then it
-   asks for admin, says **"Unknown publisher"**, and installs in a few seconds. Start WhatFilled from the
-   Start menu.
+A drive with 1.5 to 2 million files took between 19 seconds and a minute and a half.
 
-   **The zip:** right-click it, choose Properties, tick **Unblock**, and then extract it. Keep the programs
-   in the same folder. Without "Unblock", Windows shows the same blue window when it starts. Start
-   `whatfilled-window.exe`.
-3. Choose a drive.
+<details>
+<summary><b>Check the download</b></summary>
 
-Windows then asks whether to run `whatfilled-helper.exe` as admin, and says **"Unknown publisher"**,
-because it is not signed. Before you accept, check that the name is right and that the file is in the
-folder where you put it, or in `C:\Program Files\WhatFilled` ("Show more details").
+WhatFilled is **not signed**, so Windows can't tell you who made it. In PowerShell, in
+the download folder:
+```
+Get-FileHash whatfilled-*-windows-x64*
+```
+The result must be the same as in `SHA256SUMS.txt`, but capitals don't matter. That only shows that
+the download is complete. With the [GitHub CLI](https://cli.github.com), and a GitHub account to sign
+in with, you can also check that this repo's own release workflow built it:
+```
+gh attestation verify whatfilled-v0.6.0-windows-x64-setup.exe --repo charlieramus/whatfilled
+```
 
-A drive with 1.5 to 2 million files took between half a minute and a minute and a half. While it is read,
-all parts together need up to about 950 MB of memory, and about 1 GB when it is read again to compare.
+</details>
 
-The window needs Microsoft's WebView2, which is a part of Windows 11 and of most Windows 10 PCs. If it is
-missing, the window says where to get it. The command doesn't need it.
+<details>
+<summary><b>Without installing: the zip</b></summary>
+
+`whatfilled-<version>-windows-x64.zip` has the same programs. Nothing is written anywhere but where you
+extract it, except for the window's temporary files, which it removes.
+
+Right-click it, choose Properties, tick **Unblock**, and then extract it. Keep the programs
+in the same folder. Without "Unblock", Windows shows the same blue window when it starts. Start
+`whatfilled-window.exe`.
+
+</details>
+
+<details>
+<summary><b>What the installer does, and what the window needs</b></summary>
+
+- The installer puts the three programs, the licences and `LIMITS.md` into `C:\Program Files\WhatFilled`,
+  and adds WhatFilled to the Start menu and to the list of installed programs. It puts nothing on the
+  desktop or on the PATH. Uninstall it from Windows' settings, under Apps. That removes all of it.
+- While a drive is read, all parts together need up to about 950 MB of memory, and about 1 GB when it is
+  read again to compare.
+- The window needs Microsoft's WebView2, which is a part of Windows 11 and of most Windows 10 PCs. If it is
+  missing, the window says where to get it. The command doesn't need it.
+
+</details>
 
 ## The command
 `whatfilled.exe` gives the same answers as text. Right-click an empty spot in the folder, choose "Open in
 Terminal", and run `.\whatfilled C: --since 7d`. The installer puts it in `C:\Program Files\WhatFilled`, and
-not on the PATH, so there run `& "C:\Program Files\WhatFilled\whatfilled.exe" C: --since 7d`. `--since` also takes hours (`24h`) or a date
-(`2026-12-01`).
+not on the PATH, so there run
+`& "C:\Program Files\WhatFilled\whatfilled.exe" C: --since 7d`. `--since` also takes hours (`24h`) or a
+date (`2026-12-01`).
 
 ```
 > whatfilled C: --since 7d
@@ -174,7 +209,8 @@ parser is a library of its own, and also reads images of NTFS volumes. This prin
 cargo run -p whatfilled-ntfs --example list -- crates/ntfs/tests/fixtures/basic.ntfs.gz
 ```
 
-The plan is in [PLAN.md](PLAN.md), and the current state is in [NOW.md](NOW.md).
+The plan is in [PLAN.md](PLAN.md), and the current state is in [NOW.md](NOW.md). How to help is in
+[CONTRIBUTING.md](CONTRIBUTING.md), and how to report a security problem is in [SECURITY.md](SECURITY.md).
 
 ## Licence
 [MIT](LICENSE)

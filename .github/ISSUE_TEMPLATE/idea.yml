@@ -1,0 +1,18 @@
+name: An idea
+description: Something that would help to answer "what filled this drive, and when?"
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        WhatFilled stays small on purpose. Please look at [Won't do](https://github.com/charlieramus/whatfilled#wont-do) first.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What did you want to find out about your drive?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would have helped?

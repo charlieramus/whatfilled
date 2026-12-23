@@ -1,0 +1,43 @@
+name: The answer is wrong, or something broke
+description: A number, a date or a file doesn't match your drive, or WhatFilled stopped.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is public. Take out file and folder names that you don't want others to see, in text and in pictures.
+        Some wrong answers are known and can't be fixed: see [LIMITS.md](https://github.com/charlieramus/whatfilled/blob/main/LIMITS.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What did WhatFilled show, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How do you know what is right?
+      description: For example, what Explorer or another program shows for the same file or folder.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where did you see it?
+      options:
+        - The window
+        - The command
+        - The demo in the browser
+        - The installer
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of WhatFilled
+      placeholder: v0.6.0
+    validations:
+      required: true
+  - type: input
+    id: drive
+    attributes:
+      label: Windows version, and the size and kind of the drive
+      placeholder: Windows 11, 1 TB SSD, BitLocker on
